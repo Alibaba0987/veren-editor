@@ -2502,6 +2502,7 @@
           existing.ext = ext;
           VEREN.runtime.mediaElements.set(relinkId, videoEl);
           VEREN.runtime.audioBuffers.set(relinkId, pcmObj);
+          VEREN.session?.saveMediaBlob?.(relinkId, file, pcmObj, 'video');
           return existing;
         }
       }
@@ -2523,6 +2524,7 @@
       VEREN.runtime.mediaElements.set(id, videoEl);
       VEREN.runtime.audioBuffers.set(id, pcmObj);
       VEREN.state.mediaBin.push(item);
+      VEREN.session?.saveMediaBlob?.(id, file, pcmObj, 'video');
       return item;
     }
 
@@ -2550,6 +2552,7 @@
         duration: audioEl.duration || pcmObj.duration || 30,
         volume: VEREN.state.bgm ? VEREN.state.bgm.volume : 0.35
       };
+      VEREN.session?.saveMediaBlob?.('__bgm__', file, pcmObj, 'bgm');
 
       VEREN.core.updateEmptyStates();
       VEREN.timeline.renderTimeline();
@@ -2704,7 +2707,9 @@
           VEREN.state.videoClips = VEREN.state.videoClips.filter(c => c.mediaId !== item.id);
           VEREN.ui.selectedMediaIds.delete(item.id);
           VEREN.runtime.mediaElements.delete(item.id);
+          VEREN.runtime.standbyMediaElements?.delete(item.id);
           VEREN.runtime.audioBuffers.delete(item.id);
+          VEREN.session?.deleteMediaBlob?.(item.id);
           renderMediaBin();
           rebuildCompositeWaveform();
           VEREN.core.updateEmptyStates();
@@ -3461,6 +3466,7 @@
           VEREN.runtime.bgmElement = null;
           VEREN.runtime.bgmBuffer = null;
           VEREN.state.bgm = null;
+          VEREN.session?.deleteMediaBlob?.('__bgm__');
           VEREN.core.updateEmptyStates();
           renderTimeline();
         });
@@ -15879,9 +15885,11 @@
     if (s.visualHook) s.visualHook.enabled = false;
     s.textGradient = { enabled: false, position: 'bottom', color1: '#000000', color2: '#1F1820', useTwoColors: false, opacity: 75, coverage: 48 };
     VEREN.runtime.mediaElements.clear();
+    VEREN.runtime.standbyMediaElements?.clear();
     pauseAllOverlayVideos();
     VEREN.runtime.overlayVideoElements.clear();
     VEREN.runtime.audioBuffers.clear();
+    VEREN.session?.clearSession?.();
     VEREN.ui.playhead = 0;
     selectLayerItem(null, null);
     currentFileHandle = null;
@@ -16745,6 +16753,937 @@
     document.addEventListener('DOMContentLoaded', initV201LocalFonts);
   } else {
     initV201LocalFonts();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.0.2: AESTHETIC PINK UPDATE POPUP & ZERO-LOSS PROGRESS PERSISTENCE ==================== -->
+<script data-module="v2.0.2-aesthetic-updater-session">
+(function () {
+  'use strict';
+
+  const CURRENT_VER = '2.0.2';
+  const DEFAULT_REPO = 'Alibaba0987/veren-editor';
+  const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
+  const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
+  const SESSION_DB_NAME = 'veren_live_session_db_v1';
+  const STORE_MEDIA = 'media_blobs';
+  const STORE_SNAP = 'snapshots';
+
+  let dbPromise = null;
+  let saveTimer = null;
+  let isRestoring = false;
+  let desktopBridgeReady = false;
+  let activeUpdatePayload = null;
+  let isApplyingUpdate = false;
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  /* ==================== 1. INDEXEDDB LIVE SESSION & MEDIA VAULT ==================== */
+  function openSessionDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+      const req = indexedDB.open(SESSION_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_MEDIA)) {
+          db.createObjectStore(STORE_MEDIA, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(STORE_SNAP)) {
+          db.createObjectStore(STORE_SNAP, { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return dbPromise;
+  }
+
+  async function saveMediaBlob(id, fileOrBlob, pcmObj = null, kind = 'video') {
+    if (!id || !fileOrBlob) return;
+    try {
+      const db = await openSessionDB();
+      const record = {
+        id,
+        kind,
+        blob: fileOrBlob,
+        name: fileOrBlob.name || id,
+        type: fileOrBlob.type || '',
+        sampleRate: pcmObj?.sampleRate || 16000,
+        duration: pcmObj?.duration || 0,
+        pcm: pcmObj?.data instanceof Float32Array ? pcmObj.data : null,
+        savedAt: Date.now()
+      };
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_MEDIA, 'readwrite');
+        tx.objectStore(STORE_MEDIA).put(record);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+      console.warn('[VEREN Session saveMediaBlob]', err);
+    }
+  }
+
+  async function getMediaBlob(id) {
+    try {
+      const db = await openSessionDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_MEDIA, 'readonly');
+        const req = tx.objectStore(STORE_MEDIA).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function deleteMediaBlob(id) {
+    try {
+      const db = await openSessionDB();
+      await new Promise((resolve) => {
+        const tx = db.transaction(STORE_MEDIA, 'readwrite');
+        tx.objectStore(STORE_MEDIA).delete(id);
+        tx.oncomplete = resolve;
+        tx.onerror = resolve;
+      });
+    } catch (err) {}
+  }
+
+  async function clearSession() {
+    try { localStorage.removeItem(SESSION_LS_KEY); } catch (e) {}
+    try {
+      const db = await openSessionDB();
+      await new Promise((resolve) => {
+        const tx = db.transaction([STORE_MEDIA, STORE_SNAP], 'readwrite');
+        tx.objectStore(STORE_MEDIA).clear();
+        tx.objectStore(STORE_SNAP).clear();
+        tx.oncomplete = resolve;
+        tx.onerror = resolve;
+      });
+    } catch (err) {}
+  }
+
+  function hasMeaningfulProgress() {
+    const s = VEREN.state;
+    if (!s) return false;
+    return (s.mediaBin && s.mediaBin.length > 0)
+      || (s.videoClips && s.videoClips.length > 0)
+      || (s.overlayClips && s.overlayClips.length > 0)
+      || (s.textLayers && s.textLayers.length > 0)
+      || (s.phrases && s.phrases.length > 0)
+      || !!s.bgm
+      || !!(s.visualHook && s.visualHook.enabled)
+      || (s.projectName && s.projectName !== 'Untitled Project');
+  }
+
+  function buildLiveSessionSnapshot(includeThumbs = true) {
+    const s = VEREN.state;
+    const compressWf = (wf) => Array.isArray(wf)
+      ? wf.map(v => Math.max(0, Math.min(255, Math.round((Number(v) || 0) * 255))))
+      : [];
+
+    return {
+      schema: 'veren_live_session_v1',
+      savedAt: Date.now(),
+      version: VEREN.version || CURRENT_VER,
+      sampleMode: !!VEREN.runtime.sampleMode,
+      projectName: s.projectName || 'Untitled Project',
+      aspectRatio: s.aspectRatio || '9:16',
+      mediaManifest: (s.mediaBin || []).map((m) => ({
+        id: m.id,
+        kind: m.kind || 'video',
+        name: m.name,
+        ext: m.ext || 'MP4',
+        duration: m.duration || 0,
+        width: m.width || 1080,
+        height: m.height || 1920,
+        color: m.color || '#EC4899',
+        thumb: includeThumbs ? (m.thumb || '') : ''
+      })),
+      bgm: s.bgm ? { ...s.bgm } : null,
+      muteVoice: !!s.muteVoice,
+      muteBgm: !!s.muteBgm,
+      autoDuckBgm: !!s.autoDuckBgm,
+      framing: { ...s.framing },
+      color: { ...s.color },
+      autoCut: { ...s.autoCut },
+      silences: deepClone(s.silences || []),
+      videoClips: deepClone(s.videoClips || []),
+      overlayClips: deepClone(s.overlayClips || []),
+      textLayers: deepClone(s.textLayers || []),
+      textGradient: s.textGradient ? deepClone(s.textGradient) : null,
+      phrases: deepClone(s.phrases || []),
+      coverageBox: { ...s.coverageBox },
+      style: { ...s.style },
+      audioPolish: { ...(s.audioPolish || {}) },
+      branding: { ...(s.branding || {}) },
+      visualHook: s.visualHook ? deepClone(s.visualHook) : null,
+      waveformQ: compressWf(s.waveform || []),
+      ui: {
+        playhead: Number(VEREN.ui.playhead) || 0,
+        activeTab: VEREN.ui.activeTab || 'media',
+        selectedClipId: VEREN.ui.selectedClipId || null,
+        selectedOverlayId: VEREN.ui.selectedOverlayId || null,
+        selectedTextId: VEREN.ui.selectedTextId || null,
+        selectedPhraseId: VEREN.ui.selectedPhraseId || null,
+        selectedWordIndex: VEREN.ui.selectedWordIndex || 0
+      }
+    };
+  }
+
+  function saveSnapshotSyncToLocalStorage() {
+    if (isRestoring) return;
+    if (!hasMeaningfulProgress()) {
+      try { localStorage.removeItem(SESSION_LS_KEY); } catch (e) {}
+      return;
+    }
+    try {
+      const compact = buildLiveSessionSnapshot(false);
+      localStorage.setItem(SESSION_LS_KEY, JSON.stringify(compact));
+    } catch (e) {
+      // If quota exceeded, omit waveformQ in localStorage (IDB holds full copy)
+      try {
+        const tiny = buildLiveSessionSnapshot(false);
+        tiny.waveformQ = [];
+        localStorage.setItem(SESSION_LS_KEY, JSON.stringify(tiny));
+      } catch (err) {}
+    }
+  }
+
+  async function saveSnapshotNow(opts = {}) {
+    if (isRestoring) return;
+    if (opts && opts.markUpdatingTo) {
+      try {
+        localStorage.setItem(UPDATE_META_KEY, JSON.stringify({
+          fromVersion: CURRENT_VER,
+          toVersion: opts.markUpdatingTo,
+          ts: Date.now()
+        }));
+      } catch (e) {}
+    }
+    saveSnapshotSyncToLocalStorage();
+    if (!hasMeaningfulProgress()) return;
+
+    try {
+      const fullSnap = buildLiveSessionSnapshot(true);
+      const db = await openSessionDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_SNAP, 'readwrite');
+        tx.objectStore(STORE_SNAP).put({ key: 'active', data: fullSnap });
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+      console.warn('[VEREN Session saveSnapshotNow]', err);
+    }
+  }
+
+  function scheduleSessionSave() {
+    if (isRestoring) return;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      saveSnapshotNow();
+    }, 650);
+  }
+
+  function buildSyntheticPcmFallback(durationSec) {
+    const sr = 16000;
+    const dur = Math.max(0.5, Number(durationSec) || 6);
+    const len = Math.floor(dur * sr);
+    const data = new Float32Array(len);
+    const wins = [[0.15, Math.min(dur - 0.2, 2.35)], [Math.min(dur - 0.15, 3.15), Math.max(0.3, dur - 0.2)]];
+    for (const [s, e] of wins) {
+      const i0 = Math.floor(s * sr);
+      const i1 = Math.min(len, Math.floor(e * sr));
+      for (let i = i0; i < i1; i++) {
+        const t = i / sr;
+        const env = Math.sin(Math.PI * ((i - i0) / Math.max(1, i1 - i0)));
+        data[i] = Math.sin(t * 2 * Math.PI * 190) * 0.25 * env;
+      }
+    }
+    return { sampleRate: sr, data, duration: dur };
+  }
+
+  async function restoreVideoFromRecord(mediaItem, rec) {
+    if (!rec || !rec.blob) return false;
+    const url = URL.createObjectURL(rec.blob);
+    const videoEl = document.createElement('video');
+    videoEl.src = url;
+    videoEl.preload = 'auto';
+    videoEl.playsInline = true;
+    videoEl.crossOrigin = 'anonymous';
+
+    await new Promise((resolve) => {
+      const finish = () => {
+        videoEl.removeEventListener('loadedmetadata', finish);
+        videoEl.removeEventListener('error', finish);
+        resolve();
+      };
+      videoEl.addEventListener('loadedmetadata', finish, { once: true });
+      videoEl.addEventListener('error', finish, { once: true });
+      setTimeout(finish, 2000);
+    });
+
+    VEREN.runtime.mediaElements.set(mediaItem.id, videoEl);
+    if (rec.pcm && rec.pcm.length) {
+      VEREN.runtime.audioBuffers.set(mediaItem.id, {
+        sampleRate: rec.sampleRate || 16000,
+        data: rec.pcm instanceof Float32Array ? rec.pcm : new Float32Array(rec.pcm),
+        duration: rec.duration || mediaItem.duration || videoEl.duration || 1
+      });
+    } else {
+      const dur = mediaItem.duration || videoEl.duration || 1;
+      VEREN.runtime.audioBuffers.set(mediaItem.id, {
+        sampleRate: 16000,
+        data: new Float32Array(Math.floor(dur * 16000)),
+        duration: dur
+      });
+    }
+    return true;
+  }
+
+  async function restoreBgmFromRecord(rec) {
+    if (!rec || !rec.blob) return false;
+    const url = URL.createObjectURL(rec.blob);
+    const audioEl = new Audio(url);
+    audioEl.preload = 'auto';
+    audioEl.loop = true;
+    await new Promise((resolve) => {
+      audioEl.addEventListener('loadedmetadata', resolve, { once: true });
+      audioEl.addEventListener('error', resolve, { once: true });
+      setTimeout(resolve, 1500);
+    });
+    VEREN.runtime.bgmElement = audioEl;
+    if (rec.pcm && rec.pcm.length) {
+      VEREN.runtime.bgmBuffer = {
+        sampleRate: rec.sampleRate || 16000,
+        data: rec.pcm instanceof Float32Array ? rec.pcm : new Float32Array(rec.pcm),
+        duration: rec.duration || audioEl.duration || 30
+      };
+    }
+    return true;
+  }
+
+  async function restoreActiveSessionIfPresent() {
+    let lsSnap = null;
+    let idbSnap = null;
+
+    try {
+      const raw = localStorage.getItem(SESSION_LS_KEY);
+      if (raw) lsSnap = JSON.parse(raw);
+    } catch (e) {}
+
+    try {
+      const db = await openSessionDB();
+      const row = await new Promise((resolve) => {
+        const tx = db.transaction(STORE_SNAP, 'readonly');
+        const req = tx.objectStore(STORE_SNAP).get('active');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+      if (row && row.data) idbSnap = row.data;
+    } catch (e) {}
+
+    // Pick freshest snapshot (prefer IDB thumbs if timestamps are close)
+    let snap = null;
+    if (idbSnap && lsSnap) {
+      snap = (lsSnap.savedAt || 0) > (idbSnap.savedAt || 0) + 2500 ? lsSnap : idbSnap;
+      // Copy thumbs from IDB if LS won
+      if (snap === lsSnap && Array.isArray(idbSnap.mediaManifest)) {
+        const thumbMap = new Map(idbSnap.mediaManifest.map(m => [m.id, m.thumb || '']));
+        (snap.mediaManifest || []).forEach(m => {
+          if (!m.thumb && thumbMap.has(m.id)) m.thumb = thumbMap.get(m.id);
+        });
+      }
+    } else {
+      snap = idbSnap || lsSnap;
+    }
+
+    // Check if we just finished an update
+    let updateMeta = null;
+    try {
+      const rawMeta = localStorage.getItem(UPDATE_META_KEY);
+      if (rawMeta) {
+        updateMeta = JSON.parse(rawMeta);
+        localStorage.removeItem(UPDATE_META_KEY);
+      }
+    } catch (e) {}
+
+    if (!snap || snap.schema !== 'veren_live_session_v1') {
+      if (updateMeta) {
+        VEREN.core.showToast(`✨ Update VEREN v${CURRENT_VER} berhasil dipasang!`, 'success');
+      }
+      return false;
+    }
+
+    const hasData = (snap.mediaManifest?.length || 0) > 0
+      || (snap.videoClips?.length || 0) > 0
+      || (snap.overlayClips?.length || 0) > 0
+      || (snap.textLayers?.length || 0) > 0
+      || (snap.phrases?.length || 0) > 0
+      || !!snap.bgm
+      || !!(snap.visualHook && snap.visualHook.enabled);
+
+    if (!hasData) {
+      if (updateMeta) {
+        VEREN.core.showToast(`✨ Update VEREN v${CURRENT_VER} berhasil dipasang!`, 'success');
+      }
+      return false;
+    }
+
+    isRestoring = true;
+    try {
+      const s = VEREN.state;
+      s.projectName = snap.projectName || 'Untitled Project';
+      s.aspectRatio = snap.aspectRatio || '9:16';
+      VEREN.runtime.sampleMode = !!snap.sampleMode;
+
+      // Restore Media Bin + Media Blobs from IndexedDB
+      const restoredMedia = [];
+      let offlineCount = 0;
+      for (const m of (snap.mediaManifest || [])) {
+        const isSampleItem = String(m.id || '').startsWith('sample_');
+        let ok = false;
+        if (isSampleItem) {
+          VEREN.runtime.audioBuffers.set(m.id, buildSyntheticPcmFallback(m.duration || 6));
+          ok = true;
+        } else {
+          const rec = await getMediaBlob(m.id);
+          if (rec) ok = await restoreVideoFromRecord(m, rec);
+        }
+        if (!ok) offlineCount++;
+        restoredMedia.push({
+          id: m.id,
+          kind: m.kind || 'video',
+          name: m.name || 'video.mp4',
+          ext: m.ext || 'MP4',
+          duration: Number(m.duration) || 1,
+          width: m.width || 1080,
+          height: m.height || 1920,
+          color: m.color || '#EC4899',
+          thumb: m.thumb || '',
+          missing: !ok
+        });
+      }
+      s.mediaBin = restoredMedia;
+
+      // Restore BGM
+      s.bgm = snap.bgm ? { ...snap.bgm } : null;
+      if (s.bgm) {
+        const bgmRec = await getMediaBlob('__bgm__');
+        if (bgmRec) await restoreBgmFromRecord(bgmRec);
+      }
+
+      s.muteVoice = !!snap.muteVoice;
+      s.muteBgm = !!snap.muteBgm;
+      s.autoDuckBgm = snap.autoDuckBgm !== undefined ? !!snap.autoDuckBgm : true;
+      s.framing = { mode: 'cover', scale: 100, panX: 0, panY: 0, ...(snap.framing || {}) };
+      s.color = { brightness: 100, contrast: 100, saturation: 100, vignette: 0, ...(snap.color || {}) };
+      s.autoCut = { armed: false, liveSkip: true, thresholdDb: -32, minSilence: 0.35, padding: 0.08, ...(snap.autoCut || {}) };
+      s.silences = Array.isArray(snap.silences) ? deepClone(snap.silences) : [];
+      s.videoClips = Array.isArray(snap.videoClips) ? deepClone(snap.videoClips) : [];
+      s.overlayClips = Array.isArray(snap.overlayClips) ? deepClone(snap.overlayClips) : [];
+      s.textLayers = Array.isArray(snap.textLayers) ? deepClone(snap.textLayers) : [];
+      if (snap.textGradient) s.textGradient = { ...s.textGradient, ...deepClone(snap.textGradient) };
+      s.phrases = Array.isArray(snap.phrases) ? deepClone(snap.phrases) : [];
+      s.coverageBox = { ...VEREN.BOX_PRESETS['reels-safe'], ...(snap.coverageBox || {}) };
+      s.style = { ...s.style, ...(snap.style || {}) };
+      s.audioPolish = { crossfade: true, normalize: false, clarityHpf: false, ...(snap.audioPolish || {}) };
+      s.branding = { watermarkDataUrl: '', wmPos: 'top-right', wmSize: 14, wmOpacity: 85, progressBar: false, pbPos: 'top', pbHeight: 6, pbColor: '#EC4899', ...(snap.branding || {}) };
+      if (snap.visualHook && VEREN.hooks?.ensureState) {
+        s.visualHook = { ...VEREN.hooks.ensureState(), ...deepClone(snap.visualHook) };
+      }
+
+      // Normalize per-clip Adjust
+      (s.videoClips || []).forEach(c => {
+        if (c.adjust && VEREN.adjust?.normalizeAdjust) c.adjust = VEREN.adjust.normalizeAdjust(c.adjust);
+      });
+
+      // Waveform
+      if (Array.isArray(snap.waveformQ) && snap.waveformQ.length) {
+        s.waveform = snap.waveformQ.map(v => Number(((Number(v) || 0) / 255).toFixed(4)));
+      } else {
+        VEREN.timeline?.rebuildCompositeWaveform?.();
+      }
+
+      // Restore UI cursor
+      const ui = snap.ui || {};
+      VEREN.ui.playhead = Number(ui.playhead) || 0;
+      VEREN.ui.selectedClipId = ui.selectedClipId || s.videoClips[0]?.id || null;
+      VEREN.ui.selectedOverlayId = ui.selectedOverlayId || null;
+      VEREN.ui.selectedTextId = ui.selectedTextId || null;
+      VEREN.ui.selectedPhraseId = ui.selectedPhraseId || s.phrases[0]?.id || null;
+      VEREN.ui.selectedWordIndex = Number(ui.selectedWordIndex) || 0;
+
+      // Sync all modules & UI
+      VEREN.core.syncControlsFromState();
+      VEREN.media?.renderMediaBin?.();
+      VEREN.subtitles?.renderList?.();
+      VEREN.autocut?.updateStats?.();
+      VEREN.hooks?.syncUI?.();
+      VEREN.hooks?.syncAiUI?.();
+      VEREN.adjust?.invalidateHistogram?.();
+      VEREN.adjust?.syncUI?.();
+      VEREN.core.updateEmptyStates();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.timeline?.seekTo?.(VEREN.ui.playhead);
+      if (ui.activeTab && document.getElementById(`tab-${ui.activeTab}`)) {
+        VEREN.core.switchTab(ui.activeTab);
+      }
+      VEREN.renderer?.syncBoxOverlay?.();
+      VEREN.renderer?.renderFrame?.();
+
+      if (updateMeta) {
+        VEREN.core.showToast(
+          `✨ Update ke v${CURRENT_VER} berhasil! Progress "${s.projectName}" tetap aman.`,
+          'success'
+        );
+      } else if (offlineCount > 0) {
+        VEREN.core.showToast(`Proyek "${s.projectName}" dipulihkan (${offlineCount} media perlu Relink)`, 'warn');
+      } else {
+        VEREN.core.showToast(`🌸 Proyek "${s.projectName}" dilanjutkan otomatis`, 'success');
+      }
+      return true;
+    } catch (err) {
+      console.error('[VEREN Session Restore]', err);
+      return false;
+    } finally {
+      isRestoring = false;
+    }
+  }
+
+  /* ==================== 2. AESTHETIC BLUSH-PINK UPDATE MODAL & HEADER PILL ==================== */
+  function injectAestheticUpdateStyles() {
+    if (document.getElementById('veren-v202-update-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'veren-v202-update-styles';
+    style.textContent = `
+      @keyframes vPinkPopIn {
+        0%   { opacity: 0; transform: translateY(14px) scale(0.95); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      @keyframes vPinkShimmer {
+        0%   { background-position: -200% 0; }
+        100% { background-position: 200% 0; }
+      }
+      .v-pink-modal-card {
+        animation: vPinkPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        box-shadow: 0 24px 64px rgba(236, 72, 153, 0.24), 0 4px 16px rgba(31, 24, 32, 0.08);
+      }
+      .v-pink-grad-btn {
+        background: linear-gradient(135deg, #F472B6 0%, #EC4899 52%, #DB2777 100%);
+        box-shadow: 0 8px 20px rgba(236, 72, 153, 0.34);
+      }
+      .v-pink-grad-btn:hover {
+        filter: brightness(1.05);
+        transform: translateY(-1px);
+      }
+      .v-pink-progress-fill {
+        background: linear-gradient(90deg, #F472B6, #EC4899, #F9A8D4, #EC4899);
+        background-size: 200% 100%;
+        animation: vPinkShimmer 1.6s linear infinite;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function injectHeaderVersionButton() {
+    if (document.getElementById('btnHeaderUpdateVeren')) return;
+    const saveStatus = document.getElementById('projectSaveStatus');
+    const nameInput = document.getElementById('projectNameInput');
+    const anchor = saveStatus || nameInput;
+    if (!anchor || !anchor.parentElement) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'btnHeaderUpdateVeren';
+    btn.title = 'Cek Update VEREN dari GitHub (Ctrl+Shift+U)';
+    btn.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-pink-50 to-vblush hover:from-pink-100 hover:to-pink-200 border border-pink-200 text-[10px] font-bold text-vaccenthover transition cursor-pointer flex-shrink-0';
+    btn.innerHTML = `<span class="text-[11px]">✨</span><span>v${CURRENT_VER}</span>`;
+    btn.addEventListener('click', () => triggerUpdateCheck());
+    anchor.parentElement.insertBefore(btn, anchor.nextSibling);
+  }
+
+  function injectAestheticUpdateModal() {
+    if (document.getElementById('modalVerenUpdate')) return;
+
+    const modal = document.createElement('div');
+    modal.id = 'modalVerenUpdate';
+    modal.className = 'fixed inset-0 z-[80] hidden items-center justify-center p-4';
+    modal.style.background = 'rgba(43, 18, 34, 0.42)';
+    modal.style.backdropFilter = 'blur(8px)';
+
+    modal.innerHTML = `
+      <div class="v-pink-modal-card w-full max-w-[430px] rounded-[28px] bg-white border-2 border-pink-200 overflow-hidden">
+        <!-- Blush Pink Aesthetic Header -->
+        <div class="relative px-6 pt-6 pb-5 text-center" style="background: linear-gradient(145deg, #FFF5FA 0%, #FCE7F3 58%, #FBCFE8 100%);">
+          <button type="button" id="btnCloseUpdateModal" class="absolute top-3.5 right-3.5 w-7 h-7 rounded-full bg-white/80 hover:bg-white text-vaccenthover font-bold text-xs flex items-center justify-center shadow-xs transition">✕</button>
+
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-white shadow-md shadow-pink-500/20 border border-pink-200 flex items-center justify-center text-2xl mb-3">
+            <span id="updHeroIcon">✨</span>
+          </div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/90 border border-pink-200 text-[10px] font-bold tracking-wide text-vaccenthover uppercase mb-1.5">
+            <span>VEREN Hot-Patch</span>
+          </div>
+          <h2 id="updTitle" class="text-lg font-extrabold text-vink tracking-tight">Mengecek Update...</h2>
+          <p id="updSubtitle" class="text-[11.5px] text-vmuted font-data mt-0.5">Menghubungkan ke repository GitHub VEREN</p>
+        </div>
+
+        <!-- Body -->
+        <div class="px-6 py-5 space-y-3.5 bg-white">
+          <!-- Version Pills -->
+          <div id="updVersionRow" class="hidden flex items-center justify-center gap-2.5">
+            <div class="px-3 py-1 rounded-xl bg-vbg border border-vborder text-xs font-bold tabular-nums text-vmuted">
+              Sekarang: <span id="updLocalVer" class="text-vink">v${CURRENT_VER}</span>
+            </div>
+            <span class="text-vaccent font-extrabold text-sm">→</span>
+            <div class="px-3 py-1 rounded-xl bg-vblush border border-pink-300 text-xs font-extrabold tabular-nums text-vaccenthover shadow-xs">
+              Baru: <span id="updRemoteVer">v${CURRENT_VER}</span>
+            </div>
+          </div>
+
+          <!-- Changelog Card -->
+          <div id="updNotesWrap" class="hidden rounded-2xl bg-vblushsoft/70 border border-pink-200/80 p-3.5 space-y-1">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-vaccenthover">🌸 Catatan Pembaruan</div>
+            <p id="updNotesText" class="text-xs font-data text-vink leading-relaxed"></p>
+          </div>
+
+          <!-- Progress Preservation Guarantee Pill -->
+          <div class="flex items-center gap-2.5 rounded-2xl bg-emerald-50/75 border border-emerald-200/90 px-3.5 py-2.5">
+            <span class="text-base flex-shrink-0">🛡️</span>
+            <div class="text-[11px] font-data text-emerald-900 leading-snug">
+              <strong>Anti-Hilang Progress:</strong> Proyek, video, timeline & subtitle yang sedang kamu edit otomatis disimpan dan dilanjutkan setelah update.
+            </div>
+          </div>
+
+          <!-- Download / Install Progress -->
+          <div id="updProgressWrap" class="hidden space-y-1.5 pt-1">
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span id="updProgressLabel" class="text-vaccenthover">Menyimpan progress proyek...</span>
+              <span id="updProgressPct" class="tabular-nums text-vaccent">25%</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-vblush overflow-hidden border border-pink-200">
+              <div id="updProgressBar" class="v-pink-progress-fill h-full rounded-full transition-all duration-200" style="width: 25%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="px-6 pb-5 pt-1 flex flex-col gap-2 bg-white">
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnCancelUpdateModal"
+              class="flex-1 py-2.5 px-4 rounded-2xl border border-pink-200 bg-vblushsoft/60 hover:bg-vblush text-xs font-bold text-vink transition">
+              Nanti Saja
+            </button>
+            <button type="button" id="btnConfirmUpdateNow"
+              class="v-pink-grad-btn flex-[1.4] py-2.5 px-4 rounded-2xl text-white text-xs font-extrabold transition disabled:opacity-45">
+              ✨ Update Sekarang
+            </button>
+          </div>
+          <div id="updExtraFooter" class="hidden text-center pt-1">
+            <button type="button" id="btnRollbackBundled" class="text-[10.5px] font-semibold text-vmuted hover:text-vaccenthover underline decoration-dotted transition">
+              Kembalikan ke versi bawaan installer (Ctrl+Shift+R)
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal && !isApplyingUpdate) closeUpdateModal();
+    });
+    document.getElementById('btnCloseUpdateModal').addEventListener('click', () => {
+      if (!isApplyingUpdate) closeUpdateModal();
+    });
+    document.getElementById('btnCancelUpdateModal').addEventListener('click', () => {
+      if (!isApplyingUpdate) closeUpdateModal();
+    });
+    document.getElementById('btnConfirmUpdateNow').addEventListener('click', () => {
+      confirmApplyUpdate();
+    });
+    document.getElementById('btnRollbackBundled').addEventListener('click', () => {
+      if (isApplyingUpdate) return;
+      if (window.chrome?.webview) {
+        saveSnapshotNow().then(() => {
+          window.chrome.webview.postMessage({ type: 'request-rollback' });
+        });
+      }
+    });
+  }
+
+  function setUpdateModalProgress(visible, text = '', pct = 0) {
+    const wrap = document.getElementById('updProgressWrap');
+    const lbl = document.getElementById('updProgressLabel');
+    const pEl = document.getElementById('updProgressPct');
+    const bar = document.getElementById('updProgressBar');
+    if (wrap) wrap.classList.toggle('hidden', !visible);
+    if (lbl && text) lbl.textContent = text;
+    if (pEl) pEl.textContent = Math.round(pct) + '%';
+    if (bar) bar.style.width = Math.max(4, Math.min(100, Math.round(pct))) + '%';
+  }
+
+  function showAestheticUpdateModal(info) {
+    injectAestheticUpdateModal();
+    activeUpdatePayload = info || null;
+    isApplyingUpdate = false;
+
+    const modal = document.getElementById('modalVerenUpdate');
+    const icon = document.getElementById('updHeroIcon');
+    const title = document.getElementById('updTitle');
+    const sub = document.getElementById('updSubtitle');
+    const vRow = document.getElementById('updVersionRow');
+    const localEl = document.getElementById('updLocalVer');
+    const remoteEl = document.getElementById('updRemoteVer');
+    const notesWrap = document.getElementById('updNotesWrap');
+    const notesTxt = document.getElementById('updNotesText');
+    const btnGo = document.getElementById('btnConfirmUpdateNow');
+    const btnCancel = document.getElementById('btnCancelUpdateModal');
+    const extraFoot = document.getElementById('updExtraFooter');
+
+    setUpdateModalProgress(false);
+    btnGo.disabled = false;
+    btnCancel.disabled = false;
+    extraFoot.classList.toggle('hidden', !desktopBridgeReady);
+
+    if (info?.loading) {
+      icon.textContent = '🌸';
+      title.textContent = 'Mengecek Update...';
+      sub.textContent = 'Mengambil manifest terbaru dari GitHub';
+      vRow.classList.add('hidden');
+      notesWrap.classList.add('hidden');
+      btnGo.disabled = true;
+      btnGo.textContent = 'Mengecek...';
+    } else if (info?.error) {
+      icon.textContent = '⚠️';
+      title.textContent = 'Gagal Cek Update';
+      sub.textContent = info.error;
+      vRow.classList.add('hidden');
+      notesWrap.classList.add('hidden');
+      btnGo.textContent = '↻ Coba Lagi';
+      btnGo.disabled = false;
+    } else {
+      const localV = info.localVersion || CURRENT_VER;
+      const remoteV = info.remoteVersion || CURRENT_VER;
+      const isNewer = remoteV !== localV;
+
+      localEl.textContent = 'v' + localV;
+      remoteEl.textContent = 'v' + remoteV;
+      vRow.classList.remove('hidden');
+
+      notesTxt.textContent = info.notes || 'Perbaikan performa dan fitur baru VEREN.';
+      notesWrap.classList.remove('hidden');
+
+      if (isNewer) {
+        icon.textContent = '✨';
+        title.textContent = 'Update VEREN Tersedia!';
+        sub.textContent = 'Versi terbaru siap dipasang langsung dari GitHub';
+        btnGo.textContent = `✨ Update ke v${remoteV}`;
+      } else {
+        icon.textContent = '💖';
+        title.textContent = 'VEREN Sudah Versi Terbaru';
+        sub.textContent = `Kamu sudah memakai versi v${localV}`;
+        btnGo.textContent = '↻ Tetap Unduh Ulang';
+      }
+    }
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeUpdateModal() {
+    const modal = document.getElementById('modalVerenUpdate');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  async function confirmApplyUpdate() {
+    if (isApplyingUpdate) return;
+    if (activeUpdatePayload?.error) {
+      return triggerUpdateCheck();
+    }
+    if (!activeUpdatePayload) return;
+
+    isApplyingUpdate = true;
+    const btnGo = document.getElementById('btnConfirmUpdateNow');
+    const btnCancel = document.getElementById('btnCancelUpdateModal');
+    if (btnGo) { btnGo.disabled = true; btnGo.textContent = 'Memasang...'; }
+    if (btnCancel) btnCancel.disabled = true;
+
+    setUpdateModalProgress(true, '🛡️ Menyimpan progress proyek & media kamu...', 25);
+    await saveSnapshotNow({ markUpdatingTo: activeUpdatePayload.remoteVersion || CURRENT_VER });
+
+    if (desktopBridgeReady && window.chrome?.webview) {
+      setUpdateModalProgress(true, `🌸 Mengunduh VEREN v${activeUpdatePayload.remoteVersion}...`, 55);
+      window.chrome.webview.postMessage({
+        type: 'confirm-update',
+        entry: activeUpdatePayload.entry || 'index.html',
+        remoteVersion: activeUpdatePayload.remoteVersion || CURRENT_VER,
+        manifestText: activeUpdatePayload.manifestText || ''
+      });
+    } else {
+      // Fallback when opened in older .exe (pre-bridge) or normal browser
+      setUpdateModalProgress(true, 'Progress sudah aman tersimpan!', 100);
+      setTimeout(() => {
+        isApplyingUpdate = false;
+        if (btnGo) { btnGo.disabled = false; btnGo.textContent = '✨ Update Sekarang'; }
+        if (btnCancel) btnCancel.disabled = false;
+        closeUpdateModal();
+        VEREN.core.showToast('Progress tersimpan aman! Tekan Ctrl+Shift+U untuk menarik file terbaru.', 'success');
+      }, 650);
+    }
+  }
+
+  async function checkGithubManifestInWeb() {
+    showAestheticUpdateModal({ loading: true });
+    try {
+      const repo = activeUpdatePayload?.repo || DEFAULT_REPO;
+      const url = `https://raw.githubusercontent.com/${repo}/main/manifest.json?t=${Date.now()}`;
+      const resp = await fetch(url, { cache: 'no-store' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const manifestText = await resp.text();
+      const parsed = JSON.parse(manifestText);
+      showAestheticUpdateModal({
+        localVersion: CURRENT_VER,
+        remoteVersion: parsed.version || CURRENT_VER,
+        entry: parsed.entry || 'index.html',
+        notes: parsed.notes || '-',
+        repo,
+        manifestText
+      });
+    } catch (err) {
+      showAestheticUpdateModal({ error: 'Tidak bisa terhubung ke GitHub. Pastikan internet aktif.' });
+    }
+  }
+
+  function triggerUpdateCheck() {
+    if (desktopBridgeReady && window.chrome?.webview) {
+      showAestheticUpdateModal({ loading: true });
+      window.chrome.webview.postMessage({ type: 'check-update' });
+    } else {
+      checkGithubManifestInWeb();
+    }
+  }
+
+  /* ==================== 3. DESKTOP WEBVIEW2 BRIDGE LISTENER ==================== */
+  function initDesktopShellBridge() {
+    const wv = window.chrome && window.chrome.webview;
+    if (!wv) return;
+
+    wv.addEventListener('message', (ev) => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== 'object') return;
+
+      if (msg.type === 'shell-hello') {
+        desktopBridgeReady = true;
+      } else if (msg.type === 'open-update-modal') {
+        desktopBridgeReady = true;
+        // Acknowledge so C# shell does not open fallback native dialog
+        wv.postMessage({ type: 'update-modal-ack' });
+        showAestheticUpdateModal(msg);
+      } else if (msg.type === 'update-progress') {
+        setUpdateModalProgress(true, msg.text || 'Mengunduh update...', msg.percent || 70);
+      } else if (msg.type === 'update-error') {
+        isApplyingUpdate = false;
+        showAestheticUpdateModal({ error: msg.message || 'Gagal mengunduh update.' });
+      } else if (msg.type === 'prepare-reload') {
+        saveSnapshotSyncToLocalStorage();
+        saveSnapshotNow({ markUpdatingTo: msg.remoteVersion || CURRENT_VER });
+      }
+    });
+
+    // Notify shell that web UI bridge is online
+    try {
+      wv.postMessage({ type: 'web-ready', version: CURRENT_VER });
+    } catch (e) {}
+  }
+
+  /* ==================== 4. AUTO-SAVE HOOKS & BOOTSTRAP v2.0.2 ==================== */
+  function initAutoSaveListeners() {
+    VEREN.core.on('project:dirty', scheduleSessionSave);
+    VEREN.core.on('mediabin:rendered', scheduleSessionSave);
+    VEREN.core.on('aspect:changed', scheduleSessionSave);
+    VEREN.core.on('tab:changed', scheduleSessionSave);
+    VEREN.core.on('state:restored', scheduleSessionSave);
+
+    // Catch direct slider/input/color changes and timeline edits
+    document.addEventListener('change', (e) => {
+      if (e.target && e.target.closest('#sidebarPanel, header')) scheduleSessionSave();
+    }, true);
+    document.addEventListener('pointerup', (e) => {
+      if (e.target && e.target.closest('#timelinePanel, #previewCanvasWrap')) scheduleSessionSave();
+    }, true);
+
+    // Synchronous emergency save before ANY reload (including old .exe Ctrl+Shift+U!)
+    window.addEventListener('beforeunload', () => {
+      saveSnapshotSyncToLocalStorage();
+    });
+    window.addEventListener('pagehide', () => {
+      saveSnapshotSyncToLocalStorage();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        saveSnapshotSyncToLocalStorage();
+        saveSnapshotNow();
+      }
+    });
+
+    // Ctrl+Shift+U fallback when running in browser or web-forwarded shortcut
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'u') {
+        e.preventDefault();
+        triggerUpdateCheck();
+      }
+    });
+  }
+
+  function initV202() {
+    if (!window.VEREN || window.VEREN._v202Loaded) return;
+    window.VEREN._v202Loaded = true;
+
+    injectAestheticUpdateStyles();
+    injectHeaderVersionButton();
+    injectAestheticUpdateModal();
+    initDesktopShellBridge();
+    initAutoSaveListeners();
+
+    VEREN.session = {
+      saveMediaBlob,
+      getMediaBlob,
+      deleteMediaBlob,
+      saveSnapshotNow,
+      saveSnapshotSync: saveSnapshotSyncToLocalStorage,
+      clearSession,
+      restore: restoreActiveSessionIfPresent
+    };
+
+    VEREN.updater = {
+      check: triggerUpdateCheck,
+      openModal: showAestheticUpdateModal,
+      closeModal: closeUpdateModal
+    };
+
+    VEREN.version = CURRENT_VER;
+
+    // Auto-restore ongoing project progress after all other modules settle
+    setTimeout(() => {
+      restoreActiveSessionIfPresent();
+    }, 120);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV202);
+  } else {
+    initV202();
   }
 })();
 </script>
