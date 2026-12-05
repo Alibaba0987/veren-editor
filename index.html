@@ -222,10 +222,27 @@
     }
 
     /* Dynamic Track Row Base Height */
-    .track-row-video { height: calc(54px * var(--track-h-scale)); }
-    .track-row-audio { height: calc(46px * var(--track-h-scale)); }
-    .track-row-sub   { height: calc(38px * var(--track-h-scale)); }
-    .track-row-bgm   { height: calc(40px * var(--track-h-scale)); }
+    .track-row-video   { height: calc(54px * var(--track-h-scale)); }
+    .track-row-overlay { height: calc(46px * var(--track-h-scale)); }
+    .track-row-text    { height: calc(38px * var(--track-h-scale)); }
+    .track-row-audio   { height: calc(46px * var(--track-h-scale)); }
+    .track-row-sub     { height: calc(38px * var(--track-h-scale)); }
+    .track-row-bgm     { height: calc(40px * var(--track-h-scale)); }
+    .v-trim-grip::after {
+      content: '';
+      position: absolute;
+      top: 28%;
+      bottom: 28%;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      border-radius: 999px;
+      background: rgba(236, 72, 153, 0.55);
+    }
+    .v-trim-grip:hover::after {
+      background: #EC4899;
+      width: 3px;
+    }
 
     /* Pill Active States */
     .tab-btn.active {
@@ -297,7 +314,11 @@
       <div class="h-5 w-px bg-vborder hidden sm:block"></div>
 
       <input id="projectNameInput" type="text" value="Untitled Project" aria-label="Nama Proyek"
-        class="text-xs font-medium text-vink bg-vblushsoft hover:bg-vblush/60 focus:bg-white border border-transparent focus:border-vaccent rounded-lg px-2.5 py-1.5 w-36 sm:w-44 outline-none transition" />
+        class="text-xs font-medium text-vink bg-vblushsoft hover:bg-vblush/60 focus:bg-white border border-transparent focus:border-vaccent rounded-lg px-2.5 py-1.5 w-32 sm:w-40 outline-none transition" />
+      <span id="projectSaveStatus" title="Status penyimpanan proyek (Ctrl+S untuk simpan)"
+        class="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-vblushsoft text-vmuted border border-vborder whitespace-nowrap">
+        ● Belum disimpan
+      </span>
 
       <!-- Aspect Ratio Switcher -->
       <div class="hidden md:flex items-center bg-vblushsoft p-0.5 rounded-lg border border-vborder" role="group" aria-label="Aspect Ratio">
@@ -352,30 +373,47 @@
         </div>
       </div>
 
-      <!-- Project Menu -->
+      <!-- Direct Save Button (Ctrl+S) -->
+      <button id="btnHeaderSave" type="button" title="Simpan Proyek ke File .veren (Ctrl+S)"
+        class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-xs font-semibold text-vink transition">
+        <span>💾</span>
+        <span class="hidden sm:inline">Save</span>
+      </button>
+
+      <!-- File Menu (Standard Desktop Software Style) -->
       <div class="relative">
         <button id="btnProjectMenu" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-xs font-medium text-vink transition">
           <svg class="w-3.5 h-3.5 text-vmuted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
-          <span class="hidden sm:inline">Project</span>
+          <span class="hidden sm:inline">File</span>
         </button>
-        <div id="projectDropdown" class="v-dropdown">
-          <button id="actSaveBrowser" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between">
-            <span>Save to Browser</span>
-            <span class="text-[10px] text-vmuted font-data">Ctrl+S</span>
+        <div id="projectDropdown" class="v-dropdown" style="min-width: 255px;">
+          <button id="actNewProject" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between">
+            <span>📄 New Project</span>
+            <span class="text-[10px] text-vmuted font-data">Ctrl+N</span>
           </button>
-          <button id="actOpenBrowserProjects" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft">
-            Buka Proyek Tersimpan...
+          <button id="actImportVeren" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between font-medium">
+            <span>📂 Open Project (.veren)...</span>
+            <span class="text-[10px] text-vmuted font-data">Ctrl+O</span>
           </button>
           <div class="my-1 border-t border-vborder"></div>
-          <button id="actDownloadVeren" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft font-medium">
-            Download File Project (.veren)
+          <button id="actSaveDirect" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between font-semibold text-vaccenthover">
+            <span>💾 Save Project</span>
+            <span class="text-[10px] text-vmuted font-data">Ctrl+S</span>
           </button>
-          <button id="actImportVeren" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft">
-            Import / Open Project (.veren)
+          <button id="actDownloadVeren" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between">
+            <span>💾 Save As (.veren)...</span>
+            <span class="text-[10px] text-vmuted font-data">Ctrl+Shift+S</span>
+          </button>
+          <div class="my-1 border-t border-vborder"></div>
+          <button id="actSaveBrowser" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft">
+            ☁️ Backup Cepat ke Browser
+          </button>
+          <button id="actOpenBrowserProjects" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft">
+            🕘 Buka Backup Browser...
           </button>
           <div class="my-1 border-t border-vborder"></div>
           <button id="actExportSrt" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft text-vaccenthover font-medium">
-            Export Subtitle (.SRT)
+            📝 Export Subtitle (.SRT)
           </button>
         </div>
       </div>
@@ -1022,15 +1060,19 @@
             <button id="btnPreviewZoomIn" type="button" title="Perbesar Preview" class="w-6 h-6 rounded-md hover:bg-white text-xs font-bold text-vink transition">+</button>
           </div>
 
-          <!-- Safe-Zone & Coverage Box Toggles -->
+          <!-- Safe-Zone, Clean Preview & Coverage Box Toggles -->
           <div class="flex items-center gap-1.5">
+            <button id="btnToggleClean" type="button" title="Mode Preview Bersih tanpa kotak teks / garis panduan (otomatis aktif saat Play)"
+              class="toggle-pill px-2.5 py-1 rounded-lg border border-vborder bg-white text-[11px] font-semibold text-vmuted hover:text-vink transition">
+              👁 Clean
+            </button>
             <button id="btnToggleSafe" type="button" title="Tampilkan Panduan Safe-Zone Reels/TikTok"
               class="toggle-pill px-2.5 py-1 rounded-lg border border-vborder bg-white text-[11px] font-semibold text-vmuted hover:text-vink transition">
               Safe
             </button>
-            <button id="btnToggleBox" type="button" title="Tampilkan / Sembunyikan Text Coverage Box (B)"
+            <button id="btnToggleBox" type="button" title="Tampilkan / Sembunyikan Text Coverage Box (G)"
               class="toggle-pill active px-2.5 py-1 rounded-lg border border-vborder bg-white text-[11px] font-semibold text-vmuted hover:text-vink transition">
-              Box (B)
+              Box (G)
             </button>
           </div>
         </div>
@@ -1045,16 +1087,24 @@
       <!-- Timeline Toolbar -->
       <div class="h-10 border-b border-vborder px-3 flex items-center justify-between gap-3 bg-white flex-shrink-0">
         <!-- Left NLE Tools -->
-        <div class="flex items-center gap-1.5">
-          <button id="btnToolSplit" type="button" title="Split Klip di Playhead (S)"
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btnToolSplit" type="button" title="Potong klip / overlay / teks tepat di frame preview saat ini (B)"
             class="px-2.5 py-1 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-[11px] font-semibold text-vink transition">
-            ✂ Split <span class="text-vmuted font-data">(S)</span>
+            ✂ Cut <span class="text-vmuted font-data">(B)</span>
           </button>
-          <button id="btnToolDelete" type="button" title="Hapus Klip Terpilih (Del)"
+          <button id="btnToolAddText" type="button" title="Tambah layer Teks Manual di posisi playhead"
+            class="px-2.5 py-1 rounded-lg border border-pink-200 bg-vblushsoft hover:bg-vblush text-[11px] font-semibold text-vaccenthover transition">
+            + Teks
+          </button>
+          <button id="btnToolAddOverlay" type="button" title="Tumpuk video sebagai layer Overlay di posisi playhead"
+            class="px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-semibold text-purple-700 transition">
+            + Overlay
+          </button>
+          <button id="btnToolDelete" type="button" title="Hapus item / layer terpilih (Del)"
             class="px-2.5 py-1 rounded-lg border border-vborder bg-white hover:bg-rose-50 hover:text-rose-600 text-[11px] font-semibold text-vink transition">
-            Hapus
+            🗑 Hapus
           </button>
-          <button id="btnToolRippleClose" type="button" title="Rapatkan semua celah kosong antar klip"
+          <button id="btnToolRippleClose" type="button" title="Rapatkan semua celah kosong antar klip utama"
             class="px-2.5 py-1 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-[11px] font-semibold text-vink transition">
             Rapatkan
           </button>
@@ -1259,6 +1309,7 @@
       previewScale: 1.0,
       showSafe: false,
       showBox: true,
+      cleanPreview: false,
       snapEnabled: true
     };
 
@@ -1276,6 +1327,17 @@
         aspectRatio: '9:16',
         mediaBin: [],
         videoClips: [],
+        overlayClips: [],
+        textLayers: [],
+        textGradient: {
+          enabled: false,
+          position: 'bottom',
+          color1: '#000000',
+          color2: '#1F1820',
+          useTwoColors: false,
+          opacity: 75,
+          coverage: 48
+        },
         bgm: null,
         muteVoice: false,
         muteBgm: false,
@@ -1351,6 +1413,7 @@
     const listeners = {};
     const runtime = {
       mediaElements: new Map(),
+      overlayVideoElements: new Map(),
       audioBuffers: new Map(),
       bgmElement: null,
       bgmBuffer: null,
@@ -1368,6 +1431,8 @@
         isPlaying: false,
         playbackRate: 1.0,
         selectedClipId: null,
+        selectedOverlayId: null,
+        selectedTextId: null,
         selectedPhraseId: null,
         selectedWordIndex: 0,
         selectedMediaIds: new Set(),
@@ -1433,6 +1498,13 @@
         const end = (c.timelineStart || 0) + Math.max(0, (c.srcEnd || 0) - (c.srcStart || 0));
         if (end > maxEnd) maxEnd = end;
       }
+      for (const o of (VEREN.state.overlayClips || [])) {
+        const end = (o.timelineStart || 0) + Math.max(0, (o.srcEnd || 0) - (o.srcStart || 0));
+        if (end > maxEnd) maxEnd = end;
+      }
+      for (const t of (VEREN.state.textLayers || [])) {
+        if ((t.end || 0) > maxEnd) maxEnd = t.end;
+      }
       for (const p of VEREN.state.phrases) {
         if ((p.end || 0) > maxEnd) maxEnd = p.end;
       }
@@ -1478,6 +1550,10 @@
       const s = VEREN.state;
       return JSON.stringify({
         videoClips: s.videoClips,
+        overlayClips: s.overlayClips || [],
+        textLayers: s.textLayers || [],
+        textGradient: s.textGradient || null,
+        visualHook: s.visualHook || null,
         silences: s.silences,
         phrases: s.phrases,
         coverageBox: s.coverageBox,
@@ -1509,6 +1585,7 @@
       if (VEREN.ui.undoStack.length > 50) VEREN.ui.undoStack.shift();
       VEREN.ui.redoStack = [];
       VEREN.core.updateUndoButtons();
+      VEREN.core.emit('project:dirty', label);
     };
 
     VEREN.core.undo = function () {
@@ -1615,15 +1692,24 @@
 
     VEREN.core.updateCoverageBoxVisibility = function () {
       const overlay = document.getElementById('coverageBoxOverlay');
-      if (!overlay) return;
-      const hasContent = VEREN.state.videoClips.length > 0 || VEREN.state.phrases.length > 0;
-      const shouldShow = !!VEREN.workspace.showBox && hasContent;
-      overlay.classList.toggle('hidden', !shouldShow);
-      const b = VEREN.state.coverageBox;
-      overlay.style.left = (b.x * 100) + '%';
-      overlay.style.top = (b.y * 100) + '%';
-      overlay.style.width = (b.w * 100) + '%';
-      overlay.style.height = (b.h * 100) + '%';
+      const isClean = !!VEREN.ui.isPlaying || !!VEREN.workspace.cleanPreview;
+      if (overlay) {
+        const hasContent = VEREN.state.videoClips.length > 0 || (VEREN.state.overlayClips?.length || 0) > 0 || VEREN.state.phrases.length > 0;
+        const shouldShow = !!VEREN.workspace.showBox && hasContent && !isClean;
+        overlay.classList.toggle('hidden', !shouldShow);
+        const b = VEREN.state.coverageBox;
+        overlay.style.left = (b.x * 100) + '%';
+        overlay.style.top = (b.y * 100) + '%';
+        overlay.style.width = (b.w * 100) + '%';
+        overlay.style.height = (b.h * 100) + '%';
+      }
+      const safeOverlay = document.getElementById('safeZoneOverlay');
+      if (safeOverlay) {
+        safeOverlay.classList.toggle('hidden', !VEREN.workspace.showSafe || isClean);
+      }
+      const cleanBtn = document.getElementById('btnToggleClean');
+      if (cleanBtn) cleanBtn.classList.toggle('active', !!VEREN.workspace.cleanPreview);
+      VEREN.v2?.syncPreviewHandles?.();
     };
 
     VEREN.core.resizePreviewCanvas = function () {
@@ -1683,11 +1769,13 @@
 
     VEREN.core.updateEmptyStates = function () {
       const hasClips = VEREN.state.videoClips.length > 0;
+      const hasOverlay = (VEREN.state.overlayClips?.length || 0) > 0;
+      const hasText = (VEREN.state.textLayers?.length || 0) > 0;
       const hasMedia = VEREN.state.mediaBin.length > 0;
-      const hasAnyTimeline = hasClips || VEREN.state.phrases.length > 0 || !!VEREN.state.bgm;
+      const hasAnyTimeline = hasClips || hasOverlay || hasText || VEREN.state.phrases.length > 0 || !!VEREN.state.bgm;
 
       const prevEmpty = document.getElementById('previewEmptyState');
-      if (prevEmpty) prevEmpty.classList.toggle('hidden', hasClips || VEREN.state.phrases.length > 0);
+      if (prevEmpty) prevEmpty.classList.toggle('hidden', hasClips || hasOverlay || hasText || VEREN.state.phrases.length > 0);
 
       const tlEmpty = document.getElementById('timelineEmptyState');
       const tlArea = document.getElementById('timelineTracksArea');
@@ -2105,11 +2193,25 @@
         const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
         const mod = e.ctrlKey || e.metaKey;
 
-        // Ctrl+S (Save Project)
+        // Ctrl+S / Ctrl+Shift+S (Standard Desktop Save / Save As)
         if (mod && e.key.toLowerCase() === 's') {
           e.preventDefault();
-          if (VEREN.io?.saveToBrowser) VEREN.io.saveToBrowser();
-          else VEREN.core.showToast('Save cepat siap setelah modul Fase 5 dipasang', 'warn');
+          if (e.shiftKey && VEREN.v2?.saveProjectAs) VEREN.v2.saveProjectAs();
+          else if (VEREN.v2?.saveProject) VEREN.v2.saveProject();
+          else if (VEREN.io?.saveToBrowser) VEREN.io.saveToBrowser();
+          return;
+        }
+        // Ctrl+O (Open .veren Project)
+        if (mod && e.key.toLowerCase() === 'o') {
+          e.preventDefault();
+          if (VEREN.v2?.openProjectDialog) VEREN.v2.openProjectDialog();
+          else document.getElementById('fileInputVeren')?.click();
+          return;
+        }
+        // Ctrl+N (New Project)
+        if (mod && !e.shiftKey && e.key.toLowerCase() === 'n') {
+          e.preventDefault();
+          VEREN.v2?.newProject?.();
           return;
         }
 
@@ -2131,7 +2233,10 @@
         if (e.code === 'Space') {
           e.preventDefault();
           VEREN.timeline?.togglePlay?.();
-        } else if (e.key.toLowerCase() === 's') {
+        } else if (e.key.toLowerCase() === 'b' && !mod && !e.altKey) {
+          e.preventDefault();
+          VEREN.timeline?.splitSelectedAtPlayhead?.();
+        } else if (e.key.toLowerCase() === 's' && !mod && !e.altKey) {
           e.preventDefault();
           VEREN.timeline?.splitSelectedAtPlayhead?.();
         } else if (e.key === 'ArrowLeft') {
@@ -2146,8 +2251,9 @@
           VEREN.timeline?.seekBy?.(step);
         } else if (e.key === 'Delete' || e.key === 'Backspace') {
           e.preventDefault();
-          VEREN.timeline?.deleteSelectedClip?.();
-        } else if (e.key.toLowerCase() === 'b') {
+          if (VEREN.v2?.deleteSelectedLayerItem) VEREN.v2.deleteSelectedLayerItem();
+          else VEREN.timeline?.deleteSelectedClip?.();
+        } else if (e.key.toLowerCase() === 'g' && !mod && !e.altKey) {
           e.preventDefault();
           VEREN.workspace.showBox = !VEREN.workspace.showBox;
           VEREN.core.applyWorkspaceLayout();
@@ -2588,6 +2694,7 @@
       });
 
       updateMediaSelectBar();
+      VEREN.core.emit('mediabin:rendered');
     }
 
     /* ==================== 3. AUTO-RIPPLE INSERT & CLIP OPERATIONS ==================== */
@@ -3326,28 +3433,51 @@
       const origTimelineStart = clip.timelineStart;
       const origSrcStart = clip.srcStart;
       const origSrcEnd = clip.srcEnd;
+      const origEnd = origTimelineStart + (origSrcEnd - origSrcStart);
+      const following = VEREN.state.videoClips
+        .filter(c => c.id !== clip.id && c.timelineStart >= origEnd - 0.02)
+        .map(c => ({ clip: c, origStart: c.timelineStart }));
+      let prevEnd = 0;
+      for (const c of VEREN.state.videoClips) {
+        if (c.id === clip.id) continue;
+        const ce = c.timelineStart + (c.srcEnd - c.srcStart);
+        if (ce <= origTimelineStart + 0.02 && ce > prevEnd) prevEnd = ce;
+      }
       let pushed = false;
 
       function onMove(ev) {
         const dx = ev.clientX - startX;
         if (!pushed && Math.abs(dx) > 2) {
-          VEREN.core.pushUndo('Trim Klip');
+          VEREN.core.pushUndo('Trim / Panjang Klip');
           pushed = true;
         }
         const dt = dx / pps;
         if (edge === 'left') {
           const targetStart = snapTime(origTimelineStart + dt, clip.id);
           let delta = targetStart - origTimelineStart;
-          delta = VEREN.core.clamp(delta, -origSrcStart, (origSrcEnd - origSrcStart) - 0.15);
-          if (origTimelineStart + delta < 0) delta = -origTimelineStart;
-          clip.timelineStart = origTimelineStart + delta;
-          clip.srcStart = origSrcStart + delta;
+          delta = VEREN.core.clamp(delta, -origSrcStart, (origSrcEnd - origSrcStart) - 0.05);
+          const desiredStart = origTimelineStart + delta;
+          if (desiredStart < prevEnd) {
+            const shiftRight = prevEnd - desiredStart;
+            clip.timelineStart = prevEnd;
+            clip.srcStart = origSrcStart + delta;
+            following.forEach(item => { item.clip.timelineStart = item.origStart + shiftRight; });
+          } else {
+            clip.timelineStart = desiredStart;
+            clip.srcStart = origSrcStart + delta;
+            following.forEach(item => { item.clip.timelineStart = item.origStart; });
+          }
         } else {
-          const origEnd = origTimelineStart + (origSrcEnd - origSrcStart);
           const targetEnd = snapTime(origEnd + dt, clip.id);
           let delta = targetEnd - origEnd;
-          delta = VEREN.core.clamp(delta, -((origSrcEnd - origSrcStart) - 0.15), maxDur - origSrcEnd);
+          delta = VEREN.core.clamp(delta, -((origSrcEnd - origSrcStart) - 0.05), maxDur - origSrcEnd);
           clip.srcEnd = origSrcEnd + delta;
+          const newEnd = origTimelineStart + (clip.srcEnd - clip.srcStart);
+          const minFollowStart = following.length ? Math.min(...following.map(f => f.origStart)) : Infinity;
+          const pushDelta = Math.max(0, newEnd - minFollowStart);
+          following.forEach(item => {
+            item.clip.timelineStart = item.origStart + pushDelta;
+          });
         }
         renderTimeline();
         renderPreview();
@@ -3593,6 +3723,7 @@
       const active = getActiveClipAt(time);
       if (!active) {
         ctx.restore();
+        VEREN.overlay?.drawOverlayClips?.(ctx, cw, ch, time);
         return;
       }
 
@@ -3649,6 +3780,7 @@
       }
 
       ctx.restore();
+      VEREN.overlay?.drawOverlayClips?.(ctx, cw, ch, time);
     }
 
     function renderBasicPreview() {
@@ -3673,6 +3805,7 @@
       if (VEREN.runtime.bgmElement) {
         try { VEREN.runtime.bgmElement.pause(); } catch (e) {}
       }
+      VEREN.overlay?.pauseAll?.();
     }
 
     function syncMediaToPlayhead(playing) {
@@ -3736,6 +3869,7 @@
           bgmEl.pause();
         }
       }
+      VEREN.overlay?.syncPlayback?.(t, playing);
     }
 
     function updatePlayButtonUI() {
@@ -3800,6 +3934,7 @@
       VEREN.ui.isPlaying = true;
       lastFrameTs = 0;
       updatePlayButtonUI();
+      VEREN.core.updateCoverageBoxVisibility();
       syncMediaToPlayhead(true);
       rafId = requestAnimationFrame(playbackTick);
     }
@@ -3810,6 +3945,7 @@
       rafId = null;
       pauseAllMediaElements();
       updatePlayButtonUI();
+      VEREN.core.updateCoverageBoxVisibility();
     }
 
     function togglePlay() {
@@ -3822,6 +3958,7 @@
       VEREN.ui.playhead = VEREN.core.clamp(Number(t) || 0, 0, Math.max(0, total));
       syncMediaToPlayhead(VEREN.ui.isPlaying);
       updatePlayheadPosition();
+      VEREN.v2?.syncPreviewHandles?.();
       renderPreview();
 
       // If seeking paused video, re-render once seeked completes
@@ -4028,8 +4165,11 @@
       document.getElementById('expFps')?.addEventListener('change', () => redrawVisibleCanvases());
 
       // Timeline Toolbar
-      document.getElementById('btnToolSplit')?.addEventListener('click', splitSelectedAtPlayhead);
-      document.getElementById('btnToolDelete')?.addEventListener('click', deleteSelectedClip);
+      document.getElementById('btnToolSplit')?.addEventListener('click', () => VEREN.timeline.splitSelectedAtPlayhead());
+      document.getElementById('btnToolDelete')?.addEventListener('click', () => {
+        if (VEREN.v2?.deleteSelectedLayerItem) VEREN.v2.deleteSelectedLayerItem();
+        else deleteSelectedClip();
+      });
       document.getElementById('btnToolRippleClose')?.addEventListener('click', rippleCloseGaps);
 
       // Ruler Scrubbing
@@ -7149,7 +7289,10 @@
     /* ==================== 5. MAIN COMPOSITE RENDER ENTRY (PREVIEW + EXPORT) ==================== */
     function renderToContext(ctx, cw, ch, time) {
       ctx.clearRect(0, 0, cw, ch);
-      const hasContent = VEREN.state.videoClips.length > 0 || VEREN.state.phrases.length > 0;
+      const hasContent = VEREN.state.videoClips.length > 0
+        || (VEREN.state.overlayClips?.length || 0) > 0
+        || (VEREN.state.textLayers?.length || 0) > 0
+        || VEREN.state.phrases.length > 0;
       if (!hasContent) return;
 
       if (VEREN.timeline?.drawVideoFrame) {
@@ -7159,7 +7302,9 @@
         ctx.fillRect(0, 0, cw, ch);
       }
 
+      VEREN.v2?.drawTextGradient?.(ctx, cw, ch);
       drawSubtitlePhrase(ctx, cw, ch, time);
+      VEREN.v2?.drawManualTextLayers?.(ctx, cw, ch, time);
       VEREN.booster?.drawOverlays?.(ctx, cw, ch, time);
     }
 
@@ -8042,6 +8187,7 @@
     }
 
     async function seekVideoForExport(srcTimelineTime) {
+      await VEREN.overlay?.seekForExport?.(srcTimelineTime);
       const active = VEREN.timeline?.getActiveClipAt?.(srcTimelineTime);
       if (!active) return;
       const vid = VEREN.runtime.mediaElements.get(active.clip.mediaId);
@@ -8377,7 +8523,7 @@
     async function startExport() {
       if (isExporting) return;
 
-      const hasContent = VEREN.state.videoClips.length > 0 || VEREN.state.phrases.length > 0;
+      const hasContent = VEREN.state.videoClips.length > 0 || (VEREN.state.overlayClips?.length || 0) > 0 || (VEREN.state.textLayers?.length || 0) > 0 || VEREN.state.phrases.length > 0;
       if (!hasContent) {
         VEREN.core.showToast('Tambahkan video atau subtitle sebelum export', 'warn');
         return;
@@ -13362,6 +13508,2143 @@
     document.addEventListener('DOMContentLoaded', initV198CopyPasteIO);
   } else {
     initV198CopyPasteIO();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.0.0: MULTI-LAYER DELETE, CUT (B) & RE-EXTEND, VIDEO OVERLAY, MANUAL TEXT, CLEAN PLAYBACK, TEXT GRADIENT & DESKTOP SAVE/OPEN ==================== -->
+<script data-module="v2.0.0-pro-revisions">
+(function () {
+  'use strict';
+
+  const SAVED_PROJECTS_KEY = 'veren_saved_projects_v1';
+  const OVERLAY_COLORS = ['#A855F7', '#06B6D4', '#F59E0B', '#10B981', '#EC4899'];
+
+  let currentFileHandle = null;
+  let currentFileName = '';
+  let isDirty = false;
+  let pendingOverlayUpload = false;
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function sanitizeFileName(name, fallback = 'veren_project') {
+    const cleaned = String(name || '').trim().replace(/[^a-z0-9_\-\s]+/gi, '').replace(/\s+/g, '_');
+    return cleaned || fallback;
+  }
+
+  function ensureV2State() {
+    const s = VEREN.state;
+    if (!Array.isArray(s.overlayClips)) s.overlayClips = [];
+    if (!Array.isArray(s.textLayers)) s.textLayers = [];
+    if (!s.textGradient || typeof s.textGradient !== 'object') {
+      s.textGradient = {
+        enabled: false,
+        position: 'bottom',
+        color1: '#000000',
+        color2: '#1F1820',
+        useTwoColors: false,
+        opacity: 75,
+        coverage: 48
+      };
+    }
+    return s;
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = String(hex || '#000000').replace('#', '').trim();
+    let r = 0, g = 0, b = 0;
+    if (clean.length === 3) {
+      r = parseInt(clean[0] + clean[0], 16) || 0;
+      g = parseInt(clean[1] + clean[1], 16) || 0;
+      b = parseInt(clean[2] + clean[2], 16) || 0;
+    } else if (clean.length >= 6) {
+      r = parseInt(clean.slice(0, 2), 16) || 0;
+      g = parseInt(clean.slice(2, 4), 16) || 0;
+      b = parseInt(clean.slice(4, 6), 16) || 0;
+    }
+    return `rgba(${r}, ${g}, ${b}, ${clamp(alpha, 0, 1).toFixed(3)})`;
+  }
+
+  function setSaveStatus(dirty, fileLabel = null) {
+    isDirty = !!dirty;
+    if (fileLabel !== null) currentFileName = fileLabel;
+    const el = document.getElementById('projectSaveStatus');
+    if (!el) return;
+    if (isDirty) {
+      el.textContent = currentFileName ? `● ${currentFileName} *` : '● Belum disimpan';
+      el.className = 'hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap';
+    } else {
+      el.textContent = currentFileName ? `✓ ${currentFileName}` : '✓ Tersimpan';
+      el.className = 'hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap';
+    }
+  }
+
+  /* ==================== 1. VIDEO OVERLAY ENGINE (STACKED MULTI-LAYER VIDEO) ==================== */
+  function getOrCreateOverlayVideoEl(ovlClip) {
+    const map = VEREN.runtime.overlayVideoElements;
+    const baseVid = VEREN.runtime.mediaElements.get(ovlClip.mediaId);
+    if (!baseVid || !baseVid.src) return null;
+
+    let el = map.get(ovlClip.id);
+    if (!el || el.src !== baseVid.src) {
+      el = document.createElement('video');
+      el.src = baseVid.src;
+      el.preload = 'auto';
+      el.playsInline = true;
+      el.crossOrigin = 'anonymous';
+      el.muted = ovlClip.muted !== false;
+      map.set(ovlClip.id, el);
+    }
+    return el;
+  }
+
+  function cleanupUnusedOverlayElements() {
+    const activeIds = new Set((VEREN.state.overlayClips || []).map(c => c.id));
+    VEREN.runtime.overlayVideoElements.forEach((v, id) => {
+      if (!activeIds.has(id)) {
+        try { v.pause(); } catch (e) {}
+        VEREN.runtime.overlayVideoElements.delete(id);
+      }
+    });
+  }
+
+  function findFreeOverlayTrack(start, end) {
+    const clips = VEREN.state.overlayClips || [];
+    let trackIdx = 0;
+    while (trackIdx < 8) {
+      const collides = clips.some(c => {
+        if ((c.trackIndex || 0) !== trackIdx) return false;
+        const cStart = c.timelineStart || 0;
+        const cEnd = cStart + Math.max(0.05, c.srcEnd - c.srcStart);
+        return start < cEnd - 0.02 && end > cStart + 0.02;
+      });
+      if (!collides) return trackIdx;
+      trackIdx++;
+    }
+    return trackIdx;
+  }
+
+  function addOverlayFromMedia(mediaId, atTime = null) {
+    ensureV2State();
+    const media = VEREN.state.mediaBin.find(m => m.id === mediaId && !m.missing);
+    if (!media) {
+      VEREN.core.showToast('Pilih video valid di Media Bin terlebih dahulu', 'warn');
+      return null;
+    }
+
+    VEREN.core.pushUndo('Tambah Video Overlay');
+    const startT = Number(Math.max(0, atTime !== null ? atTime : (VEREN.ui.playhead || 0)).toFixed(3));
+    const dur = Math.max(0.2, Number(media.duration) || 3);
+    const trackIndex = findFreeOverlayTrack(startT, startT + dur);
+
+    const clip = {
+      id: VEREN.core.uid('ovl'),
+      mediaId: media.id,
+      trackIndex,
+      timelineStart: startT,
+      srcStart: 0,
+      srcEnd: dur,
+      x: 0.5,
+      y: 0.5,
+      scale: 100,
+      opacity: 100,
+      fitMode: 'cover',
+      borderRadius: 0,
+      blendMode: 'source-over',
+      muted: true
+    };
+
+    VEREN.state.overlayClips.push(clip);
+    getOrCreateOverlayVideoEl(clip);
+    selectLayerItem('overlay', clip.id);
+    VEREN.core.updateEmptyStates();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+    VEREN.core.showToast(`Overlay ditambahkan ke Layer Overlay ${trackIndex + 1}`, 'success');
+    return clip;
+  }
+
+  function syncOverlayPlayback(t, playing) {
+    const clips = VEREN.state.overlayClips || [];
+    const rate = VEREN.ui.playbackRate || 1.0;
+
+    clips.forEach((c) => {
+      const vid = getOrCreateOverlayVideoEl(c);
+      if (!vid) return;
+      const dur = Math.max(0, c.srcEnd - c.srcStart);
+      const isActive = t >= c.timelineStart && t < c.timelineStart + dur;
+
+      if (!isActive) {
+        try { if (!vid.paused) vid.pause(); } catch (e) {}
+        return;
+      }
+
+      const srcTime = c.srcStart + (t - c.timelineStart);
+      vid.muted = c.muted !== false || !!VEREN.state.muteVoice;
+      if (Math.abs((vid.playbackRate || 1) - rate) > 0.01) {
+        try { vid.playbackRate = rate; } catch (e) {}
+      }
+      const drift = Math.abs((vid.currentTime || 0) - srcTime);
+      if (!playing || drift > 0.14 * rate) {
+        try { vid.currentTime = srcTime; } catch (e) {}
+      }
+      if (playing && vid.paused) {
+        vid.play().catch(() => {});
+      } else if (!playing && !vid.paused) {
+        vid.pause();
+      }
+    });
+  }
+
+  function pauseAllOverlayVideos() {
+    VEREN.runtime.overlayVideoElements.forEach((v) => {
+      try { if (!v.paused) v.pause(); } catch (e) {}
+    });
+  }
+
+  async function seekOverlaysForExport(srcTimelineTime) {
+    const clips = VEREN.state.overlayClips || [];
+    const tasks = [];
+    for (const c of clips) {
+      const dur = Math.max(0, c.srcEnd - c.srcStart);
+      if (srcTimelineTime < c.timelineStart || srcTimelineTime >= c.timelineStart + dur) continue;
+      const vid = getOrCreateOverlayVideoEl(c);
+      if (!vid) continue;
+
+      const srcTime = clamp(c.srcStart + (srcTimelineTime - c.timelineStart), 0, Math.max(0, (vid.duration || c.srcEnd) - 0.004));
+      try { if (!vid.paused) vid.pause(); } catch (e) {}
+      if (Math.abs((vid.currentTime || 0) - srcTime) < 0.002 && vid.readyState >= 2) continue;
+
+      tasks.push(new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          vid.removeEventListener('seeked', finish);
+          resolve();
+        };
+        vid.addEventListener('seeked', finish, { once: true });
+        try { vid.currentTime = srcTime; } catch (e) { finish(); }
+        setTimeout(finish, 360);
+      }));
+    }
+    if (tasks.length) await Promise.all(tasks);
+  }
+
+  function drawOverlayClips(ctx, cw, ch, time) {
+    const clips = (VEREN.state.overlayClips || [])
+      .filter(c => {
+        const dur = Math.max(0, c.srcEnd - c.srcStart);
+        return time >= c.timelineStart && time < c.timelineStart + dur;
+      })
+      .sort((a, b) => (a.trackIndex || 0) - (b.trackIndex || 0));
+
+    if (!clips.length) return;
+
+    for (const c of clips) {
+      const vid = getOrCreateOverlayVideoEl(c);
+      const isSample = String(c.mediaId || '').startsWith('sample_');
+      const alpha = clamp((Number(c.opacity ?? 100)) / 100, 0, 1);
+      if (alpha <= 0.005) continue;
+
+      const scaleMul = clamp((Number(c.scale ?? 100)) / 100, 0.1, 2.5);
+      const cx = clamp(Number(c.x ?? 0.5), 0, 1) * cw;
+      const cy = clamp(Number(c.y ?? 0.5), 0, 1) * ch;
+      const vw = (vid && vid.videoWidth) ? vid.videoWidth : cw;
+      const vh = (vid && vid.videoHeight) ? vid.videoHeight : ch;
+
+      const baseScale = (c.fitMode === 'contain')
+        ? Math.min(cw / vw, ch / vh)
+        : Math.max(cw / vw, ch / vh);
+
+      const drawW = (c.fitMode === 'contain' || scaleMul < 0.999)
+        ? (vw * baseScale * scaleMul)
+        : (cw * scaleMul);
+      const drawH = (c.fitMode === 'contain' || scaleMul < 0.999)
+        ? (vh * baseScale * scaleMul)
+        : (ch * scaleMul);
+
+      const boxW = Math.min(cw * scaleMul, drawW);
+      const boxH = Math.min(ch * scaleMul, drawH);
+      const bx = cx - boxW / 2;
+      const by = cy - boxH / 2;
+      const radius = Math.max(0, (Number(c.borderRadius) || 0) * (Math.min(cw, ch) / 540));
+
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.globalCompositeOperation = c.blendMode || 'source-over';
+
+      if (radius > 0.5 || scaleMul < 0.999) {
+        ctx.beginPath();
+        if (radius > 0.5 && ctx.roundRect) ctx.roundRect(bx, by, boxW, boxH, radius);
+        else ctx.rect(bx, by, boxW, boxH);
+        ctx.clip();
+      }
+
+      if (vid && vid.readyState >= 2) {
+        const innerScale = (c.fitMode === 'contain')
+          ? Math.min(boxW / vw, boxH / vh)
+          : Math.max(boxW / vw, boxH / vh);
+        const iw = vw * innerScale;
+        const ih = vh * innerScale;
+        ctx.drawImage(vid, cx - iw / 2, cy - ih / 2, iw, ih);
+      } else if (isSample) {
+        const g = ctx.createLinearGradient(bx, by, bx + boxW, by + boxH);
+        g.addColorStop(0, '#6D28D9');
+        g.addColorStop(1, '#EC4899');
+        ctx.fillStyle = g;
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${Math.max(12, Math.round(boxW * 0.08))}px Poppins, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('VIDEO OVERLAY', cx, cy);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  /* ==================== 2. GRADIENT PELINDUNG TEKS (CUSTOMIZABLE BACKDROP) ==================== */
+  function drawTextGradient(ctx, cw, ch) {
+    const tg = ensureV2State().textGradient;
+    if (!tg || !tg.enabled) return;
+
+    const op = clamp((Number(tg.opacity) || 75) / 100, 0, 1);
+    if (op <= 0.005) return;
+
+    const cov = clamp((Number(tg.coverage) || 48) / 100, 0.12, 1.0);
+    const c1 = tg.color1 || '#000000';
+    const c2 = tg.useTwoColors ? (tg.color2 || '#1F1820') : c1;
+    const pos = tg.position || 'bottom';
+
+    ctx.save();
+    if (pos === 'bottom') {
+      const y0 = ch * (1 - cov);
+      const grad = ctx.createLinearGradient(0, y0, 0, ch);
+      grad.addColorStop(0, hexToRgba(c2, 0));
+      grad.addColorStop(0.55, hexToRgba(c2, op * 0.62));
+      grad.addColorStop(1, hexToRgba(c1, op));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, y0, cw, ch - y0);
+    } else if (pos === 'top') {
+      const y1 = ch * cov;
+      const grad = ctx.createLinearGradient(0, 0, 0, y1);
+      grad.addColorStop(0, hexToRgba(c1, op));
+      grad.addColorStop(0.55, hexToRgba(c2, op * 0.62));
+      grad.addColorStop(1, hexToRgba(c2, 0));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cw, y1);
+    } else if (pos === 'both') {
+      const span = ch * Math.min(0.5, cov * 0.65);
+      const gTop = ctx.createLinearGradient(0, 0, 0, span);
+      gTop.addColorStop(0, hexToRgba(c1, op));
+      gTop.addColorStop(1, hexToRgba(c2, 0));
+      ctx.fillStyle = gTop;
+      ctx.fillRect(0, 0, cw, span);
+
+      const gBot = ctx.createLinearGradient(0, ch - span, 0, ch);
+      gBot.addColorStop(0, hexToRgba(c2, 0));
+      gBot.addColorStop(1, hexToRgba(c1, op));
+      ctx.fillStyle = gBot;
+      ctx.fillRect(0, ch - span, cw, span);
+    } else if (pos === 'center') {
+      const bandH = ch * cov;
+      const y0 = (ch - bandH) / 2;
+      const grad = ctx.createLinearGradient(0, y0, 0, y0 + bandH);
+      grad.addColorStop(0, hexToRgba(c2, 0));
+      grad.addColorStop(0.28, hexToRgba(c2, op * 0.78));
+      grad.addColorStop(0.5, hexToRgba(c1, op));
+      grad.addColorStop(0.72, hexToRgba(c2, op * 0.78));
+      grad.addColorStop(1, hexToRgba(c2, 0));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, y0, cw, bandH);
+    } else if (pos === 'radial') {
+      const r = Math.max(cw, ch) * (0.28 + cov * 0.55);
+      const grad = ctx.createRadialGradient(cw / 2, ch / 2, r * 0.08, cw / 2, ch / 2, r);
+      grad.addColorStop(0, hexToRgba(c1, op));
+      grad.addColorStop(0.58, hexToRgba(c2, op * 0.55));
+      grad.addColorStop(1, hexToRgba(c2, 0));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cw, ch);
+    } else if (pos === 'behind-box') {
+      const box = VEREN.state.coverageBox || { x: 0.08, y: 0.22, w: 0.84, h: 0.52 };
+      const bx = (box.x + box.w / 2) * cw;
+      const by = (box.y + box.h / 2) * ch;
+      const rx = Math.max(cw * 0.25, box.w * cw * (0.55 + cov * 0.45));
+      const ry = Math.max(ch * 0.14, box.h * ch * (0.55 + cov * 0.55));
+      ctx.translate(bx, by);
+      ctx.scale(1, ry / Math.max(1, rx));
+      const grad = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+      grad.addColorStop(0, hexToRgba(c1, op));
+      grad.addColorStop(0.62, hexToRgba(c2, op * 0.52));
+      grad.addColorStop(1, hexToRgba(c2, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ==================== 3. MANUAL TEXT LAYER ENGINE (ADD, EDIT & DRAG ON CANVAS) ==================== */
+  function createDefaultTextLayer(startTime) {
+    const st = Number(Math.max(0, startTime || 0).toFixed(2));
+    return {
+      id: VEREN.core.uid('txt'),
+      text: 'Ketik Teks di Sini',
+      start: st,
+      end: Number((st + 3.0).toFixed(2)),
+      x: 0.5,
+      y: 0.5,
+      fontSize: 64,
+      fontFamily: VEREN.state.style?.fontFamily || '"Poppins", sans-serif',
+      fontWeight: '800',
+      italic: false,
+      align: 'center',
+      color: '#FFFFFF',
+      strokeColor: '#000000',
+      strokeWidth: 0,
+      shadow: true,
+      bgEnabled: false,
+      bgColor: '#000000',
+      bgOpacity: 55,
+      bgRadius: 14,
+      lineHeight: 1.15,
+      opacity: 100
+    };
+  }
+
+  function addManualTextAtPlayhead() {
+    ensureV2State();
+    VEREN.core.pushUndo('Tambah Teks Manual');
+    const item = createDefaultTextLayer(VEREN.ui.playhead || 0);
+    VEREN.state.textLayers.push(item);
+    VEREN.state.textLayers.sort((a, b) => a.start - b.start);
+    selectLayerItem('text', item.id);
+    VEREN.core.switchTab('subtitles');
+    VEREN.core.updateEmptyStates();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+
+    setTimeout(() => {
+      const ta = document.getElementById('inpManualTextContent');
+      if (ta) { ta.focus(); ta.select(); }
+    }, 50);
+    VEREN.core.showToast('Teks manual ditambahkan — langsung edit isinya di panel kiri', 'success');
+    return item;
+  }
+
+  function drawManualTextLayers(ctx, cw, ch, time) {
+    const layers = (VEREN.state.textLayers || []).filter(t => time >= t.start && time <= t.end);
+    if (!layers.length) return;
+
+    const scaleBase = Math.min(cw, ch) / 1080;
+
+    for (const item of layers) {
+      const lines = String(item.text || '').split('\n');
+      if (!lines.some(l => l.trim().length > 0)) continue;
+
+      const fs = Math.max(12, (Number(item.fontSize) || 64) * scaleBase);
+      const lh = fs * clamp(Number(item.lineHeight) || 1.15, 0.8, 2.0);
+      const x = clamp(Number(item.x ?? 0.5), 0.02, 0.98) * cw;
+      const y = clamp(Number(item.y ?? 0.5), 0.02, 0.98) * ch;
+      const fam = item.fontFamily || '"Poppins", sans-serif';
+      const weight = item.fontWeight || '800';
+      const italic = item.italic ? 'italic ' : '';
+      const alpha = clamp((Number(item.opacity ?? 100)) / 100, 0, 1);
+
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.font = `${italic}${weight} ${fs.toFixed(1)}px ${fam}`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = item.align || 'center';
+
+      const maxLineW = Math.max(10, ...lines.map(l => ctx.measureText(l).width));
+      const totalH = lines.length * lh;
+      const startY = y - totalH / 2 + lh / 2;
+
+      if (item.bgEnabled) {
+        const padX = fs * 0.42;
+        const padY = fs * 0.24;
+        const bgW = maxLineW + padX * 2;
+        const bgH = totalH + padY * 2;
+        let bgX = x - bgW / 2;
+        if (item.align === 'left') bgX = x - padX;
+        else if (item.align === 'right') bgX = x - maxLineW - padX;
+        const bgY = y - bgH / 2;
+        const rad = Math.max(0, (Number(item.bgRadius) || 14) * scaleBase);
+
+        ctx.fillStyle = hexToRgba(item.bgColor || '#000000', (Number(item.bgOpacity ?? 55)) / 100);
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bgX, bgY, bgW, bgH, rad);
+        else ctx.rect(bgX, bgY, bgW, bgH);
+        ctx.fill();
+      }
+
+      if (item.shadow) {
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+        ctx.shadowBlur = Math.max(6, fs * 0.22);
+        ctx.shadowOffsetY = Math.max(2, fs * 0.05);
+      }
+
+      const strokeW = Math.max(0, (Number(item.strokeWidth) || 0) * scaleBase);
+      lines.forEach((ln, idx) => {
+        const ly = startY + idx * lh;
+        if (strokeW > 0.4) {
+          ctx.lineWidth = strokeW * 2;
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = item.strokeColor || '#000000';
+          ctx.strokeText(ln, x, ly);
+        }
+        ctx.fillStyle = item.color || '#FFFFFF';
+        ctx.fillText(ln, x, ly);
+      });
+
+      ctx.restore();
+    }
+  }
+
+  function ensureManualTextDragHandle() {
+    const wrap = document.getElementById('previewCanvasWrap');
+    if (!wrap || document.getElementById('manualTextDragHandle')) return;
+    const el = document.createElement('div');
+    el.id = 'manualTextDragHandle';
+    el.className = 'hidden absolute z-20 cursor-move select-none px-2 py-1 rounded-lg border-2 border-dashed border-amber-400 bg-amber-400/15 text-[9px] font-bold text-white shadow';
+    el.style.transform = 'translate(-50%, -50%)';
+    el.style.touchAction = 'none';
+    el.textContent = '✥ Geser Teks';
+    wrap.appendChild(el);
+
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const item = (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId);
+      if (!item) return;
+      const rect = wrap.getBoundingClientRect();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origX = Number(item.x ?? 0.5);
+      const origY = Number(item.y ?? 0.5);
+      let pushed = false;
+
+      function onMove(ev) {
+        if (!pushed && (Math.abs(ev.clientX - startX) > 2 || Math.abs(ev.clientY - startY) > 2)) {
+          VEREN.core.pushUndo('Geser Posisi Teks');
+          pushed = true;
+        }
+        let nx = clamp(origX + (ev.clientX - startX) / Math.max(1, rect.width), 0.05, 0.95);
+        let ny = clamp(origY + (ev.clientY - startY) / Math.max(1, rect.height), 0.05, 0.95);
+        const snapX = Math.abs(nx - 0.5) < 0.02;
+        const snapY = Math.abs(ny - 0.5) < 0.02;
+        if (snapX) nx = 0.5;
+        if (snapY) ny = 0.5;
+        item.x = Number(nx.toFixed(3));
+        item.y = Number(ny.toFixed(3));
+        document.getElementById('snapLineX')?.classList.toggle('hidden', !snapX);
+        document.getElementById('snapLineY')?.classList.toggle('hidden', !snapY);
+        syncManualTextEditorUI();
+        syncPreviewHandles();
+        VEREN.renderer?.renderFrame?.();
+      }
+      function onUp() {
+        document.getElementById('snapLineX')?.classList.add('hidden');
+        document.getElementById('snapLineY')?.classList.add('hidden');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      }
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  }
+
+  function syncPreviewHandles() {
+    ensureManualTextDragHandle();
+    const handle = document.getElementById('manualTextDragHandle');
+    if (!handle) return;
+    const isClean = !!VEREN.ui.isPlaying || !!VEREN.workspace.cleanPreview;
+    const item = (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId);
+    const t = VEREN.ui.playhead || 0;
+    const visible = !isClean && !!item && t >= item.start && t <= item.end;
+    handle.classList.toggle('hidden', !visible);
+    if (visible) {
+      handle.style.left = (clamp(Number(item.x ?? 0.5), 0.05, 0.95) * 100) + '%';
+      handle.style.top = (clamp(Number(item.y ?? 0.5), 0.05, 0.95) * 100) + '%';
+    }
+  }
+
+  /* ==================== 4. UNIFIED SELECTION, CUT (B) & LAYER DELETION ==================== */
+  function selectLayerItem(type, id) {
+    VEREN.ui.selectedClipId = type === 'video' ? id : null;
+    VEREN.ui.selectedOverlayId = type === 'overlay' ? id : null;
+    VEREN.ui.selectedTextId = type === 'text' ? id : null;
+    VEREN.ui.selectedPhraseId = type === 'phrase' ? id : null;
+
+    VEREN.booster?.syncSelectedClipZoomUI?.();
+    VEREN.adjust?.syncUI?.();
+    syncOverlayInspectorUI();
+    syncManualTextEditorUI();
+    syncPreviewHandles();
+  }
+
+  function deleteSelectedLayerItem() {
+    ensureV2State();
+    if (VEREN.ui.selectedOverlayId) {
+      const idx = VEREN.state.overlayClips.findIndex(c => c.id === VEREN.ui.selectedOverlayId);
+      if (idx !== -1) {
+        VEREN.core.pushUndo('Hapus Klip Overlay');
+        VEREN.state.overlayClips.splice(idx, 1);
+        VEREN.ui.selectedOverlayId = null;
+        cleanupUnusedOverlayElements();
+        syncOverlayInspectorUI();
+        VEREN.core.updateEmptyStates();
+        VEREN.timeline?.renderTimeline?.();
+        VEREN.renderer?.renderFrame?.();
+        VEREN.core.showToast('Klip Overlay dihapus');
+        return true;
+      }
+    }
+    if (VEREN.ui.selectedTextId) {
+      const idx = VEREN.state.textLayers.findIndex(t => t.id === VEREN.ui.selectedTextId);
+      if (idx !== -1) {
+        VEREN.core.pushUndo('Hapus Teks Manual');
+        VEREN.state.textLayers.splice(idx, 1);
+        VEREN.ui.selectedTextId = VEREN.state.textLayers[0]?.id || null;
+        syncManualTextEditorUI();
+        syncPreviewHandles();
+        VEREN.core.updateEmptyStates();
+        VEREN.timeline?.renderTimeline?.();
+        VEREN.renderer?.renderFrame?.();
+        VEREN.core.showToast('Layer Teks dihapus');
+        return true;
+      }
+    }
+    if (VEREN.ui.selectedPhraseId) {
+      const idx = VEREN.state.phrases.findIndex(p => p.id === VEREN.ui.selectedPhraseId);
+      if (idx !== -1) {
+        VEREN.core.pushUndo('Hapus Frasa Subtitle');
+        VEREN.state.phrases.splice(idx, 1);
+        VEREN.ui.selectedPhraseId = null;
+        VEREN.subtitles?.renderList?.();
+        VEREN.core.updateEmptyStates();
+        VEREN.timeline?.renderTimeline?.();
+        VEREN.renderer?.renderFrame?.();
+        VEREN.core.showToast('Frasa Subtitle dihapus');
+        return true;
+      }
+    }
+    VEREN.timeline?.deleteSelectedClip?.();
+    return true;
+  }
+
+  function deleteWholeTrack(trackKind, trackIndex = 0) {
+    ensureV2State();
+    if (trackKind === 'video') {
+      if (!VEREN.state.videoClips.length) return;
+      VEREN.core.pushUndo('Hapus Layer Video Utama');
+      VEREN.state.videoClips = [];
+      VEREN.state.silences = [];
+      VEREN.ui.selectedClipId = null;
+      VEREN.timeline?.rebuildCompositeWaveform?.();
+      VEREN.autocut?.updateStats?.();
+      VEREN.core.showToast('Seluruh layer Video Utama dihapus');
+    } else if (trackKind === 'overlay') {
+      const hasAny = VEREN.state.overlayClips.some(c => (c.trackIndex || 0) === trackIndex);
+      if (!hasAny) return;
+      VEREN.core.pushUndo(`Hapus Layer Overlay ${trackIndex + 1}`);
+      VEREN.state.overlayClips = VEREN.state.overlayClips.filter(c => (c.trackIndex || 0) !== trackIndex);
+      VEREN.ui.selectedOverlayId = null;
+      cleanupUnusedOverlayElements();
+      syncOverlayInspectorUI();
+      VEREN.core.showToast(`Layer Overlay ${trackIndex + 1} dihapus`);
+    } else if (trackKind === 'text') {
+      if (!VEREN.state.textLayers.length) return;
+      VEREN.core.pushUndo('Hapus Layer Teks Manual');
+      VEREN.state.textLayers = [];
+      VEREN.ui.selectedTextId = null;
+      syncManualTextEditorUI();
+      syncPreviewHandles();
+      VEREN.core.showToast('Seluruh layer Teks Manual dihapus');
+    } else if (trackKind === 'subtitles') {
+      if (!VEREN.state.phrases.length) return;
+      VEREN.core.pushUndo('Hapus Layer Subtitle');
+      VEREN.state.phrases = [];
+      VEREN.ui.selectedPhraseId = null;
+      VEREN.subtitles?.renderList?.();
+      VEREN.core.showToast('Seluruh layer Subtitle dihapus');
+    } else if (trackKind === 'hook') {
+      if (!VEREN.state.visualHook) return;
+      VEREN.core.pushUndo('Hapus Layer Visual Hook');
+      VEREN.state.visualHook.enabled = false;
+      VEREN.hooks?.syncUI?.();
+      VEREN.core.showToast('Layer Visual Hook dihapus');
+    }
+    VEREN.core.updateEmptyStates();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+  }
+
+  function precisionCutAtPlayhead() {
+    ensureV2State();
+    const t = VEREN.ui.playhead || 0;
+    const fps = VEREN.timeline?.getTimelineFps?.() || 30;
+    const minMargin = Math.max(0.018, 1 / fps);
+
+    if (VEREN.ui.selectedOverlayId) {
+      const ovl = VEREN.state.overlayClips.find(c => c.id === VEREN.ui.selectedOverlayId);
+      if (ovl) {
+        const end = ovl.timelineStart + (ovl.srcEnd - ovl.srcStart);
+        if (t > ovl.timelineStart + minMargin && t < end - minMargin) {
+          VEREN.core.pushUndo('Cut Overlay di Frame Preview');
+          const splitSrc = ovl.srcStart + (t - ovl.timelineStart);
+          const rightOvl = {
+            ...deepClone(ovl),
+            id: VEREN.core.uid('ovl'),
+            timelineStart: t,
+            srcStart: splitSrc,
+            srcEnd: ovl.srcEnd
+          };
+          ovl.srcEnd = splitSrc;
+          VEREN.state.overlayClips.push(rightOvl);
+          getOrCreateOverlayVideoEl(rightOvl);
+          selectLayerItem('overlay', rightOvl.id);
+          VEREN.timeline?.renderTimeline?.();
+          VEREN.renderer?.renderFrame?.();
+          VEREN.core.showToast(`Overlay dipotong di ${VEREN.core.formatTimecode(t)}`, 'success');
+          return;
+        }
+      }
+    }
+
+    if (VEREN.ui.selectedTextId) {
+      const tx = VEREN.state.textLayers.find(item => item.id === VEREN.ui.selectedTextId);
+      if (tx && t > tx.start + minMargin && t < tx.end - minMargin) {
+        VEREN.core.pushUndo('Cut Teks Manual');
+        const rightTx = {
+          ...deepClone(tx),
+          id: VEREN.core.uid('txt'),
+          start: Number(t.toFixed(3)),
+          end: tx.end
+        };
+        tx.end = Number(t.toFixed(3));
+        VEREN.state.textLayers.push(rightTx);
+        VEREN.state.textLayers.sort((a, b) => a.start - b.start);
+        selectLayerItem('text', rightTx.id);
+        VEREN.timeline?.renderTimeline?.();
+        VEREN.renderer?.renderFrame?.();
+        VEREN.core.showToast(`Teks dipotong di ${VEREN.core.formatTimecode(t)} — tiap bagian bisa diedit`, 'success');
+        return;
+      }
+    }
+
+    const mainTarget = (VEREN.ui.selectedClipId && VEREN.state.videoClips.find(c => {
+      const end = c.timelineStart + (c.srcEnd - c.srcStart);
+      return c.id === VEREN.ui.selectedClipId && t > c.timelineStart + minMargin && t < end - minMargin;
+    })) || VEREN.state.videoClips.find(c => {
+      const end = c.timelineStart + (c.srcEnd - c.srcStart);
+      return t > c.timelineStart + minMargin && t < end - minMargin;
+    });
+
+    if (mainTarget) {
+      VEREN.core.pushUndo('Cut Klip di Frame Preview');
+      const offset = t - mainTarget.timelineStart;
+      const splitSrc = mainTarget.srcStart + offset;
+      const rightClip = {
+        id: VEREN.core.uid('clip'),
+        mediaId: mainTarget.mediaId,
+        timelineStart: t,
+        srcStart: splitSrc,
+        srcEnd: mainTarget.srcEnd
+      };
+      if (mainTarget.punchScale !== undefined) rightClip.punchScale = mainTarget.punchScale;
+      if (mainTarget.adjust) rightClip.adjust = deepClone(mainTarget.adjust);
+      mainTarget.srcEnd = splitSrc;
+      VEREN.state.videoClips.push(rightClip);
+      VEREN.state.videoClips.sort((a, b) => a.timelineStart - b.timelineStart);
+      selectLayerItem('video', rightClip.id);
+      VEREN.timeline?.rebuildCompositeWaveform?.();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+      VEREN.core.showToast(`Video dipotong tepat di ${VEREN.core.formatTimecode(t)} (bisa dipanjangin lagi!)`, 'success');
+      return;
+    }
+
+    const anyOvl = VEREN.state.overlayClips.find(c => {
+      const end = c.timelineStart + (c.srcEnd - c.srcStart);
+      return t > c.timelineStart + minMargin && t < end - minMargin;
+    });
+    if (anyOvl) {
+      VEREN.ui.selectedOverlayId = anyOvl.id;
+      return precisionCutAtPlayhead();
+    }
+
+    const anyTxt = VEREN.state.textLayers.find(item => t > item.start + minMargin && t < item.end - minMargin);
+    if (anyTxt) {
+      VEREN.ui.selectedTextId = anyTxt.id;
+      return precisionCutAtPlayhead();
+    }
+
+    VEREN.core.showToast('Geser playhead ke tengah video / overlay / teks lalu tekan B', 'warn');
+  }
+
+  /* ==================== 5. TIMELINE MULTI-LAYER RENDERER (DELETE ALL LAYERS + OVERLAY + MANUAL TEXT) ==================== */
+  function startOverlayDragOrTrim(downEv, clip, mode, pps) {
+    downEv.stopPropagation();
+    const media = VEREN.state.mediaBin.find(m => m.id === clip.mediaId);
+    const maxDur = media ? media.duration : clip.srcEnd + 60;
+    const startX = downEv.clientX;
+    const origStart = clip.timelineStart;
+    const origSrcS = clip.srcStart;
+    const origSrcE = clip.srcEnd;
+    let pushed = false;
+
+    function onMove(ev) {
+      const dx = ev.clientX - startX;
+      if (!pushed && Math.abs(dx) > 2) {
+        VEREN.core.pushUndo(mode === 'move' ? 'Geser Overlay' : 'Trim / Panjang Overlay');
+        pushed = true;
+      }
+      const dt = dx / pps;
+      if (mode === 'move') {
+        clip.timelineStart = Number(Math.max(0, origStart + dt).toFixed(3));
+      } else if (mode === 'left') {
+        let delta = clamp(dt, -origSrcS, (origSrcE - origSrcS) - 0.06);
+        if (origStart + delta < 0) delta = -origStart;
+        clip.timelineStart = Number((origStart + delta).toFixed(3));
+        clip.srcStart = Number((origSrcS + delta).toFixed(3));
+      } else if (mode === 'right') {
+        const delta = clamp(dt, -((origSrcE - origSrcS) - 0.06), maxDur - origSrcE);
+        clip.srcEnd = Number((origSrcE + delta).toFixed(3));
+      }
+      VEREN.timeline.renderTimeline();
+      VEREN.renderer.renderFrame();
+    }
+    function onUp() {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  function startTextBlockDragOrTrim(downEv, item, mode, pps) {
+    downEv.stopPropagation();
+    const startX = downEv.clientX;
+    const origS = item.start;
+    const origE = item.end;
+    const origDur = Math.max(0.15, origE - origS);
+    let pushed = false;
+
+    function onMove(ev) {
+      const dx = ev.clientX - startX;
+      if (!pushed && Math.abs(dx) > 2) {
+        VEREN.core.pushUndo(mode === 'move' ? 'Geser Teks Manual' : 'Trim Teks Manual');
+        pushed = true;
+      }
+      const dt = dx / pps;
+      if (mode === 'move') {
+        const ns = Math.max(0, origS + dt);
+        item.start = Number(ns.toFixed(2));
+        item.end = Number((ns + origDur).toFixed(2));
+      } else if (mode === 'left') {
+        item.start = Number(clamp(origS + dt, 0, origE - 0.15).toFixed(2));
+      } else if (mode === 'right') {
+        item.end = Number(Math.max(origS + 0.15, origE + dt).toFixed(2));
+      }
+      syncManualTextEditorUI();
+      VEREN.timeline.renderTimeline();
+      VEREN.renderer.renderFrame();
+    }
+    function onUp() {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  function installV2TimelineWrapper() {
+    if (!VEREN.timeline || VEREN.timeline._v2Wrapped) return;
+    const origRenderTimeline = VEREN.timeline.renderTimeline;
+
+    VEREN.timeline.renderTimeline = function () {
+      origRenderTimeline();
+      ensureV2State();
+
+      const labelsCol = document.getElementById('trackLabelsCol');
+      const lanesWrap = document.getElementById('trackLanesWrap');
+      if (!labelsCol || !lanesWrap) return;
+
+      const pps = VEREN.timeline.getPixelsPerSecond();
+
+      // 1. Add Delete Layer (🗑) button to existing tracks (Visual Hook, Subtitles, Video Clips)
+      Array.from(labelsCol.children).forEach((row) => {
+        if (row.querySelector('.btn-del-track')) return;
+        let kind = null;
+        if (row.classList.contains('track-row-hook')) kind = 'hook';
+        else if (row.classList.contains('track-row-sub')) kind = 'subtitles';
+        else if (row.classList.contains('track-row-video')) kind = 'video';
+
+        if (kind) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-del-track px-1 py-0.5 rounded hover:bg-rose-100 text-[10px] text-vmuted hover:text-rose-600 transition flex-shrink-0';
+          delBtn.title = 'Hapus seluruh layer ini';
+          delBtn.textContent = '🗑';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteWholeTrack(kind);
+          });
+          if (kind === 'video') {
+            row.classList.remove('flex-col');
+            row.classList.add('flex-row', 'items-center', 'justify-between');
+            const infoWrap = document.createElement('div');
+            while (row.firstChild) infoWrap.appendChild(row.firstChild);
+            row.appendChild(infoWrap);
+            row.appendChild(delBtn);
+          } else {
+            row.appendChild(delBtn);
+          }
+        }
+      });
+
+      // 2. Add hover ✕ delete buttons on Subtitle blocks & Visual Hook block
+      const subLane = lanesWrap.querySelector('.track-row-sub');
+      if (subLane) {
+        Array.from(subLane.children).forEach((blk, idx) => {
+          const phrase = VEREN.state.phrases[idx];
+          if (!phrase || blk.querySelector('.btn-del-sub-inline')) return;
+          const xBtn = document.createElement('button');
+          xBtn.type = 'button';
+          xBtn.className = 'btn-del-sub-inline ml-auto pl-1 z-20 text-[9px] font-bold opacity-65 hover:opacity-100 hover:text-rose-600 flex-shrink-0';
+          xBtn.title = 'Hapus frasa subtitle ini';
+          xBtn.textContent = '✕';
+          xBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectLayerItem('phrase', phrase.id);
+            deleteSelectedLayerItem();
+          });
+          blk.appendChild(xBtn);
+        });
+      }
+
+      const hookLane = lanesWrap.querySelector('.track-row-hook');
+      if (hookLane && hookLane.firstElementChild && !hookLane.firstElementChild.querySelector('.btn-del-hook-inline')) {
+        const xBtn = document.createElement('button');
+        xBtn.type = 'button';
+        xBtn.className = 'btn-del-hook-inline ml-auto pl-1 z-30 text-[9px] font-bold text-white/85 hover:text-white flex-shrink-0';
+        xBtn.title = 'Hapus Visual Hook';
+        xBtn.textContent = '✕';
+        xBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+        xBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteWholeTrack('hook');
+        });
+        hookLane.firstElementChild.appendChild(xBtn);
+      }
+
+      // 3. Enhance Main Video Clips with visible trim grips & quick item delete ✕
+      const vidLane = document.getElementById('videoTrackLane');
+      if (vidLane) {
+        vidLane.querySelectorAll('.clip-block').forEach((el) => {
+          el.querySelector('.trim-handle-l')?.classList.add('v-trim-grip');
+          el.querySelector('.trim-handle-r')?.classList.add('v-trim-grip');
+          if (!el.querySelector('.btn-del-clip-inline')) {
+            const cid = el.dataset.clipId;
+            const xBtn = document.createElement('button');
+            xBtn.type = 'button';
+            xBtn.className = 'btn-del-clip-inline absolute top-0.5 right-3 z-30 w-4 h-4 rounded-full bg-white/90 hover:bg-rose-500 hover:text-white text-vmuted text-[9px] font-bold flex items-center justify-center shadow-xs opacity-0 transition';
+            xBtn.title = 'Hapus klip video ini';
+            xBtn.textContent = '✕';
+            el.addEventListener('mouseenter', () => { xBtn.style.opacity = '1'; });
+            el.addEventListener('mouseleave', () => { xBtn.style.opacity = '0'; });
+            xBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+            xBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              selectLayerItem('video', cid);
+              VEREN.timeline.deleteSelectedClip();
+            });
+            el.appendChild(xBtn);
+          }
+        });
+      }
+
+      // 4. Render Stacked Video Overlay Tracks (Overlay 1, Overlay 2, ...) right ABOVE Video Clips
+      const ovlClips = VEREN.state.overlayClips || [];
+      if (ovlClips.length > 0) {
+        const trackIndices = Array.from(new Set(ovlClips.map(c => Number(c.trackIndex) || 0))).sort((a, b) => b - a);
+        const videoLblNode = labelsCol.querySelector('.track-row-video');
+        const videoLaneNode = lanesWrap.querySelector('.track-row-video');
+
+        trackIndices.forEach((tIdx) => {
+          const clipsInTrack = ovlClips.filter(c => (Number(c.trackIndex) || 0) === tIdx);
+          const lbl = document.createElement('div');
+          lbl.className = 'track-row-overlay border-b border-vborder px-2.5 flex items-center justify-between bg-purple-50/45';
+          lbl.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-[10px] font-bold text-purple-800 truncate">Overlay ${tIdx + 1}</div>
+              <div class="text-[9px] tabular-nums text-purple-600">${clipsInTrack.length} klip</div>
+            </div>
+            <button type="button" class="btn-del-track px-1 py-0.5 rounded hover:bg-rose-100 text-[10px] text-vmuted hover:text-rose-600 transition" title="Hapus Layer Overlay ${tIdx + 1}">🗑</button>
+          `;
+          lbl.querySelector('.btn-del-track').addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteWholeTrack('overlay', tIdx);
+          });
+
+          const lane = document.createElement('div');
+          lane.className = 'track-row-overlay relative border-b border-vborder bg-purple-50/20';
+
+          clipsInTrack.forEach((clip) => {
+            const media = VEREN.state.mediaBin.find(m => m.id === clip.mediaId) || { name: 'Overlay', duration: clip.srcEnd };
+            const dur = Math.max(0.05, clip.srcEnd - clip.srcStart);
+            const isSel = VEREN.ui.selectedOverlayId === clip.id;
+            const col = OVERLAY_COLORS[tIdx % OVERLAY_COLORS.length];
+
+            const el = document.createElement('div');
+            el.className = `absolute top-1 bottom-1 rounded-xl overflow-hidden flex items-center select-none cursor-grab active:cursor-grabbing transition-shadow ${
+              isSel ? 'ring-2 ring-purple-600 shadow-md z-10' : 'border border-purple-300 hover:border-purple-500'
+            }`;
+            el.style.left = (clip.timelineStart * pps) + 'px';
+            el.style.width = Math.max(26, dur * pps) + 'px';
+            el.style.background = `linear-gradient(135deg, ${col}33, ${col}18)`;
+
+            el.innerHTML = `
+              <div class="w-1.5 h-full flex-shrink-0" style="background:${col}"></div>
+              <div class="ovl-trim-l v-trim-grip absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-purple-500/35 z-20" title="Trim / Panjang Awal Overlay"></div>
+              <div class="flex-1 min-w-0 px-2 py-0.5 pointer-events-none">
+                <div class="text-[10px] font-bold text-purple-950 truncate">▣ ${media.name}</div>
+                <div class="text-[9px] tabular-nums text-purple-700">${dur.toFixed(1)}s · ${Math.round(clip.scale ?? 100)}%</div>
+              </div>
+              <button type="button" class="ovl-del-btn absolute top-0.5 right-3 z-30 w-4 h-4 rounded-full bg-white/90 hover:bg-rose-500 hover:text-white text-vmuted text-[9px] font-bold flex items-center justify-center shadow-xs" title="Hapus overlay ini">✕</button>
+              <div class="ovl-trim-r v-trim-grip absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-purple-500/35 z-20" title="Trim / Panjang Akhir Overlay"></div>
+            `;
+
+            el.querySelector('.ovl-trim-l').addEventListener('pointerdown', (e) => {
+              selectLayerItem('overlay', clip.id);
+              startOverlayDragOrTrim(e, clip, 'left', pps);
+            });
+            el.querySelector('.ovl-trim-r').addEventListener('pointerdown', (e) => {
+              selectLayerItem('overlay', clip.id);
+              startOverlayDragOrTrim(e, clip, 'right', pps);
+            });
+            el.querySelector('.ovl-del-btn').addEventListener('pointerdown', (e) => e.stopPropagation());
+            el.querySelector('.ovl-del-btn').addEventListener('click', (e) => {
+              e.stopPropagation();
+              selectLayerItem('overlay', clip.id);
+              deleteSelectedLayerItem();
+            });
+            el.addEventListener('pointerdown', (e) => {
+              if (e.target.closest('.ovl-trim-l, .ovl-trim-r, .ovl-del-btn')) return;
+              selectLayerItem('overlay', clip.id);
+              VEREN.core.switchTab('media');
+              startOverlayDragOrTrim(e, clip, 'move', pps);
+            });
+
+            lane.appendChild(el);
+          });
+
+          if (videoLblNode && videoLaneNode) {
+            labelsCol.insertBefore(lbl, videoLblNode);
+            lanesWrap.insertBefore(lane, videoLaneNode);
+          } else {
+            labelsCol.appendChild(lbl);
+            lanesWrap.appendChild(lane);
+          }
+        });
+      }
+
+      // 5. Render Manual Text Track ("Teks Manual") right near the top
+      const textItems = VEREN.state.textLayers || [];
+      if (textItems.length > 0) {
+        const lbl = document.createElement('div');
+        lbl.className = 'track-row-text border-b border-vborder px-2.5 flex items-center justify-between bg-sky-50/60';
+        lbl.innerHTML = `
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold text-sky-800">Teks Manual</span>
+            <span class="text-[9px] tabular-nums text-sky-600 ml-1">${textItems.length}</span>
+          </div>
+          <button type="button" class="btn-del-track px-1 py-0.5 rounded hover:bg-rose-100 text-[10px] text-vmuted hover:text-rose-600 transition" title="Hapus seluruh layer Teks Manual">🗑</button>
+        `;
+        lbl.querySelector('.btn-del-track').addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteWholeTrack('text');
+        });
+
+        const lane = document.createElement('div');
+        lane.className = 'track-row-text relative border-b border-vborder bg-sky-50/25';
+
+        textItems.forEach((item) => {
+          const dur = Math.max(0.15, item.end - item.start);
+          const isSel = VEREN.ui.selectedTextId === item.id;
+          const blk = document.createElement('div');
+          blk.className = `absolute top-1 bottom-1 rounded-lg px-2.5 flex items-center overflow-hidden select-none cursor-grab active:cursor-grabbing border transition ${
+            isSel
+              ? 'bg-sky-600 text-white border-sky-700 shadow-sm z-10'
+              : 'bg-sky-100 text-sky-950 border-sky-300 hover:border-sky-500'
+          }`;
+          blk.style.left = (item.start * pps) + 'px';
+          blk.style.width = Math.max(28, dur * pps) + 'px';
+          blk.innerHTML = `
+            <div class="txt-trim-l absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-sky-400/50 z-20"></div>
+            <span class="text-[10px] font-semibold truncate pointer-events-none flex-1">T ${String(item.text || 'Teks').replace(/\n/g, ' ')}</span>
+            <button type="button" class="txt-del-btn ml-1 z-30 text-[9px] font-bold opacity-75 hover:opacity-100 px-1 rounded hover:bg-rose-500 hover:text-white" title="Hapus teks ini">✕</button>
+            <div class="txt-trim-r absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-sky-400/50 z-20"></div>
+          `;
+
+          blk.querySelector('.txt-trim-l').addEventListener('pointerdown', (e) => {
+            selectLayerItem('text', item.id);
+            startTextBlockDragOrTrim(e, item, 'left', pps);
+          });
+          blk.querySelector('.txt-trim-r').addEventListener('pointerdown', (e) => {
+            selectLayerItem('text', item.id);
+            startTextBlockDragOrTrim(e, item, 'right', pps);
+          });
+          blk.querySelector('.txt-del-btn').addEventListener('pointerdown', (e) => e.stopPropagation());
+          blk.querySelector('.txt-del-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectLayerItem('text', item.id);
+            deleteSelectedLayerItem();
+          });
+          blk.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            selectLayerItem('text', item.id);
+            VEREN.core.switchTab('subtitles');
+            setTimeout(() => document.getElementById('inpManualTextContent')?.focus(), 40);
+          });
+          blk.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('.txt-trim-l, .txt-trim-r, .txt-del-btn')) return;
+            selectLayerItem('text', item.id);
+            VEREN.timeline.seekTo(item.start + 0.02);
+            startTextBlockDragOrTrim(e, item, 'move', pps);
+          });
+          lane.appendChild(blk);
+        });
+
+        labelsCol.prepend(lbl);
+        lanesWrap.prepend(lane);
+      }
+    };
+
+    VEREN.timeline.splitSelectedAtPlayhead = precisionCutAtPlayhead;
+    VEREN.timeline._v2Wrapped = true;
+  }
+
+  /* ==================== 6. UI INJECTION: +OVL BUTTON, OVERLAY INSPECTOR, MANUAL TEXT EDITOR, TEXT GRADIENT ==================== */
+  function injectMediaBinOverlayButtons() {
+    document.querySelectorAll('#mediaBinList .media-card').forEach((card) => {
+      if (card.querySelector('.btn-quick-ovl')) return;
+      const mediaId = card.dataset.mediaId;
+      const quickTl = card.querySelector('.btn-quick-tl');
+      if (!quickTl || !mediaId) return;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-quick-ovl px-1.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-600 hover:text-white text-purple-700 border border-purple-200 text-[10px] font-bold transition';
+      btn.title = 'Tumpuk video ini sebagai Overlay di playhead';
+      btn.textContent = '+ OVL';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        addOverlayFromMedia(mediaId);
+      });
+      quickTl.parentElement.insertBefore(btn, quickTl.nextSibling);
+    });
+  }
+
+  function injectOverlayInspectorUI() {
+    const tabMedia = document.getElementById('tab-media');
+    if (!tabMedia || document.getElementById('overlayInspectorCard')) return;
+
+    const card = document.createElement('div');
+    card.id = 'overlayInspectorCard';
+    card.className = 'hidden border-2 border-purple-200 rounded-2xl p-3 bg-purple-50/40 space-y-2.5';
+    card.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-xs font-bold text-purple-900">▣ Pengaturan Video Overlay</h3>
+          <div id="lblOverlayName" class="text-[10px] text-purple-700 font-data truncate max-w-[180px]">—</div>
+        </div>
+        <button id="btnDeleteSelectedOverlay" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-bold transition">🗑 Hapus</button>
+      </div>
+      <div class="grid grid-cols-4 gap-1">
+        <button type="button" class="ovl-preset-btn py-1 rounded-lg bg-white hover:bg-purple-100 border border-purple-200 text-[9.5px] font-bold text-purple-800" data-op="full">Full</button>
+        <button type="button" class="ovl-preset-btn py-1 rounded-lg bg-white hover:bg-purple-100 border border-purple-200 text-[9.5px] font-bold text-purple-800" data-op="pip-tr">PiP Atas</button>
+        <button type="button" class="ovl-preset-btn py-1 rounded-lg bg-white hover:bg-purple-100 border border-purple-200 text-[9.5px] font-bold text-purple-800" data-op="pip-br">PiP Bawah</button>
+        <button type="button" class="ovl-preset-btn py-1 rounded-lg bg-white hover:bg-purple-100 border border-purple-200 text-[9.5px] font-bold text-purple-800" data-op="pip-mid">Tengah</button>
+      </div>
+      <div class="space-y-1.5">
+        <div>
+          <div class="flex justify-between text-[10.5px]"><span class="text-vmuted">Skala Overlay</span><span id="valOvlScale" class="tabular-nums font-semibold">100%</span></div>
+          <input id="rngOvlScale" type="range" min="15" max="200" step="1" value="100" class="v-slider" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[10px]"><span class="text-vmuted">Posisi X</span><span id="valOvlX" class="tabular-nums font-semibold">50%</span></div>
+            <input id="rngOvlX" type="range" min="0" max="100" step="1" value="50" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px]"><span class="text-vmuted">Posisi Y</span><span id="valOvlY" class="tabular-nums font-semibold">50%</span></div>
+            <input id="rngOvlY" type="range" min="0" max="100" step="1" value="50" class="v-slider" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[10px]"><span class="text-vmuted">Opacity</span><span id="valOvlOpacity" class="tabular-nums font-semibold">100%</span></div>
+            <input id="rngOvlOpacity" type="range" min="0" max="100" step="1" value="100" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px]"><span class="text-vmuted">Sudut Bulat</span><span id="valOvlRadius" class="tabular-nums font-semibold">0px</span></div>
+            <input id="rngOvlRadius" type="range" min="0" max="48" step="1" value="0" class="v-slider" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <select id="selOvlFit" class="text-[10.5px] px-2 py-1 rounded-lg border border-vborder bg-white outline-none">
+            <option value="cover">Fill / Cover</option>
+            <option value="contain">Fit / Contain</option>
+          </select>
+          <select id="selOvlBlend" class="text-[10.5px] px-2 py-1 rounded-lg border border-vborder bg-white outline-none">
+            <option value="source-over">Blend: Normal</option>
+            <option value="screen">Blend: Screen</option>
+            <option value="overlay">Blend: Overlay</option>
+            <option value="multiply">Blend: Multiply</option>
+            <option value="lighten">Blend: Lighten</option>
+          </select>
+        </div>
+        <label class="flex items-center justify-between text-[10.5px] font-semibold text-vink pt-0.5 cursor-pointer">
+          <span>Mute Audio Overlay</span>
+          <input id="chkOvlMuted" type="checkbox" checked class="accent-pink-500 w-3.5 h-3.5" />
+        </label>
+      </div>
+    `;
+
+    const binList = document.getElementById('mediaBinList');
+    if (binList && binList.parentElement) {
+      binList.parentElement.insertBefore(card, binList.nextSibling);
+    } else {
+      tabMedia.appendChild(card);
+    }
+
+    const getCurOvl = () => (VEREN.state.overlayClips || []).find(c => c.id === VEREN.ui.selectedOverlayId);
+
+    card.querySelector('#btnDeleteSelectedOverlay').addEventListener('click', () => deleteSelectedLayerItem());
+    card.querySelectorAll('.ovl-preset-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        const c = getCurOvl();
+        if (!c) return;
+        VEREN.core.pushUndo('Preset Overlay');
+        const p = b.dataset.op;
+        if (p === 'full') { c.scale = 100; c.x = 0.5; c.y = 0.5; c.borderRadius = 0; c.fitMode = 'cover'; }
+        else if (p === 'pip-tr') { c.scale = 38; c.x = 0.74; c.y = 0.22; c.borderRadius = 18; c.fitMode = 'cover'; }
+        else if (p === 'pip-br') { c.scale = 38; c.x = 0.74; c.y = 0.74; c.borderRadius = 18; c.fitMode = 'cover'; }
+        else if (p === 'pip-mid') { c.scale = 68; c.x = 0.5; c.y = 0.34; c.borderRadius = 16; c.fitMode = 'cover'; }
+        syncOverlayInspectorUI();
+        VEREN.timeline?.renderTimeline?.();
+        VEREN.renderer?.renderFrame?.();
+      });
+    });
+
+    const bindOvlRange = (id, lblId, key, scaleFactor = 1, suffix = '%') => {
+      const el = document.getElementById(id);
+      el?.addEventListener('input', (e) => {
+        const c = getCurOvl();
+        if (!c) return;
+        const raw = parseFloat(e.target.value);
+        c[key] = raw / scaleFactor;
+        const lbl = document.getElementById(lblId);
+        if (lbl) lbl.textContent = Math.round(raw) + suffix;
+        VEREN.renderer?.renderFrame?.();
+        if (key === 'scale') VEREN.timeline?.renderTimeline?.();
+      });
+    };
+    bindOvlRange('rngOvlScale', 'valOvlScale', 'scale', 1, '%');
+    bindOvlRange('rngOvlX', 'valOvlX', 'x', 100, '%');
+    bindOvlRange('rngOvlY', 'valOvlY', 'y', 100, '%');
+    bindOvlRange('rngOvlOpacity', 'valOvlOpacity', 'opacity', 1, '%');
+    bindOvlRange('rngOvlRadius', 'valOvlRadius', 'borderRadius', 1, 'px');
+
+    document.getElementById('selOvlFit')?.addEventListener('change', (e) => {
+      const c = getCurOvl(); if (!c) return; c.fitMode = e.target.value; VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('selOvlBlend')?.addEventListener('change', (e) => {
+      const c = getCurOvl(); if (!c) return; c.blendMode = e.target.value; VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('chkOvlMuted')?.addEventListener('change', (e) => {
+      const c = getCurOvl(); if (!c) return; c.muted = e.target.checked;
+      const vid = VEREN.runtime.overlayVideoElements.get(c.id);
+      if (vid) vid.muted = c.muted;
+    });
+  }
+
+  function syncOverlayInspectorUI() {
+    const card = document.getElementById('overlayInspectorCard');
+    if (!card) return;
+    const c = (VEREN.state.overlayClips || []).find(x => x.id === VEREN.ui.selectedOverlayId);
+    card.classList.toggle('hidden', !c);
+    if (!c) return;
+
+    const media = VEREN.state.mediaBin.find(m => m.id === c.mediaId);
+    document.getElementById('lblOverlayName').textContent = `${media?.name || 'Overlay'} (Layer ${(c.trackIndex || 0) + 1})`;
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+
+    setV('rngOvlScale', Math.round(c.scale ?? 100)); setT('valOvlScale', Math.round(c.scale ?? 100) + '%');
+    setV('rngOvlX', Math.round((c.x ?? 0.5) * 100)); setT('valOvlX', Math.round((c.x ?? 0.5) * 100) + '%');
+    setV('rngOvlY', Math.round((c.y ?? 0.5) * 100)); setT('valOvlY', Math.round((c.y ?? 0.5) * 100) + '%');
+    setV('rngOvlOpacity', Math.round(c.opacity ?? 100)); setT('valOvlOpacity', Math.round(c.opacity ?? 100) + '%');
+    setV('rngOvlRadius', Math.round(c.borderRadius ?? 0)); setT('valOvlRadius', Math.round(c.borderRadius ?? 0) + 'px');
+    setV('selOvlFit', c.fitMode || 'cover');
+    setV('selOvlBlend', c.blendMode || 'source-over');
+    const chk = document.getElementById('chkOvlMuted');
+    if (chk) chk.checked = c.muted !== false;
+  }
+
+  function injectManualTextEditorUI() {
+    const tabSubs = document.getElementById('tab-subtitles');
+    if (!tabSubs || document.getElementById('manualTextCard')) return;
+
+    const card = document.createElement('div');
+    card.id = 'manualTextCard';
+    card.className = 'border border-sky-200 rounded-2xl p-3 bg-sky-50/45 space-y-2.5';
+    card.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-xs font-bold text-sky-950">Teks Manual (Layer Bebas)</h3>
+          <div class="text-[10px] text-sky-700 font-data">Tambah & edit setiap teks sendiri, bisa digeser di Preview</div>
+        </div>
+        <button id="btnSidebarAddManualText" type="button"
+          class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow-xs transition whitespace-nowrap">
+          + Teks
+        </button>
+      </div>
+
+      <div id="manualTextChips" class="flex flex-wrap gap-1"></div>
+
+      <div id="manualTextEditorBody" class="hidden space-y-2 pt-2 border-t border-sky-200">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-bold text-sky-900">Edit Isi Teks Terpilih</span>
+          <div class="flex items-center gap-1">
+            <button id="btnDupManualText" type="button" class="px-1.5 py-0.5 rounded bg-white border border-vborder text-[10px] font-semibold text-vink hover:bg-sky-50">Duplikat</button>
+            <button id="btnDelManualText" type="button" class="px-1.5 py-0.5 rounded bg-white border border-rose-200 text-[10px] font-semibold text-rose-600 hover:bg-rose-50">🗑 Hapus</button>
+          </div>
+        </div>
+        <textarea id="inpManualTextContent" rows="2" placeholder="Ketik isi teks di sini (bisa multi-baris)..."
+          class="w-full text-xs font-data p-2 rounded-xl border border-vborder bg-white focus:border-sky-500 outline-none resize-none"></textarea>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <div>
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Mulai (dtk)</label>
+            <input id="inpManualTextStart" type="number" step="0.1" min="0" class="w-full text-[11px] tabular-nums px-2 py-1 rounded-lg border border-vborder bg-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Selesai (dtk)</label>
+            <input id="inpManualTextEnd" type="number" step="0.1" min="0.1" class="w-full text-[11px] tabular-nums px-2 py-1 rounded-lg border border-vborder bg-white outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 items-end">
+          <div class="col-span-2">
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Font</label>
+            <select id="selManualTextFont" class="w-full text-[11px] px-2 py-1 rounded-lg border border-vborder bg-white outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Rata</label>
+            <select id="selManualTextAlign" class="w-full text-[11px] px-1.5 py-1 rounded-lg border border-vborder bg-white outline-none">
+              <option value="center">Tengah</option>
+              <option value="left">Kiri</option>
+              <option value="right">Kanan</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[10px]"><span class="text-vmuted">Ukuran</span><span id="valManualTextSize" class="tabular-nums font-semibold">64</span></div>
+            <input id="rngManualTextSize" type="range" min="20" max="160" step="2" value="64" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px]"><span class="text-vmuted">Outline</span><span id="valManualTextStroke" class="tabular-nums font-semibold">0px</span></div>
+            <input id="rngManualTextStroke" type="range" min="0" max="16" step="1" value="0" class="v-slider" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5 items-end text-center">
+          <label class="block cursor-pointer">
+            <span class="block text-[9.5px] text-vmuted mb-0.5">Teks</span>
+            <input id="clrManualTextColor" type="color" value="#FFFFFF" class="w-full h-6 rounded border border-vborder bg-white p-0.5 cursor-pointer" />
+          </label>
+          <label class="block cursor-pointer">
+            <span class="block text-[9.5px] text-vmuted mb-0.5">Outline</span>
+            <input id="clrManualTextStroke" type="color" value="#000000" class="w-full h-6 rounded border border-vborder bg-white p-0.5 cursor-pointer" />
+          </label>
+          <label class="block cursor-pointer">
+            <span class="block text-[9.5px] text-vmuted mb-0.5">Latar</span>
+            <input id="clrManualTextBg" type="color" value="#000000" class="w-full h-6 rounded border border-vborder bg-white p-0.5 cursor-pointer" />
+          </label>
+          <label class="flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold text-vink cursor-pointer">
+            <span>Kotak BG</span>
+            <input id="chkManualTextBg" type="checkbox" class="accent-pink-500 w-3.5 h-3.5" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[10px]"><span class="text-vmuted">Posisi X</span><span id="valManualTextX" class="tabular-nums font-semibold">50%</span></div>
+            <input id="rngManualTextX" type="range" min="5" max="95" step="1" value="50" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px]"><span class="text-vmuted">Posisi Y</span><span id="valManualTextY" class="tabular-nums font-semibold">50%</span></div>
+            <input id="rngManualTextY" type="range" min="5" max="95" step="1" value="50" class="v-slider" />
+          </div>
+        </div>
+      </div>
+    `;
+
+    tabSubs.prepend(card);
+
+    const selFont = document.getElementById('selManualTextFont');
+    const fonts = VEREN.fonts?.MAIN_FONTS || [
+      { value: '"Poppins", sans-serif', label: 'Poppins' },
+      { value: '"Montserrat", sans-serif', label: 'Montserrat' },
+      { value: '"Helvetica Neue", Helvetica, Arial, sans-serif', label: 'Helvetica Neue' },
+      { value: '"Bebas Neue", sans-serif', label: 'Bebas Neue' },
+      { value: '"Playfair Display", serif', label: 'Playfair Display' }
+    ];
+    fonts.forEach(f => {
+      const opt = document.createElement('option');
+      opt.value = f.value;
+      opt.textContent = f.label;
+      selFont.appendChild(opt);
+    });
+
+    const getCur = () => (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId);
+
+    document.getElementById('btnSidebarAddManualText').addEventListener('click', addManualTextAtPlayhead);
+    document.getElementById('btnDelManualText').addEventListener('click', deleteSelectedLayerItem);
+    document.getElementById('btnDupManualText').addEventListener('click', () => {
+      const cur = getCur();
+      if (!cur) return;
+      VEREN.core.pushUndo('Duplikat Teks Manual');
+      const dur = Math.max(0.5, cur.end - cur.start);
+      const copy = {
+        ...deepClone(cur),
+        id: VEREN.core.uid('txt'),
+        start: Number(cur.end.toFixed(2)),
+        end: Number((cur.end + dur).toFixed(2))
+      };
+      VEREN.state.textLayers.push(copy);
+      selectLayerItem('text', copy.id);
+      VEREN.timeline?.seekTo?.(copy.start + 0.02);
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+    });
+
+    document.getElementById('inpManualTextContent').addEventListener('input', (e) => {
+      const cur = getCur(); if (!cur) return;
+      cur.text = e.target.value;
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+      renderManualTextChips();
+    });
+    document.getElementById('inpManualTextStart').addEventListener('change', (e) => {
+      const cur = getCur(); if (!cur) return;
+      VEREN.core.pushUndo('Timing Teks');
+      cur.start = Math.max(0, parseFloat(e.target.value) || 0);
+      if (cur.end <= cur.start + 0.15) cur.end = Number((cur.start + 1.0).toFixed(2));
+      syncManualTextEditorUI();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('inpManualTextEnd').addEventListener('change', (e) => {
+      const cur = getCur(); if (!cur) return;
+      VEREN.core.pushUndo('Timing Teks');
+      cur.end = Math.max(cur.start + 0.15, parseFloat(e.target.value) || (cur.start + 2.0));
+      syncManualTextEditorUI();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+    });
+    selFont.addEventListener('change', (e) => {
+      const cur = getCur(); if (!cur) return;
+      cur.fontFamily = e.target.value;
+      VEREN.fonts?.ensureFontLoaded?.(e.target.value).then(() => VEREN.renderer?.renderFrame?.());
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('selManualTextAlign').addEventListener('change', (e) => {
+      const cur = getCur(); if (!cur) return; cur.align = e.target.value; VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('rngManualTextSize').addEventListener('input', (e) => {
+      const cur = getCur(); if (!cur) return;
+      cur.fontSize = parseInt(e.target.value, 10);
+      document.getElementById('valManualTextSize').textContent = cur.fontSize;
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('rngManualTextStroke').addEventListener('input', (e) => {
+      const cur = getCur(); if (!cur) return;
+      cur.strokeWidth = parseInt(e.target.value, 10);
+      document.getElementById('valManualTextStroke').textContent = cur.strokeWidth + 'px';
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('clrManualTextColor').addEventListener('input', (e) => {
+      const cur = getCur(); if (!cur) return; cur.color = e.target.value; VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('clrManualTextStroke').addEventListener('input', (e) => {
+      const cur = getCur(); if (!cur) return; cur.strokeColor = e.target.value; VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('clrManualTextBg').addEventListener('input', (e) => {
+      const cur = getCur(); if (!cur) return; cur.bgColor = e.target.value; VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('chkManualTextBg').addEventListener('change', (e) => {
+      const cur = getCur(); if (!cur) return; cur.bgEnabled = e.target.checked; VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('rngManualTextX').addEventListener('input', (e) => {
+      const cur = getCur(); if (!cur) return;
+      const v = parseInt(e.target.value, 10);
+      cur.x = v / 100;
+      document.getElementById('valManualTextX').textContent = v + '%';
+      syncPreviewHandles();
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('rngManualTextY').addEventListener('input', (e) => {
+      const cur = getCur(); if (!cur) return;
+      const v = parseInt(e.target.value, 10);
+      cur.y = v / 100;
+      document.getElementById('valManualTextY').textContent = v + '%';
+      syncPreviewHandles();
+      VEREN.renderer?.renderFrame?.();
+    });
+  }
+
+  function renderManualTextChips() {
+    const wrap = document.getElementById('manualTextChips');
+    if (!wrap) return;
+    const list = VEREN.state.textLayers || [];
+    wrap.innerHTML = '';
+    if (!list.length) {
+      wrap.innerHTML = `<span class="text-[10px] text-vmuted font-data">Belum ada teks manual. Klik "+ Teks" untuk menambah.</span>`;
+      return;
+    }
+    list.forEach((item, idx) => {
+      const active = item.id === VEREN.ui.selectedTextId;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `px-2 py-0.5 rounded-lg border text-[10px] font-semibold truncate max-w-[130px] transition ${
+        active ? 'bg-sky-600 text-white border-sky-700' : 'bg-white text-sky-900 border-sky-200 hover:border-sky-400'
+      }`;
+      btn.textContent = `#${idx + 1} ${String(item.text || 'Teks').split('\n')[0]}`;
+      btn.addEventListener('click', () => {
+        selectLayerItem('text', item.id);
+        VEREN.timeline?.seekTo?.(item.start + 0.02);
+        VEREN.timeline?.renderTimeline?.();
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function syncManualTextEditorUI() {
+    renderManualTextChips();
+    const body = document.getElementById('manualTextEditorBody');
+    if (!body) return;
+    const cur = (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId);
+    body.classList.toggle('hidden', !cur);
+    if (!cur) return;
+
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    setV('inpManualTextContent', cur.text || '');
+    setV('inpManualTextStart', Number(cur.start || 0).toFixed(2));
+    setV('inpManualTextEnd', Number(cur.end || 3).toFixed(2));
+    setV('selManualTextFont', cur.fontFamily || '"Poppins", sans-serif');
+    setV('selManualTextAlign', cur.align || 'center');
+    setV('rngManualTextSize', Math.round(cur.fontSize || 64)); setT('valManualTextSize', String(Math.round(cur.fontSize || 64)));
+    setV('rngManualTextStroke', Math.round(cur.strokeWidth || 0)); setT('valManualTextStroke', Math.round(cur.strokeWidth || 0) + 'px');
+    setV('clrManualTextColor', cur.color || '#FFFFFF');
+    setV('clrManualTextStroke', cur.strokeColor || '#000000');
+    setV('clrManualTextBg', cur.bgColor || '#000000');
+    const chkBg = document.getElementById('chkManualTextBg');
+    if (chkBg) chkBg.checked = !!cur.bgEnabled;
+    const px = Math.round((cur.x ?? 0.5) * 100);
+    const py = Math.round((cur.y ?? 0.5) * 100);
+    setV('rngManualTextX', px); setT('valManualTextX', px + '%');
+    setV('rngManualTextY', py); setT('valManualTextY', py + '%');
+  }
+
+  function injectTextGradientUI() {
+    const tabStyle = document.getElementById('tab-style');
+    if (!tabStyle || document.getElementById('textGradientCard')) return;
+
+    const card = document.createElement('div');
+    card.id = 'textGradientCard';
+    card.className = 'border border-pink-200 rounded-2xl p-3 bg-white space-y-2.5';
+    card.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-xs font-bold text-vink">Gradient Pelindung Teks</h3>
+          <p class="text-[9.5px] text-vmuted font-data">Latar gradasi di belakang teks agar selalu kontras & terbaca</p>
+        </div>
+        <label class="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-vblushsoft border border-pink-200 cursor-pointer flex-shrink-0">
+          <input id="chkTextGradEnabled" type="checkbox" class="accent-pink-500 w-3.5 h-3.5" />
+          <span class="text-[10.5px] font-bold text-vaccenthover">Aktif</span>
+        </label>
+      </div>
+
+      <div id="textGradControls" class="hidden space-y-2.5 pt-2 border-t border-vborder">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-semibold text-vmuted mb-1">Posisi / Bentuk</label>
+            <select id="selTextGradPos" class="w-full text-[11px] px-2 py-1.5 rounded-lg border border-vborder bg-vbg outline-none">
+              <option value="bottom">Bawah (Bottom Fade)</option>
+              <option value="top">Atas (Top Fade)</option>
+              <option value="both">Atas & Bawah</option>
+              <option value="center">Pita Tengah</option>
+              <option value="radial">Radial Fokus Tengah</option>
+              <option value="behind-box">Ikuti Text Box</option>
+            </select>
+          </div>
+          <div class="flex flex-col justify-end">
+            <label class="flex items-center gap-1.5 py-1.5 px-2 rounded-lg border border-vborder bg-vbg text-[10.5px] font-semibold text-vink cursor-pointer">
+              <input id="chkTextGradTwoCol" type="checkbox" class="accent-pink-500 w-3.5 h-3.5" />
+              <span>2 Warna Gradasi</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 items-center">
+          <label class="flex items-center gap-2 text-[10.5px] text-vmuted cursor-pointer">
+            <span>Warna 1</span>
+            <input id="clrTextGrad1" type="color" value="#000000" class="flex-1 h-7 rounded-lg border border-vborder bg-white p-0.5 cursor-pointer" />
+          </label>
+          <label id="wrapTextGrad2" class="flex items-center gap-2 text-[10.5px] text-vmuted cursor-pointer opacity-45">
+            <span>Warna 2</span>
+            <input id="clrTextGrad2" type="color" value="#1F1820" class="flex-1 h-7 rounded-lg border border-vborder bg-white p-0.5 cursor-pointer" />
+          </label>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <span class="text-[9.5px] text-vmuted">Cepat:</span>
+          <button type="button" class="tg-swatch w-5 h-5 rounded-full border border-vborder" style="background:#000000" data-c1="#000000" title="Hitam Pekat"></button>
+          <button type="button" class="tg-swatch w-5 h-5 rounded-full border border-vborder" style="background:#0F172A" data-c1="#0F172A" title="Navy Gelap"></button>
+          <button type="button" class="tg-swatch w-5 h-5 rounded-full border border-vborder" style="background:#4A0E2E" data-c1="#4A0E2E" title="Rose Gelap"></button>
+          <button type="button" class="tg-swatch w-5 h-5 rounded-full border border-vborder" style="background:#2E1065" data-c1="#2E1065" title="Ungu Gelap"></button>
+          <button type="button" class="tg-swatch w-5 h-5 rounded-full border border-vborder" style="background:#FFFFFF" data-c1="#FFFFFF" title="Putih Kabut (untuk teks gelap)"></button>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[10.5px] mb-1"><span class="text-vmuted">Kepekatan (Opacity)</span><span id="valTextGradOpacity" class="tabular-nums font-semibold">75%</span></div>
+          <input id="rngTextGradOpacity" type="range" min="10" max="100" step="1" value="75" class="v-slider" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[10.5px] mb-1"><span class="text-vmuted">Jangkauan Area</span><span id="valTextGradCoverage" class="tabular-nums font-semibold">48%</span></div>
+          <input id="rngTextGradCoverage" type="range" min="15" max="100" step="1" value="48" class="v-slider" />
+        </div>
+      </div>
+    `;
+
+    const clrGlowInput = document.getElementById('rngGlow');
+    const glowCard = clrGlowInput?.closest('.border');
+    if (glowCard && glowCard.parentElement) {
+      glowCard.parentElement.insertBefore(card, glowCard.nextSibling);
+    } else {
+      tabStyle.appendChild(card);
+    }
+
+    const tg = () => ensureV2State().textGradient;
+    document.getElementById('chkTextGradEnabled').addEventListener('change', (e) => {
+      VEREN.core.pushUndo('Toggle Gradient Teks');
+      tg().enabled = e.target.checked;
+      syncTextGradientUI();
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('selTextGradPos').addEventListener('change', (e) => {
+      tg().position = e.target.value; VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('chkTextGradTwoCol').addEventListener('change', (e) => {
+      tg().useTwoColors = e.target.checked; syncTextGradientUI(); VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('clrTextGrad1').addEventListener('input', (e) => {
+      tg().color1 = e.target.value; VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('clrTextGrad2').addEventListener('input', (e) => {
+      tg().color2 = e.target.value; VEREN.renderer?.renderFrame?.();
+    });
+    card.querySelectorAll('.tg-swatch').forEach(b => {
+      b.addEventListener('click', () => {
+        tg().color1 = b.dataset.c1;
+        tg().enabled = true;
+        syncTextGradientUI();
+        VEREN.renderer?.renderFrame?.();
+      });
+    });
+    document.getElementById('rngTextGradOpacity').addEventListener('input', (e) => {
+      const v = parseInt(e.target.value, 10);
+      tg().opacity = v;
+      document.getElementById('valTextGradOpacity').textContent = v + '%';
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('rngTextGradCoverage').addEventListener('input', (e) => {
+      const v = parseInt(e.target.value, 10);
+      tg().coverage = v;
+      document.getElementById('valTextGradCoverage').textContent = v + '%';
+      VEREN.renderer?.renderFrame?.();
+    });
+  }
+
+  function syncTextGradientUI() {
+    const tg = ensureV2State().textGradient;
+    const chk = document.getElementById('chkTextGradEnabled');
+    if (chk) chk.checked = !!tg.enabled;
+    document.getElementById('textGradControls')?.classList.toggle('hidden', !tg.enabled);
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    setV('selTextGradPos', tg.position || 'bottom');
+    const chk2 = document.getElementById('chkTextGradTwoCol');
+    if (chk2) chk2.checked = !!tg.useTwoColors;
+    document.getElementById('wrapTextGrad2')?.classList.toggle('opacity-45', !tg.useTwoColors);
+    setV('clrTextGrad1', tg.color1 || '#000000');
+    setV('clrTextGrad2', tg.color2 || '#1F1820');
+    setV('rngTextGradOpacity', Math.round(tg.opacity ?? 75)); setT('valTextGradOpacity', Math.round(tg.opacity ?? 75) + '%');
+    setV('rngTextGradCoverage', Math.round(tg.coverage ?? 48)); setT('valTextGradCoverage', Math.round(tg.coverage ?? 48) + '%');
+  }
+
+  /* ==================== 7. STANDARD DESKTOP FILE SAVE / SAVE AS / OPEN / NEW (Ctrl+S, Ctrl+O, Ctrl+N) ==================== */
+  function buildV2ProjectPayload(includeThumbs = true) {
+    const s = ensureV2State();
+    const compressWf = (wf) => Array.isArray(wf)
+      ? wf.map(v => Math.max(0, Math.min(255, Math.round((Number(v) || 0) * 255))))
+      : [];
+
+    return {
+      format: 'veren_project_v1',
+      version: '2.0.0',
+      savedAt: new Date().toISOString(),
+      projectName: s.projectName || 'Untitled Project',
+      aspectRatio: s.aspectRatio || '9:16',
+      workspace: { ...VEREN.workspace },
+      mediaManifest: (s.mediaBin || []).map((m) => ({
+        id: m.id,
+        kind: m.kind || 'video',
+        name: m.name,
+        ext: m.ext || 'MP4',
+        duration: m.duration || 0,
+        width: m.width || 1080,
+        height: m.height || 1920,
+        color: m.color || '#EC4899',
+        thumb: includeThumbs ? (m.thumb || '') : ''
+      })),
+      bgm: s.bgm ? { ...s.bgm } : null,
+      muteVoice: !!s.muteVoice,
+      muteBgm: !!s.muteBgm,
+      autoDuckBgm: !!s.autoDuckBgm,
+      framing: { ...s.framing },
+      color: { ...s.color },
+      autoCut: { ...s.autoCut },
+      silences: deepClone(s.silences || []),
+      videoClips: deepClone(s.videoClips || []),
+      overlayClips: deepClone(s.overlayClips || []),
+      textLayers: deepClone(s.textLayers || []),
+      textGradient: deepClone(s.textGradient),
+      phrases: deepClone(s.phrases || []),
+      coverageBox: { ...s.coverageBox },
+      style: { ...s.style },
+      audioPolish: { ...(s.audioPolish || {}) },
+      branding: { ...(s.branding || {}) },
+      visualHook: s.visualHook ? deepClone(s.visualHook) : null,
+      waveformQ: compressWf(s.waveform || [])
+    };
+  }
+
+  function applyV2ExtraProjectData(data) {
+    if (!data || typeof data !== 'object') return;
+    const s = ensureV2State();
+    s.overlayClips = Array.isArray(data.overlayClips) ? deepClone(data.overlayClips) : [];
+    s.textLayers = Array.isArray(data.textLayers) ? deepClone(data.textLayers) : [];
+    if (data.textGradient && typeof data.textGradient === 'object') {
+      s.textGradient = { ...s.textGradient, ...deepClone(data.textGradient) };
+    } else {
+      s.textGradient.enabled = false;
+    }
+    if (data.visualHook && typeof data.visualHook === 'object' && VEREN.hooks?.ensureState) {
+      s.visualHook = { ...VEREN.hooks.ensureState(), ...deepClone(data.visualHook) };
+    }
+    (s.videoClips || []).forEach((c) => {
+      if (c.adjust && VEREN.adjust?.normalizeAdjust) c.adjust = VEREN.adjust.normalizeAdjust(c.adjust);
+    });
+    cleanupUnusedOverlayElements();
+    s.overlayClips.forEach(c => getOrCreateOverlayVideoEl(c));
+
+    VEREN.ui.selectedOverlayId = null;
+    VEREN.ui.selectedTextId = s.textLayers[0]?.id || null;
+
+    VEREN.hooks?.syncUI?.();
+    VEREN.hooks?.syncAiUI?.();
+    VEREN.adjust?.invalidateHistogram?.();
+    VEREN.adjust?.syncUI?.();
+    syncOverlayInspectorUI();
+    syncManualTextEditorUI();
+    syncTextGradientUI();
+    syncPreviewHandles();
+    VEREN.core.updateEmptyStates();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+  }
+
+  function backupToBrowserSilently(payload) {
+    try {
+      const raw = localStorage.getItem(SAVED_PROJECTS_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      const arr = Array.isArray(list) ? list : [];
+      const compact = { ...payload, mediaManifest: payload.mediaManifest.map(m => ({ ...m, thumb: '' })) };
+      const id = 'proj_' + sanitizeFileName(payload.projectName).toLowerCase();
+      const entry = {
+        id,
+        name: payload.projectName,
+        aspectRatio: payload.aspectRatio,
+        clipsCount: payload.videoClips.length + payload.overlayClips.length,
+        phrasesCount: payload.phrases.length + payload.textLayers.length,
+        savedAt: payload.savedAt,
+        data: compact
+      };
+      const idx = arr.findIndex(x => x.id === id);
+      if (idx >= 0) arr[idx] = entry;
+      else arr.unshift(entry);
+      while (arr.length > 20) arr.pop();
+      localStorage.setItem(SAVED_PROJECTS_KEY, JSON.stringify(arr));
+    } catch (e) {}
+  }
+
+  function fallbackDownloadVeren(payload) {
+    const safe = sanitizeFileName(payload.projectName, 'veren_project') + '.veren';
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = safe;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+    setSaveStatus(false, safe);
+    VEREN.core.showToast(`Proyek disimpan: ${safe}`, 'success');
+  }
+
+  async function saveProjectAs() {
+    const payload = buildV2ProjectPayload(true);
+    backupToBrowserSilently(payload);
+    const suggested = sanitizeFileName(payload.projectName, 'veren_project') + '.veren';
+
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: suggested,
+          types: [{ description: 'VEREN Project File (.veren)', accept: { 'application/json': ['.veren'] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(JSON.stringify(payload, null, 2));
+        await writable.close();
+        currentFileHandle = handle;
+        setSaveStatus(false, handle.name || suggested);
+        VEREN.core.showToast(`Tersimpan ke file: ${handle.name || suggested}`, 'success');
+        return true;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return false;
+      }
+    }
+    fallbackDownloadVeren(payload);
+    return true;
+  }
+
+  async function saveProject() {
+    const payload = buildV2ProjectPayload(true);
+    backupToBrowserSilently(payload);
+
+    if (currentFileHandle && typeof currentFileHandle.createWritable === 'function') {
+      try {
+        const writable = await currentFileHandle.createWritable();
+        await writable.write(JSON.stringify(payload, null, 2));
+        await writable.close();
+        setSaveStatus(false, currentFileHandle.name || currentFileName);
+        VEREN.core.showToast(`Tersimpan (Ctrl+S): ${currentFileHandle.name || currentFileName}`, 'success');
+        return true;
+      } catch (err) {
+        console.warn('[VEREN Direct Save Fallback]', err);
+      }
+    }
+    return saveProjectAs();
+  }
+
+  async function openProjectDialog() {
+    if (typeof window.showOpenFilePicker === 'function') {
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          multiple: false,
+          types: [{ description: 'VEREN Project File (.veren)', accept: { 'application/json': ['.veren', '.json'] } }]
+        });
+        if (!handle) return;
+        const file = await handle.getFile();
+        const text = await file.text();
+        const data = JSON.parse(text);
+        currentFileHandle = handle;
+        await VEREN.io?.importVeren?.(file);
+        applyV2ExtraProjectData(data);
+        setSaveStatus(false, handle.name || file.name);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    document.getElementById('fileInputVeren')?.click();
+  }
+
+  function newProject() {
+    if (isDirty) {
+      const ok = window.confirm('Buat proyek baru? Perubahan yang belum disimpan akan diganti.');
+      if (!ok) return;
+    }
+    VEREN.timeline?.pause?.();
+    VEREN.core.pushUndo('Proyek Baru');
+    const s = VEREN.state;
+    s.projectName = 'Untitled Project';
+    s.mediaBin = [];
+    s.videoClips = [];
+    s.overlayClips = [];
+    s.textLayers = [];
+    s.phrases = [];
+    s.silences = [];
+    s.waveform = [];
+    s.bgm = null;
+    if (s.visualHook) s.visualHook.enabled = false;
+    s.textGradient = { enabled: false, position: 'bottom', color1: '#000000', color2: '#1F1820', useTwoColors: false, opacity: 75, coverage: 48 };
+    VEREN.runtime.mediaElements.clear();
+    pauseAllOverlayVideos();
+    VEREN.runtime.overlayVideoElements.clear();
+    VEREN.runtime.audioBuffers.clear();
+    VEREN.ui.playhead = 0;
+    selectLayerItem(null, null);
+    currentFileHandle = null;
+    setSaveStatus(false, '');
+    VEREN.core.syncControlsFromState();
+    VEREN.media?.renderMediaBin?.();
+    VEREN.subtitles?.renderList?.();
+    VEREN.autocut?.updateStats?.();
+    VEREN.core.updateEmptyStates();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+    VEREN.core.showToast('Proyek baru siap digunakan', 'success');
+  }
+
+  /* ==================== 8. EVENT BINDINGS & BOOTSTRAP v2.0.0 ==================== */
+  function bindV2Events() {
+    document.getElementById('btnToggleClean')?.addEventListener('click', () => {
+      VEREN.workspace.cleanPreview = !VEREN.workspace.cleanPreview;
+      VEREN.core.applyWorkspaceLayout();
+      VEREN.core.showToast(
+        VEREN.workspace.cleanPreview ? 'Clean Preview Aktif (tanpa kotak teks)' : 'Mode Edit Aktif'
+      );
+    });
+
+    document.getElementById('btnToolAddText')?.addEventListener('click', addManualTextAtPlayhead);
+    document.getElementById('btnToolAddOverlay')?.addEventListener('click', () => {
+      const videos = (VEREN.state.mediaBin || []).filter(m => m.kind === 'video' && !m.missing);
+      if (!videos.length) {
+        pendingOverlayUpload = true;
+        document.getElementById('fileInputMedia')?.click();
+        VEREN.core.showToast('Pilih file video untuk langsung ditumpuk sebagai Overlay');
+        return;
+      }
+      const selectedId = Array.from(VEREN.ui.selectedMediaIds || [])[0];
+      const targetId = selectedId && videos.some(v => v.id === selectedId) ? selectedId : videos[videos.length - 1].id;
+      addOverlayFromMedia(targetId);
+    });
+
+    document.getElementById('fileInputMedia')?.addEventListener('change', () => {
+      if (!pendingOverlayUpload) return;
+      pendingOverlayUpload = false;
+      const beforeCount = VEREN.state.mediaBin.length;
+      const poll = setInterval(() => {
+        if (VEREN.state.mediaBin.length > beforeCount) {
+          clearInterval(poll);
+          const newest = VEREN.state.mediaBin[VEREN.state.mediaBin.length - 1];
+          if (newest) addOverlayFromMedia(newest.id);
+        }
+      }, 150);
+      setTimeout(() => clearInterval(poll), 5000);
+    });
+
+    document.getElementById('btnHeaderSave')?.addEventListener('click', () => saveProject());
+    document.getElementById('actSaveDirect')?.addEventListener('click', () => saveProject());
+    document.getElementById('actNewProject')?.addEventListener('click', () => newProject());
+
+    const actOpen = document.getElementById('actImportVeren');
+    if (actOpen) {
+      actOpen.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openProjectDialog();
+      }, true);
+    }
+
+    const actSaveAs = document.getElementById('actDownloadVeren');
+    if (actSaveAs) {
+      actSaveAs.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        saveProjectAs();
+      }, true);
+    }
+
+    document.getElementById('fileInputVeren')?.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        currentFileHandle = null;
+        setTimeout(() => {
+          applyV2ExtraProjectData(data);
+          setSaveStatus(false, f.name);
+        }, 90);
+      } catch (err) {}
+    }, true);
+
+    const actExpPre = document.getElementById('actExportPresetJson');
+    if (actExpPre) {
+      actExpPre.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const activeClip = VEREN.adjust?.getTargetClip?.();
+        const activeAdj = activeClip && VEREN.adjust?.hasActiveAdjust?.(activeClip)
+          ? deepClone(VEREN.adjust.normalizeAdjust(activeClip.adjust))
+          : null;
+        const payload = {
+          format: 'veren_preset_v1',
+          version: '2.0.0',
+          name: `${VEREN.state.projectName || 'Client'} Preset`,
+          savedAt: new Date().toISOString(),
+          aspectRatio: VEREN.state.aspectRatio,
+          coverageBox: { ...VEREN.state.coverageBox },
+          style: { ...VEREN.state.style },
+          framing: { ...VEREN.state.framing },
+          color: { ...VEREN.state.color },
+          audioPolish: { ...(VEREN.state.audioPolish || {}) },
+          branding: { ...(VEREN.state.branding || {}) },
+          textGradient: deepClone(ensureV2State().textGradient),
+          visualHook: VEREN.state.visualHook ? deepClone(VEREN.state.visualHook) : null,
+          adjust: activeAdj
+        };
+        const safe = sanitizeFileName(VEREN.state.projectName, 'veren') + '_preset.json';
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = safe; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        VEREN.core.showToast(`Preset v2.0.0 diekspor: ${safe}`, 'success');
+      }, true);
+    }
+
+    document.getElementById('fileInputPreset')?.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (data?.textGradient) {
+          setTimeout(() => {
+            VEREN.state.textGradient = { ...ensureV2State().textGradient, ...deepClone(data.textGradient) };
+            syncTextGradientUI();
+            VEREN.renderer?.renderFrame?.();
+          }, 90);
+        }
+      } catch (err) {}
+    }, true);
+
+    document.getElementById('modalListBody')?.addEventListener('click', (e) => {
+      const btnOpenProj = e.target.closest('.btn-open-proj');
+      if (btnOpenProj) {
+        const allBtns = Array.from(document.querySelectorAll('#modalListBody .btn-open-proj'));
+        const idx = allBtns.indexOf(btnOpenProj);
+        try {
+          const list = JSON.parse(localStorage.getItem(SAVED_PROJECTS_KEY) || '[]');
+          const entry = list[idx];
+          if (entry && entry.data) {
+            setTimeout(() => {
+              applyV2ExtraProjectData(entry.data);
+              setSaveStatus(false, entry.name + ' (Browser)');
+            }, 60);
+          }
+        } catch (err) {}
+      }
+    }, true);
+
+    VEREN.core.on('mediabin:rendered', injectMediaBinOverlayButtons);
+    VEREN.core.on('project:dirty', () => setSaveStatus(true));
+    VEREN.core.on('state:restored', () => {
+      cleanupUnusedOverlayElements();
+      syncOverlayInspectorUI();
+      syncManualTextEditorUI();
+      syncTextGradientUI();
+      syncPreviewHandles();
+    });
+
+    const origSync = VEREN.core.syncControlsFromState;
+    VEREN.core.syncControlsFromState = function () {
+      origSync();
+      syncOverlayInspectorUI();
+      syncManualTextEditorUI();
+      syncTextGradientUI();
+      syncPreviewHandles();
+    };
+  }
+
+  function initV200() {
+    if (!window.VEREN || window.VEREN._v200Loaded) return;
+    window.VEREN._v200Loaded = true;
+
+    ensureV2State();
+    injectOverlayInspectorUI();
+    injectManualTextEditorUI();
+    injectTextGradientUI();
+    installV2TimelineWrapper();
+    bindV2Events();
+    injectMediaBinOverlayButtons();
+
+    VEREN.overlay = {
+      addFromMedia: addOverlayFromMedia,
+      drawOverlayClips,
+      syncPlayback: syncOverlayPlayback,
+      pauseAll: pauseAllOverlayVideos,
+      seekForExport: seekOverlaysForExport
+    };
+
+    VEREN.v2 = {
+      addManualTextAtPlayhead,
+      drawManualTextLayers,
+      drawTextGradient,
+      deleteSelectedLayerItem,
+      deleteWholeTrack,
+      splitAtPlayhead: precisionCutAtPlayhead,
+      syncPreviewHandles,
+      saveProject,
+      saveProjectAs,
+      openProjectDialog,
+      newProject
+    };
+
+    VEREN.version = '2.0.0';
+    syncOverlayInspectorUI();
+    syncManualTextEditorUI();
+    syncTextGradientUI();
+    VEREN.core.updateCoverageBoxVisibility();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV200);
+  } else {
+    initV200();
   }
 })();
 </script>

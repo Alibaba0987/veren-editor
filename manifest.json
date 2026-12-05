@@ -1,5 +1,5 @@
 {
-  "version": "1.9.8",
+  "version": "2.0.0",
   "entry": "index.html",
-  "notes": "Rilis perdana VEREN Desktop"
+  "notes": "Hapus semua layer timeline, Cut tombol B & re-extend klip, Video Overlay tumpuk, Teks Manual editable, Clean Playback tanpa textbox, Gradient pelindung teks, dan Save/Open (Ctrl+S/Ctrl+O) ala software desktop."
 }
