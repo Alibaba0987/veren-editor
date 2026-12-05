@@ -1,5 +1,5 @@
 {
-  "version": "2.0.5",
+  "version": "2.0.6",
   "entry": "index.html",
-  "notes": "AI Subtitle super stabil anti-stuck & anti-mental: 2 menit cukup 3 segmen (bukan 11), upload WAV 8kHz 2x lebih ringan, auto-fallback model Gemini (2.5-flash -> 2.0-flash -> 2.5-lite), timeout 38s + tombol Stop, live save per segmen + tombol Lanjutkan jika gagal."
+  "notes": "AI Subtitle 100% Lokal & Bebas API Key: khusus GPU RTX (Whisper large-v3-turbo lokal via START_VEREN_AI_LOKAL.bat) + mode Browser Offline WebGPU/WASM, tampilan tab Subtitles bersih, Audio-Master Sync, 5ms Consonant Snap, geser per kata di timeline, dan Tap-to-Sync (T)."
 }
