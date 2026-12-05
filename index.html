@@ -740,8 +740,9 @@
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-[10px] font-bold text-vmuted">Geser Semua Timing</span>
               <div class="flex items-center gap-1">
-                <button id="btnNudgeSubMinus" type="button" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] tabular-nums font-bold text-vink transition">-0.10s</button>
-                <button id="btnNudgeSubPlus" type="button" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] tabular-nums font-bold text-vink transition">+0.10s</button>
+                <button id="btnNudgeSubMinus200" type="button" title="Mundurkan semua caption 200ms lebih awal agar tidak telat" class="px-2 py-0.5 rounded-lg border border-pink-300 bg-vblushsoft hover:bg-vblush text-[10px] tabular-nums font-extrabold text-vaccenthover transition">-200ms</button>
+                <button id="btnNudgeSubMinus" type="button" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] tabular-nums font-bold text-vink transition">-100ms</button>
+                <button id="btnNudgeSubPlus" type="button" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] tabular-nums font-bold text-vink transition">+100ms</button>
               </div>
             </div>
             <div class="grid grid-cols-[1fr_1fr_auto] gap-1">
@@ -1420,7 +1421,7 @@
           boxColor: '#F9C6DE',
           glowColor: '#C2F83E',
           glowRadius: 14,
-          captionOffsetMs: -40,
+          captionOffsetMs: 0,
           snappyAttack: true
         },
         audioPolish: {
@@ -5633,11 +5634,19 @@
         const tokens = text.split(/\s+/).filter(Boolean);
         if (!tokens.length) continue;
 
-        // Split long SRT lines into 3-6 word Reels chunks while preserving exact timing
+        // Group strictly by sentence boundaries (do not cut mid-sentence randomly)
         const chunks = [];
-        for (let i = 0; i < tokens.length; i += 5) {
-          chunks.push(tokens.slice(i, i + 5));
+        let curChunk = [];
+        for (let i = 0; i < tokens.length; i++) {
+          const tok = tokens[i];
+          curChunk.push(tok);
+          const isSentenceEnd = /[.!?]["'”’)\]]*$/.test(tok) && !/^(rp|no|dr|mr|mrs|ms|prof|dll|dsb|dkk|st|jl)\.$/i.test(tok);
+          if (isSentenceEnd) {
+            chunks.push(curChunk);
+            curChunk = [];
+          }
         }
+        if (curChunk.length) chunks.push(curChunk);
 
         const totalChars = Math.max(1, tokens.reduce((a, w) => a + Math.max(2, w.length), 0));
         let cursor = start;
@@ -5681,8 +5690,8 @@
         let cur = [];
         for (const tok of tokens) {
           cur.push(tok);
-          const endsClause = /[.!?;,]$/.test(tok);
-          if (cur.length >= 5 || (endsClause && cur.length >= 3)) {
+          const isSentenceEnd = /[.!?]["'”’)\]]*$/.test(tok) && !/^(rp|no|dr|mr|mrs|ms|prof|dll|dsb|dkk|st|jl)\.$/i.test(tok);
+          if (isSentenceEnd) {
             phraseGroups.push(cur);
             cur = [];
           }
@@ -7663,7 +7672,7 @@
       if (!phrases.length) return;
 
       // Perceptual Lead-in Sync Offset (negative ms = word pops slightly earlier to hit eye & ear together)
-      const offsetMs = Number(VEREN.state.style?.captionOffsetMs ?? -40);
+      const offsetMs = Number(VEREN.state.style?.captionOffsetMs ?? 0);
       const time = Math.max(0, rawTime - (offsetMs / 1000));
 
       const pIdx = phrases.findIndex(p => time >= p.start && time <= p.end);
@@ -16870,7 +16879,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.0.6';
+  const CURRENT_VER = '2.0.7';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -19247,49 +19256,58 @@
 
 
 
-<!-- ==================== VEREN v2.0.6: ZERO-API LOCAL GPU WHISPER (RTX) + IN-BROWSER OFFLINE WHISPER + 5MS ONSET & TAP-TO-SYNC ==================== -->
-<script data-module="v2.0.6-local-gpu-whisper">
+
+<!-- ==================== VEREN v2.0.7: CLEAN STABLE GEMINI SUBTITLE, SENTENCE-BASED GROUPING & -200MS ANTI-TELAT ==================== -->
+<script data-module="v2.0.7-gemini-sentence-sync">
 (function () {
   'use strict';
 
-  const LOCAL_BASE_URL = 'http://127.0.0.1:8765';
-  const PREFS_KEY = 'veren_local_sub_prefs_v206';
+  const GEMINI_KEY_STORAGE = 'veren_gemini_api_key_v1';
+  const WORD_TAGS = ['normal', 'hero', 'box', 'circle', 'strike', 'lime', 'serif', 'underline', 'arrow'];
   const FILLER_REGEX = /^(e+|ee+|eh+|em+|emm+|hmm+|hm+|uh+|uhh+|um+|umm+|anu|yaa+h?)$/i;
+  const ABBREV_REGEX = /^(rp|no|dr|mr|mrs|ms|prof|dll|dsb|dkk|st|jl|a\.n|u\.p|s\.d)\.$/i;
 
-  let localServerState = { online: false, gpu: '', device: '', model: 'large-v3-turbo' };
-  let isRunning = false;
+  const GEMINI_FALLBACK_CHAIN = [
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-3-flash-preview'
+  ];
+
   let activeAbortCtrl = null;
-  let browserPipelinePromise = null;
-  let browserPipelineModel = '';
-
-  let tapSyncActive = false;
-  let tapWordsFlat = [];
-  let tapCursor = 0;
+  let isRunning = false;
+  let resumeJob = null;
+  let postGenShiftAccumMs = 0;
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
   }
 
-  function loadPrefs() {
-    try {
-      const raw = localStorage.getItem(PREFS_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch (e) {
-      return {};
-    }
+  function isSentenceEndWord(text) {
+    const t = String(text || '').trim();
+    if (!t) return false;
+    if (ABBREV_REGEX.test(t)) return false;
+    // Ignore decimal numbers like 2.5 or 10.000
+    if (/^\d+[.,]\d+$/.test(t)) return false;
+    return /[.!?]["'”’)\]]*$/.test(t);
   }
 
-  function savePrefs() {
-    try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({
-        mode: document.getElementById('subLocalModeSelect')?.value || 'local-gpu',
-        maxWords: parseInt(document.getElementById('subMaxWordsSelect')?.value || '4', 10) || 4,
-        localModel: document.getElementById('subLocalModelSelect')?.value || 'large-v3-turbo'
-      }));
-    } catch (e) {}
+  function sleepAbortable(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) return reject(new DOMException('Dibatalkan', 'AbortError'));
+      const t = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      const onAbort = () => {
+        clearTimeout(t);
+        reject(new DOMException('Dibatalkan', 'AbortError'));
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
   }
 
-  /* ==================== 1. 5MS DUAL-BAND SPECTRAL-FLUX CONSONANT ONSET DETECTOR ==================== */
+  /* ==================== 1. 5MS CONSONANT ONSET DETECTOR (FOR CRISP SNAP PCM) ==================== */
   function build5msOnsetEnvelope(pcmData, sampleRate = 16000) {
     const stepSec = 0.005;
     const stepN = Math.max(1, Math.round(sampleRate * stepSec));
@@ -19341,19 +19359,10 @@
       onset[f] = dRms * 0.52 + dHf * 0.48;
     }
 
-    return {
-      stepSec,
-      numF,
-      duration: pcmData.length / sampleRate,
-      rms: rmsS,
-      hf: hfS,
-      onset,
-      noiseFloor,
-      speechThresh
-    };
+    return { stepSec, numF, duration: pcmData.length / sampleRate, rms: rmsS, hf: hfS, onset, noiseFloor, speechThresh };
   }
 
-  function snapWordsWith5msOnset(phrases, env, searchRadSec = 0.075) {
+  function snapWordsWith5msOnset(phrases, env, searchRadSec = 0.15) {
     if (!phrases.length || !env || !env.numF) return phrases;
     const step = env.stepSec;
     const nF = env.numF;
@@ -19418,64 +19427,36 @@
     return phrases;
   }
 
-  /* ==================== 2. WAV ENCODER & REELS PHRASE GROUPING ==================== */
-  function encodePcmToWavBlob(float32Data, sampleRate = 16000) {
-    const n = float32Data.length;
-    const buf = new ArrayBuffer(44 + n * 2);
-    const v = new DataView(buf);
-    const ws = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
-    ws(0, 'RIFF');
-    v.setUint32(4, 36 + n * 2, true);
-    ws(8, 'WAVE');
-    ws(12, 'fmt ');
-    v.setUint32(16, 16, true);
-    v.setUint16(20, 1, true);
-    v.setUint16(22, 1, true);
-    v.setUint32(24, sampleRate, true);
-    v.setUint32(28, sampleRate * 2, true);
-    v.setUint16(32, 2, true);
-    v.setUint16(34, 16, true);
-    ws(36, 'data');
-    v.setUint32(40, n * 2, true);
-
-    let off = 44;
-    for (let i = 0; i < n; i++) {
-      const s = Math.max(-1, Math.min(1, float32Data[i] || 0));
-      v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-      off += 2;
+  /* ==================== 2. STRICT SENTENCE-BASED GROUPING (ANTI RANDOM SPLIT) ==================== */
+  function regroupPhrasesBySentence(rawPhrases) {
+    const flatWords = [];
+    for (const p of (rawPhrases || [])) {
+      const ws = Array.isArray(p?.words) ? p.words : [];
+      for (const w of ws) {
+        const txt = String(w?.text || '').trim();
+        if (!txt) continue;
+        flatWords.push({
+          text: txt,
+          start: Number(Math.max(0, Number(w.start) || 0).toFixed(3)),
+          end: Number(Math.max((Number(w.start) || 0) + 0.045, Number(w.end) || 0).toFixed(3)),
+          tag: WORD_TAGS.includes(w.tag) ? w.tag : 'normal'
+        });
+      }
     }
-    return new Blob([buf], { type: 'audio/wav' });
-  }
+    if (!flatWords.length) return [];
 
-  function groupWordsIntoPhrases(rawWords, maxWords = 4, cleanFillers = true) {
-    const cleaned = [];
-    for (const w of (rawWords || [])) {
-      const txt = String(w.text ?? w.word ?? '').trim();
-      if (!txt) continue;
-      if (cleanFillers && FILLER_REGEX.test(txt.replace(/[.,!?]/g, ''))) continue;
-      const st = Math.max(0, Number(w.start) || 0);
-      const en = Math.max(st + 0.045, Number(w.end) || (st + 0.18));
-      cleaned.push({
-        text: txt,
-        start: Number(st.toFixed(3)),
-        end: Number(en.toFixed(3)),
-        tag: 'normal'
-      });
-    }
-    if (!cleaned.length) return [];
-
-    cleaned.sort((a, b) => a.start - b.start);
-    for (let i = 1; i < cleaned.length; i++) {
-      if (cleaned[i].start < cleaned[i - 1].end) {
-        cleaned[i - 1].end = Number(Math.max(cleaned[i - 1].start + 0.04, cleaned[i].start).toFixed(3));
+    flatWords.sort((a, b) => a.start - b.start);
+    for (let i = 1; i < flatWords.length; i++) {
+      if (flatWords[i].start < flatWords[i - 1].end) {
+        flatWords[i - 1].end = Number(Math.max(flatWords[i - 1].start + 0.04, flatWords[i].start).toFixed(3));
       }
     }
 
-    const phrases = [];
+    const sentences = [];
     let bucket = [];
     const flush = () => {
       if (!bucket.length) return;
-      phrases.push({
+      sentences.push({
         id: VEREN.core.uid('phr'),
         start: bucket[0].start,
         end: bucket[bucket.length - 1].end,
@@ -19486,289 +19467,649 @@
       bucket = [];
     };
 
-    for (const w of cleaned) {
-      if (bucket.length) {
+    for (let i = 0; i < flatWords.length; i++) {
+      const w = flatWords[i];
+      if (bucket.length > 0) {
         const prev = bucket[bucket.length - 1];
         const gap = w.start - prev.end;
-        const prevEndSent = /[.!?]$/.test(prev.text);
-        const prevEndComma = /[,;:]$/.test(prev.text);
-        const span = w.end - bucket[0].start;
-        if (bucket.length >= maxWords || gap >= 0.30 || prevEndSent || (prevEndComma && bucket.length >= 2) || span >= 2.6) {
+        // Start a new group ONLY if previous word ended a sentence (., ?, !) OR speaker took a real sentence pause (>= 0.60s)
+        if (isSentenceEndWord(prev.text) || gap >= 0.60) {
           flush();
         }
       }
       bucket.push(w);
+      // If current word ends a sentence, close this sentence cleanly right after it
+      if (isSentenceEndWord(w.text)) {
+        flush();
+      }
     }
     flush();
-    return phrases;
+
+    return sentences;
   }
 
-  /* ==================== 3. LOCAL RTX GPU SERVER HEALTH PING & TRANSCRIBE ==================== */
-  async function checkLocalServerHealth(silent = true) {
-    const pill = document.getElementById('v206ServerPill');
+  /* ==================== 3. FAST 8KHZ WAV + SMART ~34S CHUNKER + RESILIENT GEMINI ==================== */
+  function downsampleFloat32(data, srcSr, dstSr) {
+    if (srcSr <= dstSr) return { data, sampleRate: srcSr };
+    const ratio = srcSr / dstSr;
+    const outLen = Math.max(1, Math.floor(data.length / ratio));
+    const out = new Float32Array(outLen);
+    for (let i = 0; i < outLen; i++) {
+      const s0 = Math.floor(i * ratio);
+      const s1 = Math.min(data.length, Math.max(s0 + 1, Math.floor((i + 1) * ratio)));
+      let acc = 0;
+      for (let k = s0; k < s1; k++) acc += data[k];
+      out[i] = acc / (s1 - s0);
+    }
+    return { data: out, sampleRate: dstSr };
+  }
+
+  function encodePcmToWavBase64(float32Data, sampleRate) {
+    const n = float32Data.length;
+    const buffer = new ArrayBuffer(44 + n * 2);
+    const view = new DataView(buffer);
+    const ws = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    ws(0, 'RIFF');
+    view.setUint32(4, 36 + n * 2, true);
+    ws(8, 'WAVE');
+    ws(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    ws(36, 'data');
+    view.setUint32(40, n * 2, true);
+
+    let off = 44;
+    for (let i = 0; i < n; i++) {
+      const s = Math.max(-1, Math.min(1, float32Data[i] || 0));
+      view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      off += 2;
+    }
+
+    const bytes = new Uint8Array(buffer);
+    const step = 0x8000;
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += step) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(bin);
+  }
+
+  function buildStableSpeechChunks(env5) {
+    const dur = env5.duration || 0;
+    if (dur <= 0.15) return [];
+    const step = env5.stepSec;
+    let firstF = 0;
+    let lastF = env5.numF - 1;
+    while (firstF < env5.numF && env5.rms[firstF] < env5.speechThresh) firstF++;
+    while (lastF > firstF && env5.rms[lastF] < env5.speechThresh) lastF--;
+
+    const activeMin = firstF < env5.numF ? Math.max(0, firstF * step - 0.30) : 0;
+    const activeMax = lastF > firstF ? Math.min(dur, lastF * step + 0.30) : dur;
+
+    if (activeMax - activeMin <= 45.0) {
+      return [{ start: Number(activeMin.toFixed(3)), end: Number(activeMax.toFixed(3)) }];
+    }
+
+    const MIN_CHUNK = 22.0;
+    const TARGET_CHUNK = 34.0;
+    const MAX_CHUNK = 46.0;
+    const chunks = [];
+    let cursor = activeMin;
+
+    while (cursor < activeMax - 0.35) {
+      if (activeMax - cursor <= MAX_CHUNK) {
+        chunks.push({ start: Number(cursor.toFixed(3)), end: Number(activeMax.toFixed(3)) });
+        break;
+      }
+      const loT = cursor + MIN_CHUNK;
+      const hiT = Math.min(activeMax - 2.0, cursor + MAX_CHUNK);
+      const fLo = clamp(Math.floor(loT / step), 0, env5.numF - 1);
+      const fHi = clamp(Math.ceil(hiT / step), fLo, env5.numF - 1);
+
+      let bestF = clamp(Math.round((cursor + TARGET_CHUNK) / step), fLo, fHi);
+      let bestScore = Infinity;
+      for (let f = fLo; f <= fHi; f += 4) {
+        let sum = 0;
+        let cnt = 0;
+        for (let k = Math.max(0, f - 16); k <= Math.min(env5.numF - 1, f + 16); k += 2) {
+          sum += env5.rms[k];
+          cnt++;
+        }
+        const score = (sum / Math.max(1, cnt)) + Math.abs(f * step - (cursor + TARGET_CHUNK)) * 0.0025;
+        if (score < bestScore) { bestScore = score; bestF = f; }
+      }
+      const splitT = clamp(bestF * step, loT, hiT);
+      chunks.push({ start: Number(cursor.toFixed(3)), end: Number(splitT.toFixed(3)) });
+      cursor = splitT;
+    }
+    return chunks.length ? chunks : [{ start: 0, end: dur }];
+  }
+
+  function safeParseGeminiPhrases(rawText) {
+    const cleaned = String(rawText || '').replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+    if (!cleaned) return [];
     try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 1600);
-      const resp = await fetch(`${LOCAL_BASE_URL}/health`, { signal: ctrl.signal, cache: 'no-store' });
-      clearTimeout(t);
-      if (!resp.ok) throw new Error('offline');
-      const data = await resp.json();
-      localServerState = {
-        online: true,
-        gpu: data.gpu || (data.device === 'cuda' ? 'GPU CUDA' : 'CPU'),
-        device: data.device || 'cuda',
-        model: data.model || 'large-v3-turbo'
-      };
-      if (pill) {
-        const shortGpu = localServerState.gpu.replace(/NVIDIA GeForce\s*/i, '').replace(/\s*Laptop GPU/i, '').trim() || 'GPU Lokal';
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer';
-        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>${shortGpu} Siap</span>`;
-        pill.title = `Server Lokal Aktif (${localServerState.gpu} · ${localServerState.model}) — Klik untuk cek ulang`;
+      const obj = JSON.parse(cleaned);
+      return Array.isArray(obj) ? obj : (Array.isArray(obj?.phrases) ? obj.phrases : []);
+    } catch (e) {}
+    const fb = cleaned.indexOf('{');
+    const lb = cleaned.lastIndexOf('}');
+    if (fb !== -1 && lb > fb) {
+      try {
+        const obj = JSON.parse(cleaned.slice(fb, lb + 1));
+        if (Array.isArray(obj?.phrases)) return obj.phrases;
+      } catch (e) {}
+    }
+    const salvaged = [];
+    const re = /\{\s*"start"\s*:\s*[\d.]+\s*,\s*"end"\s*:\s*[\d.]+[\s\S]*?"words"\s*:\s*\[[\s\S]*?\]\s*\}/g;
+    let m;
+    while ((m = re.exec(cleaned)) !== null) {
+      try {
+        const p = JSON.parse(m[0]);
+        if (p && Array.isArray(p.words) && p.words.length) salvaged.push(p);
+      } catch (e) {}
+    }
+    return salvaged;
+  }
+
+  async function fetchWithTimeout(url, options, timeoutMs, outerSignal) {
+    const ctrl = new AbortController();
+    const onAbort = () => ctrl.abort();
+    if (outerSignal) {
+      if (outerSignal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+      outerSignal.addEventListener('abort', onAbort, { once: true });
+    }
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: ctrl.signal });
+    } catch (err) {
+      if (timedOut) {
+        const te = new Error(`Timeout (${Math.round(timeoutMs / 1000)} detik tidak merespons)`);
+        te.isTimeout = true;
+        throw te;
       }
-      if (!silent) VEREN.core.showToast(`GPU Lokal terhubung: ${localServerState.gpu}`, 'success');
-      return true;
-    } catch (e) {
-      localServerState = { online: false, gpu: '', device: '', model: 'large-v3-turbo' };
-      if (pill) {
-        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-vblushsoft text-vmuted border border-pink-200 cursor-pointer hover:bg-vblush';
-        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-pink-400"></span><span>Server GPU Off</span>`;
-        pill.title = 'Klik 2x START_VEREN_AI_LOKAL.bat untuk mengaktifkan RTX 3050, lalu klik di sini';
-      }
-      if (!silent) VEREN.core.showToast('Server Lokal belum nyala — jalankan START_VEREN_AI_LOKAL.bat dulu', 'warn');
-      return false;
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (outerSignal) outerSignal.removeEventListener('abort', onAbort);
     }
   }
 
-  async function transcribeViaLocalGpu(composite, opts, signal, setProgress) {
-    const wavBlob = encodePcmToWavBlob(composite.data, composite.sampleRate);
-    const form = new FormData();
-    form.append('file', wavBlob, 'audio.wav');
-    if (opts.langMode === 'id-mix' || opts.langMode === 'id-formal') form.append('language', 'id');
-    else if (opts.langMode === 'en-US') form.append('language', 'en');
-    if (opts.glossary) form.append('prompt', opts.glossary);
-    if (opts.localModel) form.append('model', opts.localModel);
+  async function callGeminiResilient(apiKey, payload, signal, setStatus) {
+    let lastErr = new Error('Gagal menghubungi Gemini API');
+    for (let mIdx = 0; mIdx < GEMINI_FALLBACK_CHAIN.length; mIdx++) {
+      const model = GEMINI_FALLBACK_CHAIN[mIdx];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    setProgress(`🚀 Memproses di GPU Lokal (${localServerState.gpu || 'RTX'} · ${opts.localModel})...`, 42);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+        try {
+          const resp = await fetchWithTimeout(
+            url,
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+            38000,
+            signal
+          );
+          if (resp.ok) return { json: await resp.json(), modelUsed: model };
 
-    const resp = await fetch(`${LOCAL_BASE_URL}/transcribe`, {
-      method: 'POST',
-      body: form,
-      signal
-    });
+          const errBody = await resp.text().catch(() => '');
+          let cleanMsg = errBody;
+          try { cleanMsg = JSON.parse(errBody)?.error?.message || errBody; } catch (e) {}
 
-    if (!resp.ok) {
-      const txt = await resp.text().catch(() => '');
-      throw new Error(`Server Lokal Error (${resp.status}): ${txt.slice(0, 140)}`);
-    }
-
-    const data = await resp.json();
-    const words = Array.isArray(data.words) ? data.words : [];
-    if (!words.length) throw new Error('Tidak ada ucapan yang terdeteksi pada audio.');
-    return {
-      words,
-      badge: `${data.gpu || localServerState.gpu || 'GPU Lokal'} · ${data.model || opts.localModel}`
-    };
-  }
-
-  /* ==================== 4. IN-BROWSER OFFLINE WHISPER (ZERO-API FALLBACK VIA TRANSFORMERS.JS) ==================== */
-  async function transcribeInBrowserOffline(composite, opts, signal, setProgress) {
-    const modelId = 'onnx-community/whisper-small';
-    setProgress('🌐 Menyiapkan Whisper Offline di dalam VEREN (tanpa API)...', 14);
-
-    if (!browserPipelinePromise || browserPipelineModel !== modelId) {
-      browserPipelineModel = modelId;
-      browserPipelinePromise = (async () => {
-        const mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0');
-        mod.env.allowLocalModels = false;
-        const hasWebGpu = typeof navigator !== 'undefined' && !!navigator.gpu;
-        const device = hasWebGpu ? 'webgpu' : 'wasm';
-        const dtype = hasWebGpu
-          ? { encoder_model: 'fp32', decoder_model_merged: 'q4' }
-          : 'q8';
-
-        return mod.pipeline('automatic-speech-recognition', modelId, {
-          device,
-          dtype,
-          progress_callback: (info) => {
-            if (info?.status === 'progress' && typeof info.progress === 'number') {
-              setProgress(`⬇️ Unduh model Whisper 1x (${Math.round(info.progress)}%) — selanjutnya 100% offline`, 15 + info.progress * 0.45);
-            }
+          if (resp.status === 400 && /API_KEY_INVALID|API key not valid/i.test(cleanMsg)) {
+            throw new Error('API Key Gemini tidak valid (400). Cek ulang key di aistudio.google.com.');
           }
-        });
-      })().catch((err) => {
-        browserPipelinePromise = null;
-        throw err;
-      });
-    }
-
-    const transcriber = await browserPipelinePromise;
-    if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
-
-    setProgress('🌐 Mentranskrip audio langsung di browser (WebGPU/WASM)...', 65);
-    const langCode = (opts.langMode === 'id-mix' || opts.langMode === 'id-formal')
-      ? 'indonesian'
-      : (opts.langMode === 'en-US' ? 'english' : undefined);
-
-    const out = await transcriber(composite.data, {
-      chunk_length_s: 30,
-      stride_length_s: 5,
-      return_timestamps: 'word',
-      task: 'transcribe',
-      language: langCode
-    });
-
-    if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
-
-    const chunks = Array.isArray(out?.chunks) ? out.chunks : [];
-    const words = [];
-    for (const ch of chunks) {
-      const txt = String(ch.text || '').trim();
-      const ts = Array.isArray(ch.timestamp) ? ch.timestamp : [0, 0];
-      const st = Number(ts[0]) || 0;
-      const en = Number(ts[1]) || (st + 0.18);
-      if (!txt) continue;
-      // If chunk has multiple words, split proportionally
-      const parts = txt.split(/\s+/).filter(Boolean);
-      if (parts.length === 1) {
-        words.push({ text: parts[0], start: st, end: Math.max(st + 0.05, en) });
-      } else {
-        const totChars = Math.max(1, parts.reduce((a, b) => a + Math.max(2, b.length), 0));
-        let cur = st;
-        const dur = Math.max(0.1, en - st);
-        for (const p of parts) {
-          const wd = Math.max(0.05, dur * (Math.max(2, p.length) / totChars));
-          words.push({ text: p, start: cur, end: Math.min(en, cur + wd) });
-          cur += wd;
+          if (resp.status === 403) {
+            throw new Error(`Akses Gemini ditolak (403): ${cleanMsg.slice(0, 110)}`);
+          }
+          if (resp.status === 404) {
+            lastErr = new Error(`Model ${model} tidak tersedia (404)`);
+            break;
+          }
+          if (resp.status === 429 || resp.status >= 500) {
+            lastErr = new Error(`Gemini ${model} (${resp.status}): ${cleanMsg.slice(0, 100)}`);
+            if (attempt === 0 && mIdx + 1 < GEMINI_FALLBACK_CHAIN.length) {
+              setStatus(`⏳ ${model} sibuk (${resp.status}) → otomatis pindah ke ${GEMINI_FALLBACK_CHAIN[mIdx + 1]}...`);
+              await sleepAbortable(1000, signal);
+              break;
+            }
+            if (attempt === 0) {
+              setStatus(`⏳ Rate limit (${resp.status}) — coba lagi dalam 4 detik...`);
+              await sleepAbortable(4000, signal);
+              continue;
+            }
+            break;
+          }
+          throw new Error(`Gemini Error (${resp.status}): ${cleanMsg.slice(0, 120)}`);
+        } catch (err) {
+          if (err?.name === 'AbortError') throw err;
+          lastErr = err;
+          if (err.isTimeout || /Failed to fetch|NetworkError/i.test(err.message || '')) {
+            if (mIdx + 1 < GEMINI_FALLBACK_CHAIN.length) {
+              setStatus(`⏳ ${model} lambat → pindah ke ${GEMINI_FALLBACK_CHAIN[mIdx + 1]}...`);
+              await sleepAbortable(900, signal);
+              break;
+            }
+            if (attempt === 0) {
+              setStatus('⏳ Mencoba ulang koneksi...');
+              await sleepAbortable(2000, signal);
+              continue;
+            }
+          } else {
+            throw err;
+          }
         }
       }
     }
-    if (!words.length) throw new Error('Tidak ada ucapan yang terdeteksi.');
-    return { words, badge: 'Whisper Browser Offline' };
+    throw lastErr;
   }
 
-  /* ==================== 5. MAIN CLEAN ORCHESTRATOR ==================== */
-  function showProgressPanel(visible, msg = '', pct = 12) {
-    const panel = document.getElementById('v206ProgressPanel');
-    const oldP = document.getElementById('aiSubProgressText');
-    if (oldP) oldP.classList.add('hidden');
-    if (!panel) return;
-    panel.classList.toggle('hidden', !visible);
-    if (msg) document.getElementById('v206ProgMsg').textContent = msg;
-    document.getElementById('v206ProgBar').style.width = `${clamp(Math.round(pct), 4, 100)}%`;
-  }
-
-  function showNoticeBox(kind, htmlMsg) {
-    const box = document.getElementById('v206NoticeBox');
-    if (!box) return;
-    if (!htmlMsg) {
-      box.classList.add('hidden');
+  /* ==================== 4. DIRECT TIMESTAMP SHIFT (-200MS ANTI-TELAT) ==================== */
+  function shiftAllCaptionTimestamps(deltaSec, label = '') {
+    const phrases = VEREN.state.phrases || [];
+    if (!phrases.length) {
+      VEREN.core.showToast('Belum ada subtitle untuk digeser', 'warn');
       return;
     }
-    box.className = `rounded-xl border p-2.5 space-y-2 text-[10.5px] font-data leading-snug ${
-      kind === 'warn'
-        ? 'border-pink-200 bg-vblushsoft/90 text-vink'
-        : 'border-rose-200 bg-rose-50/90 text-rose-800'
-    }`;
-    box.innerHTML = htmlMsg;
-    box.classList.remove('hidden');
+    VEREN.core.pushUndo(label || `Geser Caption ${deltaSec > 0 ? '+' : ''}${Math.round(deltaSec * 1000)}ms`);
 
-    box.querySelector('#btnNoticeRecheck')?.addEventListener('click', async () => {
-      const ok = await checkLocalServerHealth(false);
-      if (ok) {
-        box.classList.add('hidden');
-        runLocalAiSubtitle('local-gpu');
+    for (const p of phrases) {
+      const words = p.words || [];
+      if (words.length) {
+        for (const w of words) {
+          const origDur = Math.max(0.045, (Number(w.end) || 0) - (Number(w.start) || 0));
+          const ns = Math.max(0, (Number(w.start) || 0) + deltaSec);
+          const ne = Math.max(ns + 0.045, (Number(w.end) || (ns + origDur)) + deltaSec);
+          w.start = Number(ns.toFixed(3));
+          w.end = Number(ne.toFixed(3));
+        }
+        p.start = words[0].start;
+        p.end = words[words.length - 1].end;
+      } else {
+        const ns = Math.max(0, (Number(p.start) || 0) + deltaSec);
+        const ne = Math.max(ns + 0.1, (Number(p.end) || (ns + 0.5)) + deltaSec);
+        p.start = Number(ns.toFixed(3));
+        p.end = Number(ne.toFixed(3));
       }
+    }
+
+    postGenShiftAccumMs += Math.round(deltaSec * 1000);
+    updatePostGenShiftBar(true);
+
+    VEREN.subtitles?.renderList?.();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+
+    const ms = Math.round(deltaSec * 1000);
+    VEREN.core.showToast(
+      ms < 0
+        ? `⏪ Caption dimundurkan ${ms}ms lebih awal!`
+        : `⏩ Caption digeser +${ms}ms`,
+      'success'
+    );
+  }
+
+  /* ==================== 5. CLEAN UI ELEMENTS INSIDE ORIGINAL GEMINI CARD ==================== */
+  function ensureGeminiAuxUI() {
+    const progEl = document.getElementById('aiSubProgressText');
+    if (!progEl || document.getElementById('v207ProgressPanel')) return;
+
+    // 1. Clean Progress + Stop bar
+    const prog = document.createElement('div');
+    prog.id = 'v207ProgressPanel';
+    prog.className = 'hidden rounded-xl border border-pink-200 bg-vblushsoft/85 p-2.5 space-y-1.5';
+    prog.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span id="v207ProgMsg" class="text-[10px] font-bold text-vaccenthover leading-snug flex-1">Memproses...</span>
+        <button id="btnStopV207" type="button" class="px-2 py-0.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[9.5px] font-extrabold flex-shrink-0">⏹ Stop</button>
+      </div>
+      <div class="w-full h-1.5 rounded-full bg-white border border-pink-200 overflow-hidden">
+        <div id="v207ProgBar" class="h-full bg-vaccent rounded-full transition-all duration-200" style="width: 10%;"></div>
+      </div>
+    `;
+    progEl.insertAdjacentElement('afterend', prog);
+
+    // 2. Post-Generate Quick Shift Bar (-200ms Anti-Telat)
+    const shiftBar = document.createElement('div');
+    shiftBar.id = 'v207PostGenShiftBar';
+    shiftBar.className = 'hidden rounded-xl border border-pink-300 bg-gradient-to-r from-pink-50 to-vblushsoft p-2 space-y-1.5';
+    shiftBar.innerHTML = `
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="text-[10px] font-bold text-vink">⏱️ Caption Terasa Telat?</span>
+        <span id="v207ShiftBadge" class="text-[9.5px] tabular-nums font-bold text-vaccenthover">0ms</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btnPostGenMinus200" type="button"
+          class="flex-1 py-1.5 px-2.5 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10.5px] font-extrabold shadow-xs transition">
+          ⏪ Mundurkan -200ms
+        </button>
+        <button id="btnPostGenPlus200" type="button" title="Kembalikan +200ms"
+          class="px-2 py-1.5 rounded-lg border border-pink-200 bg-white hover:bg-vblush text-[10px] font-bold text-vink transition">
+          +200ms
+        </button>
+      </div>
+    `;
+    prog.insertAdjacentElement('afterend', shiftBar);
+
+    // 3. Clean Error + Resume Box
+    const errBox = document.createElement('div');
+    errBox.id = 'v207ErrorBox';
+    errBox.className = 'hidden rounded-xl border border-rose-200 bg-rose-50/90 p-2.5 space-y-1.5';
+    errBox.innerHTML = `
+      <div class="flex items-start justify-between gap-1.5">
+        <div id="v207ErrorMsg" class="text-[10px] font-data text-rose-800 leading-snug"></div>
+        <button id="btnCloseV207Err" type="button" class="text-[10px] font-bold text-rose-500">✕</button>
+      </div>
+      <button id="btnResumeV207" type="button" class="hidden w-full py-1.5 px-2.5 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10px] font-bold">
+        ↻ Lanjutkan dari Segmen Gagal
+      </button>
+    `;
+    shiftBar.insertAdjacentElement('afterend', errBox);
+
+    document.getElementById('btnStopV207').addEventListener('click', () => {
+      try { activeAbortCtrl?.abort(); } catch (e) {}
     });
-    box.querySelector('#btnNoticeUseBrowser')?.addEventListener('click', () => {
-      const sel = document.getElementById('subLocalModeSelect');
-      if (sel) sel.value = 'browser-offline';
-      savePrefs();
-      box.classList.add('hidden');
-      runLocalAiSubtitle('browser-offline');
+    document.getElementById('btnCloseV207Err').addEventListener('click', () => {
+      errBox.classList.add('hidden');
+    });
+    document.getElementById('btnResumeV207').addEventListener('click', () => {
+      if (resumeJob) runGeminiSentenceSubtitle(true);
+    });
+    document.getElementById('btnPostGenMinus200').addEventListener('click', () => {
+      shiftAllCaptionTimestamps(-0.20, 'Mundurkan Caption -200ms');
+    });
+    document.getElementById('btnPostGenPlus200').addEventListener('click', () => {
+      shiftAllCaptionTimestamps(0.20, 'Majukan Caption +200ms');
     });
   }
 
-  async function runLocalAiSubtitle(forcedMode = null) {
+  function showProgressPanel(visible, msg = '', pct = 10) {
+    ensureGeminiAuxUI();
+    const p = document.getElementById('v207ProgressPanel');
+    const oldP = document.getElementById('aiSubProgressText');
+    if (oldP) oldP.classList.add('hidden');
+    if (!p) return;
+    p.classList.toggle('hidden', !visible);
+    if (msg) document.getElementById('v207ProgMsg').textContent = msg;
+    document.getElementById('v207ProgBar').style.width = `${clamp(Math.round(pct), 4, 100)}%`;
+  }
+
+  function updatePostGenShiftBar(visible) {
+    ensureGeminiAuxUI();
+    const bar = document.getElementById('v207PostGenShiftBar');
+    const badge = document.getElementById('v207ShiftBadge');
+    if (!bar) return;
+    const hasSub = (VEREN.state.phrases || []).length > 0;
+    bar.classList.toggle('hidden', !(visible && hasSub));
+    if (badge) {
+      badge.textContent = postGenShiftAccumMs === 0
+        ? 'Timing asli'
+        : `Total geser: ${postGenShiftAccumMs > 0 ? '+' : ''}${postGenShiftAccumMs}ms`;
+    }
+  }
+
+  function showErrorBox(msg, canResume = false) {
+    ensureGeminiAuxUI();
+    const box = document.getElementById('v207ErrorBox');
+    if (!box) return;
+    if (!msg) { box.classList.add('hidden'); return; }
+    document.getElementById('v207ErrorMsg').textContent = msg;
+    document.getElementById('btnResumeV207')?.classList.toggle('hidden', !canResume);
+    box.classList.remove('hidden');
+  }
+
+  function commitLivePhrases(phrases, isFirstCommit) {
+    if (!phrases.length) return;
+    if (isFirstCommit) VEREN.core.pushUndo('AI Subtitle Gemini (Per Kalimat)');
+    VEREN.state.phrases = phrases;
+    if (!VEREN.ui.selectedPhraseId) VEREN.ui.selectedPhraseId = phrases[0].id;
+    VEREN.core.updateEmptyStates();
+    VEREN.subtitles?.renderList?.();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+  }
+
+  /* ==================== 6. STABLE GEMINI SENTENCE-GROUPED SUBTITLE ENGINE ==================== */
+  async function runGeminiSentenceSubtitle(isResuming = false) {
     if (isRunning) return;
+    const apiKey = (document.getElementById('geminiApiKey')?.value || '').trim();
+    if (!apiKey) {
+      showErrorBox('Isi Gemini API Key terlebih dahulu.');
+      VEREN.core.showToast('Gemini API Key belum diisi', 'warn');
+      return;
+    }
     if (!VEREN.state.videoClips.length) {
       VEREN.core.showToast('Tambahkan video ke Timeline terlebih dahulu', 'warn');
       return;
     }
-
-    savePrefs();
-    const mode = forcedMode || document.getElementById('subLocalModeSelect')?.value || 'local-gpu';
-    showNoticeBox(null, '');
-
-    if (mode === 'local-gpu') {
-      const online = await checkLocalServerHealth(true);
-      if (!online) {
-        showNoticeBox('warn', `
-          <div class="font-bold text-vaccenthover">🚀 Server GPU RTX 3050 Belum Dijalankan</div>
-          <div>Klik 2x file <code class="bg-white px-1 py-0.5 rounded border border-pink-200 font-bold">START_VEREN_AI_LOKAL.bat</code> di laptop kamu (100% offline & tanpa API key), lalu klik tombol di bawah.</div>
-          <div class="flex items-center gap-1.5 pt-0.5">
-            <button type="button" id="btnNoticeRecheck" class="flex-1 py-1.5 px-2 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10px] font-bold">↻ Cek & Generate (RTX)</button>
-            <button type="button" id="btnNoticeUseBrowser" class="flex-1 py-1.5 px-2 rounded-lg border border-pink-200 bg-white hover:bg-vblush text-vaccenthover text-[10px] font-bold">🌐 Pakai Browser Offline</button>
-          </div>
-        `);
-        return;
-      }
-    }
+    try { localStorage.setItem(GEMINI_KEY_STORAGE, apiKey); } catch (e) {}
 
     isRunning = true;
     activeAbortCtrl = new AbortController();
+    showErrorBox(null);
+    if (!isResuming) {
+      postGenShiftAccumMs = 0;
+      updatePostGenShiftBar(false);
+    }
+
     const btn = document.getElementById('btnAiSubtitle');
     const origLabel = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '⏳ Memproses...';
 
+    let committedOnce = isResuming && (resumeJob?.rawPhrases?.length > 0);
+
     try {
-      showProgressPanel(true, 'Mengekstrak audio 16kHz dari Timeline...', 10);
-      const composite = VEREN.timeline.getCompositeAudioPCM(16000);
-      if (!composite || composite.duration <= 0.1) {
-        throw new Error('Audio timeline kosong. Pastikan video memiliki suara.');
+      let job = isResuming && resumeJob ? resumeJob : null;
+      if (!job) {
+        showProgressPanel(true, 'Menganalisis audio PCM...', 6);
+        const composite = VEREN.timeline.getCompositeAudioPCM(16000);
+        if (!composite || composite.duration <= 0.1) {
+          throw new Error('Audio timeline kosong. Pastikan video memiliki suara.');
+        }
+        const env5 = build5msOnsetEnvelope(composite.data, composite.sampleRate);
+        const chunks = buildStableSpeechChunks(env5);
+        if (!chunks.length) throw new Error('Tidak ada ucapan yang terdeteksi pada audio.');
+
+        job = {
+          chunks,
+          nextIdx: 0,
+          rawPhrases: [],
+          env5,
+          composite,
+          prevTail: '',
+          opts: {
+            langMode: document.getElementById('subLangSelect')?.value || 'id-mix',
+            glossary: (document.getElementById('subContextGlossary')?.value || '').trim(),
+            cleanFillers: !!document.getElementById('chkCleanFillers')?.checked,
+            acousticSnap: !!document.getElementById('chkAcousticSnap')?.checked
+          }
+        };
+        resumeJob = job;
       }
 
-      const opts = {
-        langMode: document.getElementById('subLangSelect')?.value || 'id-mix',
-        glossary: (document.getElementById('subContextGlossary')?.value || '').trim(),
-        cleanFillers: !!document.getElementById('chkCleanFillers')?.checked,
-        acousticSnap: !!document.getElementById('chkAcousticSnap')?.checked,
-        maxWords: parseInt(document.getElementById('subMaxWordsSelect')?.value || '4', 10) || 4,
-        localModel: document.getElementById('subLocalModelSelect')?.value || 'large-v3-turbo'
+      const langRules = {
+        'id-mix': 'Bahasa Indonesia percakapan natural (pertahankan istilah Inggris/slang yang diucapkan pembicara dengan ejaan yang tepat, jangan diterjemahkan paksa).',
+        'id-formal': 'Bahasa Indonesia yang baik dan baku sesuai KBBI/EYD.',
+        'en-US': 'Natural American English with accurate spelling and punctuation.',
+        'auto': 'Bahasa asli pembicara secara akurat.'
+      }[job.opts.langMode] || 'Bahasa Indonesia natural.';
+
+      const responseSchema = {
+        type: 'OBJECT',
+        properties: {
+          phrases: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                start: { type: 'NUMBER' },
+                end: { type: 'NUMBER' },
+                words: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      text: { type: 'STRING' },
+                      start: { type: 'NUMBER' },
+                      end: { type: 'NUMBER' },
+                      tag: { type: 'STRING' }
+                    },
+                    required: ['text', 'start', 'end', 'tag']
+                  }
+                }
+              },
+              required: ['start', 'end', 'words']
+            }
+          }
+        },
+        required: ['phrases']
       };
 
-      const res = mode === 'local-gpu'
-        ? await transcribeViaLocalGpu(composite, opts, activeAbortCtrl.signal, (m, p) => showProgressPanel(true, m, p))
-        : await transcribeInBrowserOffline(composite, opts, activeAbortCtrl.signal, (m, p) => showProgressPanel(true, m, p));
+      const totalChunks = job.chunks.length;
+      let lastModel = 'gemini-2.5-flash';
 
-      showProgressPanel(true, 'Mengelompokkan frasa & mengunci onset 5ms PCM...', 88);
-      const phrases = groupWordsIntoPhrases(res.words, opts.maxWords, opts.cleanFillers);
-      if (!phrases.length) throw new Error('Tidak ada kata yang terdeteksi pada audio.');
+      for (let cIdx = job.nextIdx; cIdx < totalChunks; cIdx++) {
+        if (activeAbortCtrl.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+        const ch = job.chunks[cIdx];
+        const chunkDur = Math.max(0.2, ch.end - ch.start);
+        const basePct = 10 + (cIdx / totalChunks) * 84;
+        showProgressPanel(
+          true,
+          `Segmen ${cIdx + 1}/${totalChunks} (${VEREN.core.formatTimecode(ch.start)}–${VEREN.core.formatTimecode(ch.end)}) · Mengirim ke Gemini...`,
+          basePct
+        );
 
-      if (opts.acousticSnap) {
-        const env5 = build5msOnsetEnvelope(composite.data, composite.sampleRate);
-        snapWordsWith5msOnset(phrases, env5, 0.075);
+        const s0 = Math.max(0, Math.floor(ch.start * job.composite.sampleRate));
+        const s1 = Math.min(job.composite.data.length, Math.ceil(ch.end * job.composite.sampleRate));
+        const ds = downsampleFloat32(job.composite.data.subarray(s0, s1), job.composite.sampleRate, 8000);
+        const wavBase64 = encodePcmToWavBase64(ds.data, ds.sampleRate);
+
+        const systemText = [
+          'Anda adalah transkriber audio & timing engineer presisi tinggi untuk video pendek.',
+          'Aturan bahasa: ' + langRules,
+          job.opts.cleanFillers ? 'Buang suara filler tak bermakna seperti "eee", "emm", "hmm", "anu", "uhh".' : '',
+          job.opts.glossary ? `Istilah khusus wajib (utamakan ejaan ini): ${job.opts.glossary}.` : '',
+          'ATURAN PEMISAHAN GROUP KALIMAT (WAJIB DIPATUHI):',
+          '- Setiap item di array "phrases" WAJIB berisi SATU KALIMAT UTUH (dipisah berdasarkan akhir kalimat yang ditandai titik ".", tanda tanya "?", tanda seru "!", atau intonasi berhenti penuh antar kalimat).',
+          '- DILARANG memotong kalimat secara acak di tengah-tengah kalimat hanya karena jumlah kata. Jangan pisahkan subjek dari predikat atau objeknya.',
+          '- WAJIB cantumkan tanda baca akhir kalimat (".", "?", "!") pada kata terakhir setiap kalimat agar batas kalimat jelas dan rapi.',
+          'ATURAN TIMING: Timestamp start & end WAJIB dalam detik desimal relatif terhadap awal potongan audio ini (0.00 sampai durasi potongan). Jangan mengarang ucapan saat hening.',
+          'Tag tiap kata: mayoritas "normal", pilih maksimal 1 kata kunci terpenting per kalimat memakai salah satu: "hero","box","circle","strike","lime","serif","underline","arrow".'
+        ].filter(Boolean).join('\n');
+
+        const userPrompt = [
+          `Transkrip potongan audio berdurasi ${chunkDur.toFixed(2)} detik (0.00s sampai ${chunkDur.toFixed(2)}s) ke JSON dengan pemisahan GROUP PER KALIMAT UTUH (tidak acak).`,
+          job.prevTail ? `Konteks akhir kalimat sebelumnya (hanya referensi lanjutan, JANGAN diulang): "${job.prevTail}"` : ''
+        ].filter(Boolean).join('\n');
+
+        const payload = {
+          systemInstruction: { parts: [{ text: systemText }] },
+          contents: [{
+            parts: [
+              { text: userPrompt },
+              { inlineData: { mimeType: 'audio/wav', data: wavBase64 } }
+            ]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 8192,
+            responseMimeType: 'application/json',
+            responseSchema
+          }
+        };
+
+        const { json, modelUsed } = await callGeminiResilient(
+          apiKey,
+          payload,
+          activeAbortCtrl.signal,
+          (st) => showProgressPanel(true, `Segmen ${cIdx + 1}/${totalChunks} · ${st}`, basePct + 4)
+        );
+        lastModel = modelUsed;
+
+        const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsedPhrases = safeParseGeminiPhrases(rawText);
+        const chunkPhrases = [];
+
+        for (const p of parsedPhrases) {
+          const words = [];
+          for (const w of (Array.isArray(p?.words) ? p.words : [])) {
+            const txt = String(w?.text || '').trim();
+            if (!txt) continue;
+            if (job.opts.cleanFillers && FILLER_REGEX.test(txt.replace(/[.,!?]/g, ''))) continue;
+            const lS = clamp(Number(w.start) || 0, 0, Math.max(0, chunkDur - 0.04));
+            const lE = clamp(Number(w.end) || (lS + 0.22), lS + 0.05, chunkDur);
+            words.push({
+              text: txt,
+              start: Number((ch.start + lS).toFixed(3)),
+              end: Number((ch.start + lE).toFixed(3)),
+              tag: WORD_TAGS.includes(w.tag) ? w.tag : 'normal'
+            });
+          }
+          if (!words.length) continue;
+          chunkPhrases.push({ words });
+        }
+
+        if (chunkPhrases.length) {
+          job.rawPhrases.push(...chunkPhrases);
+          const groupedLive = regroupPhrasesBySentence(job.rawPhrases);
+          if (job.opts.acousticSnap) {
+            snapWordsWith5msOnset(groupedLive, job.env5, 0.15);
+          }
+          const tail = groupedLive.flatMap(x => x.words.map(w => w.text)).slice(-8);
+          job.prevTail = tail.join(' ');
+
+          commitLivePhrases(groupedLive, !committedOnce);
+          committedOnce = true;
+        }
+
+        job.nextIdx = cIdx + 1;
+        showProgressPanel(true, `✓ Segmen ${cIdx + 1}/${totalChunks} selesai (${modelUsed})`, 10 + ((cIdx + 1) / totalChunks) * 88);
+
+        if (cIdx + 1 < totalChunks) {
+          await sleepAbortable(900, activeAbortCtrl.signal);
+        }
       }
 
-      VEREN.core.pushUndo(`AI Subtitle (${res.badge})`);
-      VEREN.state.phrases = phrases;
-      VEREN.ui.selectedPhraseId = phrases[0].id;
-      VEREN.ui.selectedWordIndex = 0;
+      if (!job.rawPhrases.length) {
+        throw new Error('Tidak ada ucapan yang terdeteksi pada audio.');
+      }
 
-      VEREN.core.updateEmptyStates();
-      VEREN.subtitles?.renderList?.();
-      VEREN.timeline?.renderTimeline?.();
-      VEREN.renderer?.renderFrame?.();
+      const finalSentences = regroupPhrasesBySentence(job.rawPhrases);
+      if (job.opts.acousticSnap) {
+        snapWordsWith5msOnset(finalSentences, job.env5, 0.15);
+      }
+      commitLivePhrases(finalSentences, !committedOnce);
 
+      resumeJob = null;
       showProgressPanel(false);
-      const totalWords = phrases.reduce((acc, p) => acc + (p.words?.length || 0), 0);
-      VEREN.core.showToast(`🎯 Selesai! ${totalWords} kata (${phrases.length} frasa) · ${res.badge}`, 'success');
+      updatePostGenShiftBar(true);
+
+      const totalWords = finalSentences.reduce((a, p) => a + (p.words?.length || 0), 0);
+      VEREN.core.showToast(`✨ Selesai! ${finalSentences.length} kalimat (${totalWords} kata) via ${lastModel} — klik -200ms bila perlu`, 'success');
     } catch (err) {
       showProgressPanel(false);
       if (err?.name === 'AbortError') {
+        const done = resumeJob?.nextIdx || 0;
+        const tot = resumeJob?.chunks?.length || 0;
+        if (done > 0 && done < tot) {
+          showErrorBox(`Dihentikan di segmen ${done}/${tot}. Kalimat dari segmen 1–${done} tetap aman.`, true);
+          updatePostGenShiftBar(true);
+        }
         VEREN.core.showToast('Proses AI Subtitle dihentikan', 'warn');
       } else {
-        showNoticeBox('error', `<div><strong>Gagal:</strong> ${String(err.message || err)}</div>`);
+        const done = resumeJob?.nextIdx || 0;
+        const tot = resumeJob?.chunks?.length || 0;
+        const canRes = done < tot && tot > 0;
+        const keepNote = done > 0 ? ` (Segmen 1–${done} sudah tersimpan)` : '';
+        showErrorBox(`Gagal di segmen ${done + 1}/${Math.max(1, tot)}: ${err.message || 'Error jaringan'}${keepNote}`, canRes);
+        if (done > 0) updatePostGenShiftBar(true);
         VEREN.core.showToast(err.message || 'Gagal membuat AI Subtitle', 'error');
       }
     } finally {
@@ -19790,117 +20131,17 @@
     }
     const composite = VEREN.timeline.getCompositeAudioPCM(16000);
     if (!composite || composite.duration <= 0.1) return;
-    VEREN.core.pushUndo('5ms Consonant Onset Snap');
+    VEREN.core.pushUndo('PCM 5ms Onset Snap');
     const env5 = build5msOnsetEnvelope(composite.data, composite.sampleRate);
-    snapWordsWith5msOnset(VEREN.state.phrases, env5, 0.085);
+    snapWordsWith5msOnset(VEREN.state.phrases, env5, 0.15);
     VEREN.subtitles?.renderList?.();
     VEREN.timeline?.renderTimeline?.();
     VEREN.renderer?.renderFrame?.();
-    VEREN.core.showToast('🎯 Timing kata dikunci ke onset konsonan 5ms PCM!', 'success');
+    VEREN.core.showToast('🎯 Timing dikunci ke gelombang suara PCM 5ms!', 'success');
   }
 
-  /* ==================== 6. LIVE TAP-TO-SYNC (TEKAN T MENGIKUTI SUARA) ==================== */
-  function ensureTapSyncBar() {
-    let bar = document.getElementById('v206TapSyncBar');
-    if (bar) return bar;
-    bar = document.createElement('div');
-    bar.id = 'v206TapSyncBar';
-    bar.className = 'hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-[68] bg-white/95 backdrop-blur-md border-2 border-pink-300 rounded-2xl shadow-2xl px-4 py-2.5 flex items-center gap-3';
-    bar.innerHTML = `
-      <div class="flex items-center gap-2">
-        <span class="w-2.5 h-2.5 rounded-full bg-vaccent animate-pulse"></span>
-        <div>
-          <div class="text-[9.5px] font-bold uppercase tracking-wider text-vaccenthover">🥁 Tap-to-Sync Aktif (Tekan T saat kata terdengar)</div>
-          <div class="flex items-center gap-2 mt-0.5">
-            <span id="tapPrevWord" class="text-[11px] text-vmuted line-through"></span>
-            <span id="tapCurrWord" class="text-sm font-extrabold text-vink bg-vblush px-2 py-0.5 rounded-lg border border-pink-300"></span>
-            <span id="tapNextWord" class="text-[11px] text-vmuted"></span>
-          </div>
-        </div>
-      </div>
-      <button type="button" id="btnTapBeatNow" class="px-3.5 py-2 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-extrabold shadow-sm">TAP (T)</button>
-      <button type="button" id="btnStopTapSync" class="px-2.5 py-2 rounded-xl border border-vborder bg-vbg hover:bg-rose-50 text-xs font-bold text-vmuted hover:text-rose-600">Selesai</button>
-    `;
-    document.body.appendChild(bar);
-    bar.querySelector('#btnTapBeatNow').addEventListener('click', stampTapBeat);
-    bar.querySelector('#btnStopTapSync').addEventListener('click', stopTapSync);
-    return bar;
-  }
-
-  function updateTapSyncBarUI() {
-    const bar = ensureTapSyncBar();
-    if (!tapSyncActive) { bar.classList.add('hidden'); return; }
-    bar.classList.remove('hidden');
-    bar.querySelector('#tapPrevWord').textContent = tapWordsFlat[tapCursor - 1]?.word?.text || '';
-    bar.querySelector('#tapCurrWord').textContent = tapWordsFlat[tapCursor]?.word?.text || 'Selesai!';
-    bar.querySelector('#tapNextWord').textContent = tapWordsFlat[tapCursor + 1]?.word?.text || '';
-  }
-
-  function startTapSync() {
-    if (!VEREN.state.phrases.length) {
-      VEREN.core.showToast('Buat subtitle dulu sebelum Tap-to-Sync', 'warn');
-      return;
-    }
-    if (tapSyncActive) { stopTapSync(); return; }
-    tapWordsFlat = [];
-    VEREN.state.phrases.forEach((p) => {
-      (p.words || []).forEach((w) => tapWordsFlat.push({ phrase: p, word: w }));
-    });
-    if (!tapWordsFlat.length) return;
-    let startIdx = VEREN.ui.selectedPhraseId ? tapWordsFlat.findIndex(x => x.phrase.id === VEREN.ui.selectedPhraseId) : 0;
-    if (startIdx < 0) startIdx = 0;
-
-    VEREN.core.pushUndo('Tap-to-Sync Subtitle');
-    tapCursor = startIdx;
-    tapSyncActive = true;
-    VEREN.timeline?.seekTo?.(Math.max(0, (tapWordsFlat[startIdx].word.start || 0) - 0.6));
-    updateTapSyncBarUI();
-    VEREN.timeline?.play?.();
-    VEREN.core.showToast('Tekan tombol [T] tepat saat mendengar kata yang disorot!', 'info');
-  }
-
-  function stampTapBeat() {
-    if (!tapSyncActive || tapCursor >= tapWordsFlat.length) { stopTapSync(); return; }
-    const nowT = Number((VEREN.ui.playhead || 0).toFixed(3));
-    const entry = tapWordsFlat[tapCursor];
-    const origDur = Math.max(0.12, (entry.word.end || 0) - (entry.word.start || 0));
-
-    if (tapCursor > 0) {
-      const prev = tapWordsFlat[tapCursor - 1];
-      if (nowT > prev.word.start + 0.04) {
-        prev.word.end = Number(Math.min(nowT, prev.word.start + 1.2).toFixed(3));
-        prev.phrase.end = Math.max(...prev.phrase.words.map(w => w.end));
-      }
-    }
-    entry.word.start = nowT;
-    entry.word.end = Number((nowT + Math.min(0.65, origDur)).toFixed(3));
-    entry.phrase.start = Math.min(...entry.phrase.words.map(w => w.start));
-    entry.phrase.end = Math.max(...entry.phrase.words.map(w => w.end));
-    VEREN.ui.selectedPhraseId = entry.phrase.id;
-    tapCursor++;
-
-    if (tapCursor >= tapWordsFlat.length) {
-      stopTapSync();
-      VEREN.core.showToast('🥁 Tap-to-Sync selesai!', 'success');
-    } else {
-      updateTapSyncBarUI();
-    }
-    VEREN.timeline?.renderTimeline?.();
-    VEREN.renderer?.renderFrame?.();
-  }
-
-  function stopTapSync() {
-    if (!tapSyncActive) return;
-    tapSyncActive = false;
-    VEREN.timeline?.pause?.();
-    updateTapSyncBarUI();
-    VEREN.subtitles?.renderList?.();
-    VEREN.timeline?.renderTimeline?.();
-    VEREN.renderer?.renderFrame?.();
-  }
-
-  /* ==================== 7. WORD-LEVEL DRAGGABLE TIMELINE BLOCKS (ZOOM >= 2X) ==================== */
-  function installWordLevelTimelineEnhancer() {
+  /* ==================== 7. WORD-LEVEL TIMELINE DRAG WHEN ZOOMED IN (>= 2X) ==================== */
+  function installWordTimelineZoomDrag() {
     if (!VEREN.timeline?.renderTimeline) return;
     const prevRenderTimeline = VEREN.timeline.renderTimeline;
 
@@ -19918,7 +20159,7 @@
           const dur = Math.max(0.045, (word.end || 0) - (word.start || 0));
           const el = document.createElement('div');
           const isSel = VEREN.ui.selectedPhraseId === phrase.id && VEREN.ui.selectedWordIndex === wIdx;
-          el.className = `v206-word-blk absolute top-1 bottom-1 rounded-md px-1.5 flex items-center select-none cursor-grab active:cursor-grabbing border transition ${
+          el.className = `v207-word-blk absolute top-1 bottom-1 rounded-md px-1.5 flex items-center select-none cursor-grab active:cursor-grabbing border transition ${
             isSel
               ? 'bg-vaccent text-white border-vaccenthover shadow-sm z-20'
               : (pIdx % 2 === 0 ? 'bg-pink-100 text-vink border-pink-300 hover:border-vaccent' : 'bg-purple-100 text-vink border-purple-300 hover:border-vaccent')
@@ -19993,215 +20234,57 @@
     };
   }
 
-  /* ==================== 8. ULTRA-CLEAN ZERO-API SUBTITLES TAB UI ==================== */
-  function buildCleanLocalSubtitlesUI() {
-    const geminiInp = document.getElementById('geminiApiKey');
+  /* ==================== 8. BOOTSTRAP v2.0.7 ==================== */
+  function initV207() {
+    if (!window.VEREN || window.VEREN._v207Loaded) return;
+    window.VEREN._v207Loaded = true;
+
+    // Ensure Gemini API Key input is visible and clean
+    const gemInp = document.getElementById('geminiApiKey');
+    if (gemInp) gemInp.classList.remove('hidden');
+
+    // Update badge cleanly to "Per Kalimat"
+    const aiCard = gemInp?.parentElement;
+    const badge = aiCard?.querySelector('h3 span');
+    if (badge) badge.textContent = 'Per Kalimat';
+
+    ensureGeminiAuxUI();
+    installWordTimelineZoomDrag();
+
+    // Wire -200ms button in "Geser Semua Timing" bar
+    document.getElementById('btnNudgeSubMinus200')?.addEventListener('click', () => {
+      shiftAllCaptionTimestamps(-0.20, 'Mundurkan Caption -200ms');
+    });
+
+    // Rewire Generate & Snap PCM buttons to clean stable Gemini sentence engine
     const aiBtn = document.getElementById('btnAiSubtitle');
-    if (!geminiInp || !aiBtn || document.getElementById('v206ServerPill')) return;
-
-    const aiCard = geminiInp.parentElement;
-    const prefs = loadPrefs();
-
-    // Hide legacy Gemini API key completely so UI is clean & zero-API
-    geminiInp.classList.add('hidden');
-
-    // Replace top badge with live GPU status pill
-    const headerRow = aiCard.firstElementChild;
-    const oldBadge = headerRow?.querySelector('h3 span');
-    if (oldBadge) {
-      oldBadge.id = 'v206ServerPill';
-      oldBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-vblushsoft text-vmuted border border-pink-200 cursor-pointer ml-1';
-      oldBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-pink-400"></span><span>Cek GPU...</span>`;
-      oldBadge.addEventListener('click', () => checkLocalServerHealth(false));
+    if (aiBtn) {
+      const freshBtn = aiBtn.cloneNode(true);
+      aiBtn.parentNode.replaceChild(freshBtn, aiBtn);
+      freshBtn.addEventListener('click', () => runGeminiSentenceSubtitle(false));
     }
-
-    // Compact 1-row Local Mode + Model + Max Words (zero API keys!)
-    const modeRow = document.createElement('div');
-    modeRow.className = 'grid grid-cols-[1fr_auto_auto] gap-1.5 items-center';
-    modeRow.innerHTML = `
-      <select id="subLocalModeSelect" class="w-full text-[11px] font-bold px-2 py-1.5 rounded-xl border border-pink-200 bg-vblushsoft/70 text-vaccenthover outline-none">
-        <option value="local-gpu">🚀 GPU Lokal RTX (100% Offline)</option>
-        <option value="browser-offline">🌐 Browser Offline (Tanpa Install)</option>
-      </select>
-      <select id="subLocalModelSelect" title="Model Whisper Lokal di RTX 3050" class="text-[10px] font-bold px-1.5 py-1.5 rounded-xl border border-vborder bg-vbg outline-none">
-        <option value="large-v3-turbo" selected>v3-turbo</option>
-        <option value="medium">medium</option>
-        <option value="small">small</option>
-      </select>
-      <select id="subMaxWordsSelect" title="Maksimal kata per frasa Reels" class="text-[10px] font-bold px-1.5 py-1.5 rounded-xl border border-vborder bg-vbg outline-none">
-        <option value="3">3 kata</option>
-        <option value="4" selected>4 kata</option>
-        <option value="5">5 kata</option>
-      </select>
-    `;
-    aiCard.insertBefore(modeRow, geminiInp);
-
-    const selMode = document.getElementById('subLocalModeSelect');
-    const selModel = document.getElementById('subLocalModelSelect');
-    const selMax = document.getElementById('subMaxWordsSelect');
-    if (prefs.mode) selMode.value = prefs.mode;
-    if (prefs.localModel) selModel.value = prefs.localModel;
-    if (prefs.maxWords) selMax.value = String(prefs.maxWords);
-
-    const syncModelVis = () => {
-      selModel.classList.toggle('hidden', selMode.value !== 'local-gpu');
-      savePrefs();
-    };
-    selMode.addEventListener('change', syncModelVis);
-    selModel.addEventListener('change', savePrefs);
-    selMax.addEventListener('change', savePrefs);
-    syncModelVis();
-
-    // Clean Progress + Stop + Notice panels inside card
-    const progPanel = document.createElement('div');
-    progPanel.id = 'v206ProgressPanel';
-    progPanel.className = 'hidden rounded-xl border border-pink-200 bg-vblushsoft/85 p-2.5 space-y-1.5';
-    progPanel.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <span id="v206ProgMsg" class="text-[10px] font-bold text-vaccenthover leading-snug flex-1">Memproses...</span>
-        <button id="btnStopLocalAi" type="button" class="px-2 py-0.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[9.5px] font-extrabold">⏹ Stop</button>
-      </div>
-      <div class="w-full h-1.5 rounded-full bg-white border border-pink-200 overflow-hidden">
-        <div id="v206ProgBar" class="h-full bg-vaccent rounded-full transition-all duration-200" style="width: 10%;"></div>
-      </div>
-    `;
-    aiCard.appendChild(progPanel);
-
-    const noticeBox = document.createElement('div');
-    noticeBox.id = 'v206NoticeBox';
-    noticeBox.className = 'hidden';
-    aiCard.appendChild(noticeBox);
-
-    document.getElementById('btnStopLocalAi').addEventListener('click', () => {
-      try { activeAbortCtrl?.abort(); } catch (e) {}
-    });
-
-    // Clean Precision Sync Card below AI Subtitle card
-    const syncCard = document.createElement('div');
-    syncCard.id = 'v206PrecisionSyncCard';
-    syncCard.className = 'border border-pink-200 rounded-2xl p-2.5 bg-vblushsoft/45 space-y-2';
-    const curOff = Number(VEREN.state.style?.captionOffsetMs ?? -40);
-    const fmtOff = (ms) => ms === 0 ? '0ms (Tepat)' : (ms < 0 ? `${ms}ms (Lebih Awal)` : `+${ms}ms (Lebih Lambat)`);
-    syncCard.innerHTML = `
-      <div class="flex items-center justify-between gap-1.5">
-        <span class="text-[10.5px] font-bold text-vink">🎯 Presisi Waktu Caption</span>
-        <label class="flex items-center gap-1 text-[10px] font-semibold text-vaccenthover cursor-pointer">
-          <input id="chkSnappyAttack" type="checkbox" ${VEREN.state.style?.snappyAttack !== false ? 'checked' : ''} class="accent-pink-500 w-3 h-3" />
-          <span>Muncul Instan</span>
-        </label>
-      </div>
-      <div>
-        <div class="flex justify-between text-[10px] mb-1">
-          <span class="text-vmuted">Sync Lead-in Offset</span>
-          <span id="valCaptionOffsetMs" class="tabular-nums font-bold text-vaccenthover">${fmtOff(curOff)}</span>
-        </div>
-        <input id="rngCaptionOffsetMs" type="range" min="-200" max="200" step="10" value="${curOff}" class="v-slider" />
-      </div>
-      <div class="flex items-center gap-1.5">
-        <button id="btnStartTapSync" type="button" class="flex-1 py-1.5 px-2.5 rounded-xl border border-pink-200 bg-white hover:bg-vblush text-[10.5px] font-bold text-vaccenthover transition">
-          🥁 Tap-to-Sync (Tekan T)
-        </button>
-        <button id="btnResetSyncOffset" type="button" class="px-2 py-1.5 rounded-xl border border-vborder bg-white hover:bg-vblushsoft text-[10px] font-semibold text-vmuted">
-          -40ms
-        </button>
-      </div>
-    `;
-    aiCard.insertAdjacentElement('afterend', syncCard);
-
-    const rngOff = document.getElementById('rngCaptionOffsetMs');
-    const lblOff = document.getElementById('valCaptionOffsetMs');
-    rngOff.addEventListener('input', (e) => {
-      const ms = parseInt(e.target.value, 10) || 0;
-      VEREN.state.style.captionOffsetMs = ms;
-      lblOff.textContent = fmtOff(ms);
-      VEREN.renderer?.renderFrame?.();
-    });
-    document.getElementById('btnResetSyncOffset').addEventListener('click', () => {
-      VEREN.state.style.captionOffsetMs = -40;
-      rngOff.value = -40;
-      lblOff.textContent = fmtOff(-40);
-      VEREN.renderer?.renderFrame?.();
-    });
-    document.getElementById('chkSnappyAttack').addEventListener('change', (e) => {
-      VEREN.state.style.snappyAttack = e.target.checked;
-      VEREN.renderer?.renderFrame?.();
-    });
-    document.getElementById('btnStartTapSync').addEventListener('click', startTapSync);
-
-    const origSyncControls = VEREN.core.syncControlsFromState;
-    VEREN.core.syncControlsFromState = function () {
-      origSyncControls();
-      const ms = Number(VEREN.state.style?.captionOffsetMs ?? -40);
-      if (rngOff) rngOff.value = ms;
-      if (lblOff) lblOff.textContent = fmtOff(ms);
-      const chkSn = document.getElementById('chkSnappyAttack');
-      if (chkSn) chkSn.checked = VEREN.state.style?.snappyAttack !== false;
-    };
-
-    // Rewire Generate & Snap buttons cleanly
-    const freshAiBtn = aiBtn.cloneNode(true);
-    aiBtn.parentNode.replaceChild(freshAiBtn, aiBtn);
-    freshAiBtn.addEventListener('click', () => runLocalAiSubtitle(null));
 
     const snapBtn = document.getElementById('btnSnapTimingPcm');
     if (snapBtn) {
       const freshSnap = snapBtn.cloneNode(true);
       snapBtn.parentNode.replaceChild(freshSnap, snapBtn);
-      freshSnap.title = 'Kunci ulang timestamp kata ke onset konsonan 5ms PCM';
       freshSnap.addEventListener('click', run5msOnsetSnapPro);
     }
 
     if (VEREN.subtitles) {
-      VEREN.subtitles.runAiAutoSubtitle = () => runLocalAiSubtitle(null);
+      VEREN.subtitles.runAiAutoSubtitle = () => runGeminiSentenceSubtitle(false);
       VEREN.subtitles.snapToPcm = run5msOnsetSnapPro;
-      VEREN.subtitles.startTapSync = startTapSync;
+      VEREN.subtitles.shiftAll = shiftAllCaptionTimestamps;
+      VEREN.subtitles.regroupBySentence = regroupPhrasesBySentence;
     }
 
-    // Keyboard shortcut 'T' for Tap-to-Sync
-    window.addEventListener('keydown', (e) => {
-      if (!tapSyncActive) return;
-      const tag = (e.target.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if (e.key.toLowerCase() === 't') {
-        e.preventDefault();
-        e.stopPropagation();
-        stampTapBeat();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        stopTapSync();
-      }
-    }, true);
-
-    // Auto-check Local RTX server on startup and whenever Subtitles tab is opened
-    checkLocalServerHealth(true);
-    VEREN.core.on('tab:changed', (tab) => {
-      if (tab === 'subtitles') checkLocalServerHealth(true);
-    });
-  }
-
-  function initV206() {
-    if (!window.VEREN || window.VEREN._v206Loaded) return;
-    window.VEREN._v206Loaded = true;
-
-    buildCleanLocalSubtitlesUI();
-    installWordLevelTimelineEnhancer();
-
-    VEREN.sync = {
-      build5msOnsetEnvelope,
-      snapWordsWith5msOnset,
-      run5msOnsetSnapPro,
-      checkLocalServerHealth,
-      startTapSync,
-      stopTapSync
-    };
-
-    VEREN.version = '2.0.6';
+    VEREN.version = '2.0.7';
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initV206);
+    document.addEventListener('DOMContentLoaded', initV207);
   } else {
-    initV206();
+    initV207();
   }
 })();
 </script>

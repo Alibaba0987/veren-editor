@@ -1,5 +1,5 @@
 {
-  "version": "2.0.6",
+  "version": "2.0.7",
   "entry": "index.html",
-  "notes": "AI Subtitle 100% Lokal & Bebas API Key: khusus GPU RTX (Whisper large-v3-turbo lokal via START_VEREN_AI_LOKAL.bat) + mode Browser Offline WebGPU/WASM, tampilan tab Subtitles bersih, Audio-Master Sync, 5ms Consonant Snap, geser per kata di timeline, dan Tap-to-Sync (T)."
+  "notes": "Kembali bersih pakai Gemini (stabil auto-fallback, 3 segmen anti-stuck), pemisahan group caption per kalimat utuh (tidak acak), plus tombol cepat Mundurkan -200ms setelah generate agar caption tidak telat."
 }
