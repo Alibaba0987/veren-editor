@@ -1419,7 +1419,9 @@
           heroColor: '#C2F83E',
           boxColor: '#F9C6DE',
           glowColor: '#C2F83E',
-          glowRadius: 14
+          glowRadius: 14,
+          captionOffsetMs: -40,
+          snappyAttack: true
         },
         audioPolish: {
           crossfade: true,
@@ -3560,79 +3562,124 @@
     }
 
     function startClipReorder(downEv, clip, clipEl, laneEl, pps) {
+      if (downEv.button === 2) return;
       const startX = downEv.clientX;
+      const startY = downEv.clientY;
+      const origStart = Number(clip.timelineStart) || 0;
+      const clipDur = Math.max(0.05, clip.srcEnd - clip.srcStart);
       let dragging = false;
-      let ghost = null;
-      let guide = null;
-      let targetIdx = VEREN.state.videoClips.findIndex(c => c.id === clip.id);
-      const laneRect = laneEl.getBoundingClientRect();
+      let pushedUndo = false;
+      let snapGuide = null;
+      let timeBadge = null;
+      let liftToOverlay = false;
 
       function onMove(ev) {
         const dx = ev.clientX - startX;
-        if (!dragging && Math.abs(dx) > 6) {
+        const dy = ev.clientY - startY;
+        if (!dragging && (Math.abs(dx) > 3 || Math.abs(dy) > 8)) {
           dragging = true;
-          clipEl.style.opacity = '0.35';
-          ghost = document.createElement('div');
-          ghost.className = 'fixed pointer-events-none z-50 rounded-xl border-2 border-vaccent bg-pink-500/20 backdrop-blur-xs px-2.5 py-1.5 text-[10px] font-bold text-vaccenthover shadow-lg';
-          ghost.style.width = clipEl.offsetWidth + 'px';
-          ghost.style.height = clipEl.offsetHeight + 'px';
-          ghost.textContent = clipEl.querySelector('.truncate')?.textContent || 'Clip';
-          document.body.appendChild(ghost);
+          clipEl.style.zIndex = '35';
+          clipEl.style.boxShadow = '0 6px 18px rgba(236,72,153,0.32)';
 
-          guide = document.createElement('div');
-          guide.className = 'absolute top-0 bottom-0 w-0.5 bg-vaccent z-40 pointer-events-none shadow';
-          laneEl.appendChild(guide);
+          snapGuide = document.createElement('div');
+          snapGuide.className = 'hidden absolute top-0 bottom-0 w-0.5 bg-vaccent z-40 pointer-events-none';
+          laneEl.appendChild(snapGuide);
+
+          timeBadge = document.createElement('div');
+          timeBadge.className = 'fixed pointer-events-none z-[85] px-2 py-0.5 rounded-full bg-vaccent text-white text-[10px] tabular-nums font-bold shadow-md whitespace-nowrap';
+          document.body.appendChild(timeBadge);
         }
 
         if (!dragging) return;
 
-        ghost.style.left = (ev.clientX - clipEl.offsetWidth / 2) + 'px';
-        ghost.style.top = (laneRect.top + 4) + 'px';
-
-        const relX = ev.clientX - laneRect.left;
-        const others = VEREN.state.videoClips.filter(c => c.id !== clip.id);
-        let insertIdx = others.length;
-        let guideX = 0;
-
-        for (let i = 0; i < others.length; i++) {
-          const c = others[i];
-          const midX = (c.timelineStart + (c.srcEnd - c.srcStart) / 2) * pps;
-          if (relX < midX) {
-            insertIdx = i;
-            guideX = c.timelineStart * pps;
-            break;
-          }
-          guideX = (c.timelineStart + (c.srcEnd - c.srcStart)) * pps;
+        if (!pushedUndo) {
+          VEREN.core.pushUndo('Geser Klip Video');
+          pushedUndo = true;
         }
-        targetIdx = insertIdx;
-        guide.style.left = Math.max(0, guideX) + 'px';
+
+        let rawStart = Math.max(0, origStart + dx / pps);
+        let finalStart = rawStart;
+        let snappedAt = null;
+
+        if (VEREN.workspace.snapEnabled) {
+          const snappedL = snapTime(rawStart, clip.id);
+          if (Math.abs(snappedL - rawStart) > 0.0001) {
+            finalStart = snappedL;
+            snappedAt = snappedL;
+          } else {
+            const rawEnd = rawStart + clipDur;
+            const snappedR = snapTime(rawEnd, clip.id);
+            if (Math.abs(snappedR - rawEnd) > 0.0001) {
+              finalStart = Math.max(0, snappedR - clipDur);
+              snappedAt = snappedR;
+            }
+          }
+        }
+
+        clip.timelineStart = Number(finalStart.toFixed(3));
+        clipEl.style.left = (clip.timelineStart * pps) + 'px';
+
+        // Allow lifting main clip UP to convert into Overlay
+        liftToOverlay = dy < -44;
+        clipEl.style.transform = liftToOverlay ? 'translateY(-10px)' : '';
+        clipEl.style.opacity = liftToOverlay ? '0.78' : '1';
+
+        if (snapGuide) {
+          if (snappedAt !== null && !liftToOverlay) {
+            snapGuide.style.left = (snappedAt * pps) + 'px';
+            snapGuide.classList.remove('hidden');
+          } else {
+            snapGuide.classList.add('hidden');
+          }
+        }
+
+        if (timeBadge) {
+          timeBadge.style.left = (ev.clientX + 12) + 'px';
+          timeBadge.style.top = (ev.clientY - 26) + 'px';
+          timeBadge.textContent = liftToOverlay
+            ? `⬆ Lepas → Jadi Overlay (${VEREN.core.formatTimecode(clip.timelineStart)})`
+            : `${VEREN.core.formatTimecode(clip.timelineStart)}`;
+        }
+
+        // Grow timeline canvas width live if dragged further right
+        const inner = document.getElementById('timelineInner');
+        const neededW = Math.ceil((clip.timelineStart + clipDur + 4) * pps);
+        if (inner && neededW > inner.offsetWidth) {
+          inner.style.width = neededW + 'px';
+        }
+        renderPreview();
       }
 
       function onUp() {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
 
-        if (ghost) ghost.remove();
-        if (guide) guide.remove();
+        if (snapGuide) snapGuide.remove();
+        if (timeBadge) timeBadge.remove();
+        clipEl.style.zIndex = '';
+        clipEl.style.boxShadow = '';
+        clipEl.style.transform = '';
         clipEl.style.opacity = '1';
 
         if (dragging) {
-          const others = VEREN.state.videoClips.filter(c => c.id !== clip.id);
-          const oldIdx = VEREN.state.videoClips.findIndex(c => c.id === clip.id);
-          if (targetIdx !== oldIdx) {
-            VEREN.core.pushUndo('Urutkan Ulang Klip');
-            others.splice(targetIdx, 0, clip);
-            // Pack cleanly without gaps
-            let cursor = 0;
-            others.forEach(c => {
-              c.timelineStart = cursor;
-              cursor += Math.max(0.05, c.srcEnd - c.srcStart);
-            });
-            VEREN.state.videoClips = others;
-            rebuildCompositeWaveform();
-            if (VEREN.state.autoCut?.armed && VEREN.autocut?.analyze) VEREN.autocut.analyze(); else VEREN.autocut?.updateStats?.();
-            VEREN.core.showToast('Urutan klip diperbarui');
+          if (liftToOverlay && VEREN.ux?.promoteClipToOverlay) {
+            VEREN.ux.promoteClipToOverlay(clip.id, true);
+            return;
           }
+
+          // Sort by timelineStart & resolve ONLY true overlaps (preserve ALL empty gaps!)
+          sortClips();
+          for (let i = 1; i < VEREN.state.videoClips.length; i++) {
+            const prev = VEREN.state.videoClips[i - 1];
+            const cur = VEREN.state.videoClips[i];
+            const prevEnd = prev.timelineStart + Math.max(0.05, prev.srcEnd - prev.srcStart);
+            if (cur.timelineStart < prevEnd - 0.002) {
+              cur.timelineStart = Number(prevEnd.toFixed(3));
+            }
+          }
+          rebuildCompositeWaveform();
+          if (VEREN.state.autoCut?.armed && VEREN.autocut?.analyze) VEREN.autocut.analyze(); else VEREN.autocut?.updateStats?.();
+          VEREN.core.updateTimecodeUI();
         }
         renderTimeline();
         renderPreview();
@@ -4026,7 +4073,7 @@
             try { vid.playbackRate = rate; } catch (e) {}
           }
           const drift = Math.abs((vid.currentTime || 0) - active.srcTime);
-          const maxDrift = switchedClip ? 0.12 * rate : 0.24 * rate;
+          const maxDrift = switchedClip ? 0.06 * rate : 0.16 * rate;
           if (!playing || drift > maxDrift) {
             try { vid.currentTime = active.srcTime; } catch (e) {}
           }
@@ -4087,6 +4134,24 @@
 
       const totalDur = VEREN.core.getTotalDuration();
       let nextT = VEREN.ui.playhead + dt;
+
+      // Audio-Master Clock Sync: lock playhead directly to active video's real audio clock (~0ms drift!)
+      const curActive = getActiveClipAt(VEREN.ui.playhead);
+      if (curActive && lastSyncedClipId === curActive.clip.id) {
+        const vid = VEREN.runtime.mediaElements.get(curActive.clip.mediaId);
+        if (vid && !vid.paused && !vid.seeking && vid.readyState >= 2) {
+          const clipDur = Math.max(0, curActive.clip.srcEnd - curActive.clip.srcStart);
+          const clipEnd = curActive.clip.timelineStart + clipDur;
+          const audioT = curActive.clip.timelineStart + (vid.currentTime - curActive.clip.srcStart);
+          if (audioT >= curActive.clip.timelineStart - 0.03 && audioT <= clipEnd + 0.08 && Math.abs(audioT - nextT) < 0.45) {
+            if (vid.currentTime >= curActive.clip.srcEnd - 0.008) {
+              nextT = clipEnd + 0.002;
+            } else {
+              nextT = Math.max(curActive.clip.timelineStart, audioT);
+            }
+          }
+        }
+      }
 
       // Live Auto-Skip Silence
       if (VEREN.state.autoCut?.liveSkip && VEREN.state.silences?.length) {
@@ -6528,31 +6593,35 @@
       let dirX = 0;
       let dirY = 0;
 
+      const snappy = style.snappyAttack !== false;
+      const elapsedSec = Math.max(0, time - word.start);
+      const snappyAlpha = snappy ? easeOutCubic(clamp(elapsedSec / 0.055, 0, 1)) : easeOutCubic(rawP);
+
       if (tr === 'popup') {
-        scale = 0.62 + 0.38 * easeOutBackSoft(rawP);
-        oy = (1 - eased) * 0.14;
-        alpha = easeOutCubic(clamp(rawP * 1.45, 0, 1));
+        scale = (snappy ? 0.78 : 0.62) + (snappy ? 0.22 : 0.38) * easeOutBackSoft(rawP);
+        oy = (1 - eased) * (snappy ? 0.10 : 0.14);
+        alpha = snappy ? snappyAlpha : easeOutCubic(clamp(rawP * 1.45, 0, 1));
         dirY = 1;
       } else if (tr === 'typewriter') {
         const chars = Math.max(1, Math.ceil(rawP * word.text.length));
         visibleText = rawP >= 0.99 ? word.text : word.text.slice(0, chars);
-        alpha = clamp(rawP * 3.0, 0, 1);
+        alpha = snappy ? snappyAlpha : clamp(rawP * 3.0, 0, 1);
         dirX = 1;
       } else if (tr === 'swipe-left') {
-        ox = (1 - eased) * 0.48;
-        alpha = easeOutCubic(rawP);
+        ox = (1 - eased) * (snappy ? 0.34 : 0.48);
+        alpha = snappyAlpha;
         dirX = -1;
       } else if (tr === 'swipe-right') {
-        ox = -(1 - eased) * 0.48;
-        alpha = easeOutCubic(rawP);
+        ox = -(1 - eased) * (snappy ? 0.34 : 0.48);
+        alpha = snappyAlpha;
         dirX = 1;
       } else if (tr === 'swipe-up') {
-        oy = (1 - eased) * 0.42;
-        alpha = easeOutCubic(rawP);
+        oy = (1 - eased) * (snappy ? 0.30 : 0.42);
+        alpha = snappyAlpha;
         dirY = -1;
       } else if (tr === 'swipe-down') {
-        oy = -(1 - eased) * 0.42;
-        alpha = easeOutCubic(rawP);
+        oy = -(1 - eased) * (snappy ? 0.30 : 0.42);
+        alpha = snappyAlpha;
         dirY = 1;
       }
 
@@ -7589,9 +7658,13 @@
       return { items, decorations, minX, minY, maxX, maxY };
     }
 
-    function drawSubtitlePhrase(ctx, cw, ch, time) {
+    function drawSubtitlePhrase(ctx, cw, ch, rawTime) {
       const phrases = VEREN.state.phrases || [];
       if (!phrases.length) return;
+
+      // Perceptual Lead-in Sync Offset (negative ms = word pops slightly earlier to hit eye & ear together)
+      const offsetMs = Number(VEREN.state.style?.captionOffsetMs ?? -40);
+      const time = Math.max(0, rawTime - (offsetMs / 1000));
 
       const pIdx = phrases.findIndex(p => time >= p.start && time <= p.end);
       if (pIdx === -1) return;
@@ -14204,6 +14277,8 @@
   }
 
   function drawOverlayClips(ctx, cw, ch, time) {
+    const isPrev = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas');
+    if (isPrev) VEREN.runtime.lastOverlayBounds = [];
     const clips = (VEREN.state.overlayClips || [])
       .filter(c => {
         const dur = Math.max(0, c.srcEnd - c.srcStart);
@@ -14240,6 +14315,15 @@
       const boxH = Math.min(ch * scaleMul, drawH);
       const bx = cx - boxW / 2;
       const by = cy - boxH / 2;
+      if (isPrev) {
+        VEREN.runtime.lastOverlayBounds.push({
+          id: c.id,
+          x: bx / Math.max(1, cw),
+          y: by / Math.max(1, ch),
+          w: boxW / Math.max(1, cw),
+          h: boxH / Math.max(1, ch)
+        });
+      }
       const radius = Math.max(0, (Number(c.borderRadius) || 0) * (Math.min(cw, ch) / 540));
 
       ctx.save();
@@ -14408,6 +14492,8 @@
   }
 
   function drawManualTextLayers(ctx, cw, ch, time) {
+    const isPrev = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas');
+    if (isPrev) VEREN.runtime.lastTextBounds = [];
     const layers = (VEREN.state.textLayers || []).filter(t => time >= t.start && time <= t.end);
     if (!layers.length) return;
 
@@ -14435,6 +14521,23 @@
       const maxLineW = Math.max(10, ...lines.map(l => ctx.measureText(l).width));
       const totalH = lines.length * lh;
       const startY = y - totalH / 2 + lh / 2;
+      if (isPrev) {
+        const hitPadX = Math.max(14, fs * 0.42);
+        const hitPadY = Math.max(10, fs * 0.26);
+        const bw = maxLineW + hitPadX * 2;
+        const bh = totalH + hitPadY * 2;
+        let bx = x - bw / 2;
+        if (item.align === 'left') bx = x - hitPadX;
+        else if (item.align === 'right') bx = x - maxLineW - hitPadX;
+        const by = y - bh / 2;
+        VEREN.runtime.lastTextBounds.push({
+          id: item.id,
+          x: bx / Math.max(1, cw),
+          y: by / Math.max(1, ch),
+          w: bw / Math.max(1, cw),
+          h: bh / Math.max(1, ch)
+        });
+      }
 
       if (item.bgEnabled) {
         const padX = fs * 0.42;
@@ -16092,6 +16195,10 @@
       deleteSelectedLayerItem,
       deleteWholeTrack,
       splitAtPlayhead: precisionCutAtPlayhead,
+      selectLayerItem,
+      syncManualTextEditorUI,
+      syncOverlayInspectorUI,
+      syncTextGradientUI,
       syncPreviewHandles,
       saveProject,
       saveProjectAs,
@@ -16763,7 +16870,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.0.2';
+  const CURRENT_VER = '2.0.4';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -17684,6 +17791,2505 @@
     document.addEventListener('DOMContentLoaded', initV202);
   } else {
     initV202();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.0.3: DIRECT CANVAS EDITING, FLOATING TEXT/VIDEO POPUP, EMPTY TIMELINE SCRUB & CONTEXT MENU ==================== -->
+<script data-module="v2.0.3-direct-ux">
+(function () {
+  'use strict';
+
+  const WORD_TAGS = [
+    { key: 'normal',    icon: 'Aa', label: 'Normal' },
+    { key: 'hero',      icon: '⭐', label: 'Hero' },
+    { key: 'box',       icon: '🖍', label: 'Stabilo' },
+    { key: 'circle',    icon: '⭕', label: 'Lingkar' },
+    { key: 'strike',    icon: '✂',  label: 'Coret' },
+    { key: 'lime',      icon: '⚡', label: 'Glow' },
+    { key: 'serif',     icon: '✍️', label: 'Serif' },
+    { key: 'underline', icon: '＿', label: 'Garis' },
+    { key: 'arrow',     icon: '➤',  label: 'Panah' }
+  ];
+
+  // Active selection on preview canvas: { type: 'text'|'subtitle'|'hook'|'overlay'|'video', id: string|null }
+  let activeSelection = null;
+  let isInteractingCanvas = false;
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function extractFontShort(familyStr) {
+    const first = String(familyStr || '').split(',')[0] || '';
+    return first.replace(/["']/g, '').trim() || 'Font';
+  }
+
+  function isCleanOrPlaying() {
+    return !!VEREN.ui.isPlaying || !!VEREN.workspace.cleanPreview;
+  }
+
+  /* ==================== 1. STYLES FOR DIRECT BOUNDING BOX, FLOATING POPUP & CONTEXT MENU ==================== */
+  function injectDirectUxStyles() {
+    if (document.getElementById('veren-v203-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'veren-v203-styles';
+    style.textContent = `
+      #manualTextDragHandle { display: none !important; }
+      #v203SelectionBox {
+        position: absolute;
+        pointer-events: none;
+        z-index: 24;
+        border: 1.5px solid #EC4899;
+        border-radius: 6px;
+        box-shadow: 0 0 0 1px rgba(255,255,255,0.85), 0 4px 16px rgba(236,72,153,0.22);
+      }
+      #v203SelectionBox.sel-text    { border-color: #0284C7; box-shadow: 0 0 0 1px rgba(255,255,255,0.9), 0 4px 16px rgba(2,132,199,0.28); }
+      #v203SelectionBox.sel-overlay { border-color: #9333EA; box-shadow: 0 0 0 1px rgba(255,255,255,0.9), 0 4px 16px rgba(147,51,234,0.28); }
+      #v203SelectionBox.sel-hook    { border-color: #F59E0B; box-shadow: 0 0 0 1px rgba(255,255,255,0.9), 0 4px 16px rgba(245,158,11,0.28); }
+      .v203-corner {
+        position: absolute;
+        width: 11px;
+        height: 11px;
+        background: #FFFFFF;
+        border: 2px solid #EC4899;
+        border-radius: 999px;
+        transform: translate(-50%, -50%);
+        pointer-events: auto;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+      }
+      #v203SelectionBox.sel-text .v203-corner    { border-color: #0284C7; }
+      #v203SelectionBox.sel-overlay .v203-corner { border-color: #9333EA; }
+      #v203SelectionBox.sel-hook .v203-corner    { border-color: #F59E0B; }
+
+      @keyframes v203FloatIn {
+        0%   { opacity: 0; transform: translateY(6px) scale(0.97); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      #v203FloatingPopup {
+        position: fixed;
+        z-index: 62;
+        max-width: 390px;
+        min-width: 265px;
+        background: rgba(255, 255, 255, 0.97);
+        backdrop-filter: blur(10px);
+        border: 1.5px solid #F9A8D4;
+        border-radius: 18px;
+        box-shadow: 0 18px 46px rgba(236, 72, 153, 0.18), 0 4px 14px rgba(31, 24, 32, 0.10);
+        padding: 10px 11px;
+        animation: v203FloatIn 0.16s ease-out;
+      }
+      #v203ContextMenu {
+        position: fixed;
+        z-index: 75;
+        min-width: 210px;
+        background: #FFFFFF;
+        border: 1.5px solid #F3DCE6;
+        border-radius: 14px;
+        box-shadow: 0 16px 38px rgba(31, 24, 32, 0.16), 0 2px 8px rgba(236, 72, 153, 0.12);
+        padding: 5px;
+      }
+      .v203-ctx-item {
+        width: 100%;
+        text-align: left;
+        padding: 7px 10px;
+        border-radius: 9px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #1F1820;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        transition: background 0.12s ease;
+      }
+      .v203-ctx-item:hover { background: #FDF2F8; }
+      .v203-ctx-item.danger { color: #E11D48; }
+      .v203-ctx-item.danger:hover { background: #FFF1F2; }
+    `;
+    document.head.appendChild(style);
+  }
+
+  /* ==================== 2. BOUNDING BOX CALCULATION & HIT-TESTING ON PREVIEW CANVAS ==================== */
+  function getHookNormRect() {
+    const hk = VEREN.state.visualHook;
+    const t = VEREN.ui.playhead || 0;
+    if (!hk || !hk.enabled) return null;
+    if (t < (Number(hk.start) || 0) || t > (Number(hk.end) || 0)) return null;
+    const cy = clamp((hk.template === 'behind-poster' ? Number(hk.posterY ?? 32) : Number(hk.editorialY ?? 46)) / 100, 0.1, 0.88);
+    const h = hk.template === 'behind-poster' ? 0.34 : 0.40;
+    return { x: 0.08, y: clamp(cy - h / 2, 0.03, 0.94 - h), w: 0.84, h };
+  }
+
+  function getActiveSubtitlePhrase() {
+    const t = VEREN.ui.playhead || 0;
+    const hk = VEREN.state.visualHook;
+    if (hk && hk.enabled && hk.hideSubtitlesDuringHook && t >= hk.start && t <= hk.end) return null;
+    return (VEREN.state.phrases || []).find(p => t >= p.start && t <= p.end) || null;
+  }
+
+  function getSelectionNormRect(sel) {
+    if (!sel) return null;
+    const t = VEREN.ui.playhead || 0;
+
+    if (sel.type === 'text') {
+      const b = (VEREN.runtime.lastTextBounds || []).find(x => x.id === sel.id);
+      if (b) return b;
+      const item = (VEREN.state.textLayers || []).find(x => x.id === sel.id);
+      if (!item || t < item.start || t > item.end) return null;
+      return { x: clamp((item.x ?? 0.5) - 0.22, 0.02, 0.56), y: clamp((item.y ?? 0.5) - 0.08, 0.02, 0.84), w: 0.44, h: 0.16 };
+    }
+    if (sel.type === 'hook') {
+      return getHookNormRect();
+    }
+    if (sel.type === 'subtitle') {
+      const p = getActiveSubtitlePhrase();
+      if (!p) return null;
+      const box = VEREN.state.coverageBox || { x: 0.08, y: 0.22, w: 0.84, h: 0.52 };
+      return { x: box.x, y: box.y, w: box.w, h: box.h };
+    }
+    if (sel.type === 'overlay') {
+      const b = (VEREN.runtime.lastOverlayBounds || []).find(x => x.id === sel.id);
+      if (b) return b;
+      const c = (VEREN.state.overlayClips || []).find(x => x.id === sel.id);
+      if (!c) return null;
+      const dur = Math.max(0, c.srcEnd - c.srcStart);
+      if (t < c.timelineStart || t >= c.timelineStart + dur) return null;
+      const sc = clamp((Number(c.scale ?? 100)) / 100, 0.15, 1.0);
+      return { x: clamp((c.x ?? 0.5) - sc / 2, 0, 1 - sc), y: clamp((c.y ?? 0.5) - sc / 2, 0, 1 - sc), w: sc, h: sc };
+    }
+    if (sel.type === 'video') {
+      const active = VEREN.timeline?.getActiveClipAt?.(t);
+      if (!active) return null;
+      return { x: 0.015, y: 0.015, w: 0.97, h: 0.97 };
+    }
+    return null;
+  }
+
+  function hitTestPreview(nx, ny) {
+    const t = VEREN.ui.playhead || 0;
+    const inRect = (r) => r && nx >= r.x && nx <= r.x + r.w && ny >= r.y && ny <= r.y + r.h;
+
+    // 1. Manual Text Layers (top-most first)
+    const tBounds = VEREN.runtime.lastTextBounds || [];
+    for (let i = tBounds.length - 1; i >= 0; i--) {
+      if (inRect(tBounds[i])) return { type: 'text', id: tBounds[i].id };
+    }
+
+    // 2. Visual Text Hook (when active)
+    const hkRect = getHookNormRect();
+    if (hkRect && inRect(hkRect)) {
+      return { type: 'hook', id: 'visual-hook' };
+    }
+
+    // 3. Active Subtitle Phrase inside Coverage Box
+    const subPhrase = getActiveSubtitlePhrase();
+    if (subPhrase) {
+      const box = VEREN.state.coverageBox || { x: 0.08, y: 0.22, w: 0.84, h: 0.52 };
+      if (inRect(box)) return { type: 'subtitle', id: subPhrase.id };
+    }
+
+    // 4. Overlay Video Clips (top-most drawn last)
+    const oBounds = VEREN.runtime.lastOverlayBounds || [];
+    for (let i = oBounds.length - 1; i >= 0; i--) {
+      if (inRect(oBounds[i])) return { type: 'overlay', id: oBounds[i].id };
+    }
+
+    // 5. Main Video Clip
+    const mainActive = VEREN.timeline?.getActiveClipAt?.(t);
+    if (mainActive) {
+      return { type: 'video', id: mainActive.clip.id };
+    }
+    return null;
+  }
+
+  /* ==================== 3. SELECTION OVERLAY BOX + 4 CORNER RESIZE HANDLES ==================== */
+  function ensureSelectionBoxEl() {
+    const wrap = document.getElementById('previewCanvasWrap');
+    if (!wrap) return null;
+    let box = document.getElementById('v203SelectionBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'v203SelectionBox';
+      box.className = 'hidden';
+      box.innerHTML = `
+        <div class="v203-corner cursor-nwse-resize" data-corner="nw" style="left:0%;top:0%;"></div>
+        <div class="v203-corner cursor-nesw-resize" data-corner="ne" style="left:100%;top:0%;"></div>
+        <div class="v203-corner cursor-nesw-resize" data-corner="sw" style="left:0%;top:100%;"></div>
+        <div class="v203-corner cursor-nwse-resize" data-corner="se" style="left:100%;top:100%;"></div>
+      `;
+      wrap.appendChild(box);
+
+      box.querySelectorAll('.v203-corner').forEach((corner) => {
+        corner.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          startCornerResize(e, corner.dataset.corner);
+        });
+      });
+    }
+    return box;
+  }
+
+  function startCornerResize(downEv, corner) {
+    if (!activeSelection) return;
+    const wrap = document.getElementById('previewCanvasWrap');
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    const startX = downEv.clientX;
+    const startY = downEv.clientY;
+    const dirX = corner.includes('e') ? 1 : -1;
+    const dirY = corner.includes('s') ? 1 : -1;
+
+    isInteractingCanvas = true;
+    hideFloatingPopup();
+
+    let origVal = 100;
+    let targetObj = null;
+    if (activeSelection.type === 'text') {
+      targetObj = (VEREN.state.textLayers || []).find(t => t.id === activeSelection.id);
+      if (!targetObj) return;
+      origVal = Number(targetObj.fontSize) || 64;
+    } else if (activeSelection.type === 'overlay') {
+      targetObj = (VEREN.state.overlayClips || []).find(c => c.id === activeSelection.id);
+      if (!targetObj) return;
+      origVal = Number(targetObj.scale ?? 100);
+    } else if (activeSelection.type === 'video') {
+      targetObj = VEREN.state.framing;
+      origVal = Number(targetObj.scale ?? 100);
+    } else if (activeSelection.type === 'hook') {
+      targetObj = VEREN.state.visualHook;
+      if (!targetObj) return;
+      origVal = targetObj.template === 'behind-poster' ? Number(targetObj.posterScale || 100) : Number(targetObj.editorialScale || 100);
+    } else {
+      isInteractingCanvas = false;
+      return;
+    }
+
+    let pushed = false;
+    function onMove(ev) {
+      const deltaPx = ((ev.clientX - startX) * dirX + (ev.clientY - startY) * dirY) * 0.65;
+      if (!pushed && Math.abs(deltaPx) > 2) {
+        VEREN.core.pushUndo('Resize di Preview');
+        pushed = true;
+      }
+      const normDelta = deltaPx / Math.max(120, Math.min(rect.width, rect.height));
+      if (activeSelection.type === 'text') {
+        targetObj.fontSize = Math.round(clamp(origVal * (1 + normDelta * 1.4), 18, 180));
+        VEREN.v2?.syncManualTextEditorUI?.();
+      } else if (activeSelection.type === 'overlay') {
+        targetObj.scale = Math.round(clamp(origVal * (1 + normDelta * 1.5), 15, 220));
+        VEREN.v2?.syncOverlayInspectorUI?.();
+      } else if (activeSelection.type === 'video') {
+        targetObj.scale = Math.round(clamp(origVal * (1 + normDelta * 1.5), 50, 250));
+        VEREN.core.syncControlsFromState();
+      } else if (activeSelection.type === 'hook') {
+        const nextS = Math.round(clamp(origVal * (1 + normDelta * 1.4), 60, 150));
+        if (targetObj.template === 'behind-poster') targetObj.posterScale = nextS;
+        else targetObj.editorialScale = nextS;
+        VEREN.hooks?.syncUI?.();
+      }
+      VEREN.renderer?.renderFrame?.();
+      updateSelectionBoxUI();
+    }
+
+    function onUp() {
+      isInteractingCanvas = false;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (pushed) VEREN.timeline?.renderTimeline?.();
+      updateSelectionBoxUI();
+      showFloatingPopupForSelection();
+    }
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  function updateSelectionBoxUI() {
+    const box = ensureSelectionBoxEl();
+    if (!box) return;
+    if (!activeSelection || isCleanOrPlaying() || activeSelection.type === 'subtitle') {
+      box.classList.add('hidden');
+      return;
+    }
+    const r = getSelectionNormRect(activeSelection);
+    if (!r) {
+      box.classList.add('hidden');
+      return;
+    }
+    box.className = `sel-${activeSelection.type}`;
+    box.style.left = (clamp(r.x, -0.05, 0.98) * 100) + '%';
+    box.style.top = (clamp(r.y, -0.05, 0.98) * 100) + '%';
+    box.style.width = (clamp(r.w, 0.04, 1.05) * 100) + '%';
+    box.style.height = (clamp(r.h, 0.04, 1.05) * 100) + '%';
+  }
+
+  /* ==================== 4. FLOATING POPUP ABOVE CLICKED TEXT / VIDEO / OVERLAY ==================== */
+  function ensureFloatingPopupEl() {
+    let pop = document.getElementById('v203FloatingPopup');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'v203FloatingPopup';
+      pop.className = 'hidden';
+      document.body.appendChild(pop);
+      pop.addEventListener('pointerdown', (e) => e.stopPropagation());
+      pop.addEventListener('click', (e) => e.stopPropagation());
+    }
+    return pop;
+  }
+
+  function hideFloatingPopup() {
+    const pop = document.getElementById('v203FloatingPopup');
+    if (pop) pop.classList.add('hidden');
+  }
+
+  function clearPreviewSelection() {
+    activeSelection = null;
+    updateSelectionBoxUI();
+    hideFloatingPopup();
+  }
+
+  function positionFloatingPopupAbove(normRect) {
+    const pop = ensureFloatingPopupEl();
+    const wrap = document.getElementById('previewCanvasWrap');
+    if (!pop || !wrap || !normRect) return;
+
+    const wRect = wrap.getBoundingClientRect();
+    const anchorCenterX = wRect.left + (normRect.x + normRect.w / 2) * wRect.width;
+    const anchorTopY = wRect.top + normRect.y * wRect.height;
+    const anchorBotY = wRect.top + (normRect.y + normRect.h) * wRect.height;
+
+    pop.classList.remove('hidden');
+    const pW = pop.offsetWidth || 340;
+    const pH = pop.offsetHeight || 120;
+
+    let left = anchorCenterX - pW / 2;
+    left = clamp(left, 10, Math.max(10, window.innerWidth - pW - 10));
+
+    // Prefer right ABOVE the clicked text; if clipped by top header, flip below or dock cleanly inside viewport
+    let top = anchorTopY - pH - 12;
+    if (top < 62) {
+      if (anchorBotY + pH + 14 < window.innerHeight - 10) {
+        top = anchorBotY + 12;
+      } else {
+        top = 64;
+      }
+    }
+
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(top) + 'px';
+  }
+
+  function showFloatingPopupForSelection(focusTextInput = false) {
+    if (!activeSelection || isCleanOrPlaying() || isInteractingCanvas) {
+      hideFloatingPopup();
+      return;
+    }
+    const r = getSelectionNormRect(activeSelection);
+    if (!r) {
+      hideFloatingPopup();
+      return;
+    }
+
+    const pop = ensureFloatingPopupEl();
+    pop.innerHTML = '';
+
+    if (activeSelection.type === 'text') {
+      buildManualTextPopupContent(pop, activeSelection.id);
+    } else if (activeSelection.type === 'subtitle') {
+      buildSubtitlePopupContent(pop);
+    } else if (activeSelection.type === 'hook') {
+      buildHookPopupContent(pop);
+    } else if (activeSelection.type === 'overlay') {
+      buildOverlayPopupContent(pop, activeSelection.id);
+    } else if (activeSelection.type === 'video') {
+      buildMainVideoPopupContent(pop, activeSelection.id);
+    } else {
+      hideFloatingPopup();
+      return;
+    }
+
+    positionFloatingPopupAbove(r);
+    if (focusTextInput) {
+      setTimeout(() => {
+        const inp = pop.querySelector('textarea, input[type="text"]');
+        if (inp) { inp.focus(); inp.select(); }
+      }, 20);
+    }
+  }
+
+  /* ---------- POPUP 1: TEKS MANUAL ---------- */
+  function buildManualTextPopupContent(pop, textId) {
+    const item = (VEREN.state.textLayers || []).find(t => t.id === textId);
+    if (!item) return;
+    const tg = VEREN.state.textGradient || {};
+
+    pop.innerHTML = `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full">✏️ Teks Manual</span>
+          <div class="flex items-center gap-1">
+            <button type="button" id="popTxtDup" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold text-vink" title="Duplikat teks">Duplikat</button>
+            <button type="button" id="popTxtDel" class="px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600" title="Hapus teks">🗑</button>
+            <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
+          </div>
+        </div>
+
+        <textarea id="popTxtInput" rows="2" placeholder="Ketik teks di sini..."
+          class="w-full text-xs font-data px-2.5 py-1.5 rounded-xl border border-pink-200 bg-vbg focus:bg-white focus:border-vaccent outline-none resize-none"></textarea>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" id="popTxtFont" class="flex-1 min-w-[115px] px-2 py-1 rounded-xl border border-pink-200 bg-vblushsoft hover:bg-vblush text-[10.5px] font-bold text-vaccenthover truncate text-left">
+            Aa ${extractFontShort(item.fontFamily)} ▾
+          </button>
+          <div class="flex items-center rounded-xl border border-vborder bg-vbg overflow-hidden">
+            <button type="button" id="popTxtSzMinus" class="px-2 py-1 text-xs font-bold hover:bg-white">−</button>
+            <span id="popTxtSzVal" class="px-1.5 text-[10.5px] tabular-nums font-bold text-vink">${Math.round(item.fontSize || 64)}</span>
+            <button type="button" id="popTxtSzPlus" class="px-2 py-1 text-xs font-bold hover:bg-white">+</button>
+          </div>
+          <label class="flex items-center gap-1 px-1.5 py-0.5 rounded-xl border border-vborder bg-white cursor-pointer" title="Warna Teks">
+            <span class="text-[9.5px] font-bold text-vmuted">T</span>
+            <input id="popTxtClr" type="color" value="${item.color || '#FFFFFF'}" class="w-5 h-5 rounded border-0 cursor-pointer bg-transparent p-0" />
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between gap-1 flex-wrap pt-0.5">
+          <div class="flex items-center gap-1">
+            <button type="button" data-align="left"   class="pop-align-btn px-2 py-1 rounded-lg border text-[10px] font-bold ${item.align === 'left' ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">⬅</button>
+            <button type="button" data-align="center" class="pop-align-btn px-2 py-1 rounded-lg border text-[10px] font-bold ${(!item.align || item.align === 'center') ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">⬌</button>
+            <button type="button" data-align="right"  class="pop-align-btn px-2 py-1 rounded-lg border text-[10px] font-bold ${item.align === 'right' ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">➡</button>
+            <button type="button" id="popTxtItalic" class="px-2 py-1 rounded-lg border text-[10px] font-bold italic ${item.italic ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}" title="Miring (Italic)">I</button>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button type="button" id="popTxtOutline" class="px-2 py-1 rounded-lg border text-[10px] font-bold ${(item.strokeWidth || 0) > 0 ? 'bg-vblush text-vaccenthover border-pink-300' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Outline Teks">Outline</button>
+            <button type="button" id="popTxtBg" class="px-2 py-1 rounded-lg border text-[10px] font-bold ${item.bgEnabled ? 'bg-vblush text-vaccenthover border-pink-300' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Kotak Latar Belakang">BG</button>
+            <input id="popTxtBgClr" type="color" value="${item.bgColor || '#000000'}" class="w-6 h-6 rounded-lg border border-vborder cursor-pointer bg-white p-0.5 ${item.bgEnabled ? '' : 'hidden'}" title="Warna Kotak BG" />
+            <button type="button" id="popTxtGrad" class="px-2 py-1 rounded-lg border text-[10px] font-bold ${tg.enabled ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Gradient Pelindung Teks">🌅 Grad</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const ta = pop.querySelector('#popTxtInput');
+    ta.value = item.text || '';
+    ta.addEventListener('input', (e) => {
+      item.text = e.target.value;
+      VEREN.v2?.syncManualTextEditorUI?.();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+      updateSelectionBoxUI();
+    });
+
+    pop.querySelector('#popCloseBtn').addEventListener('click', clearPreviewSelection);
+    pop.querySelector('#popTxtFont').addEventListener('click', () => {
+      VEREN.localFonts?.openPicker?.('manual');
+    });
+    pop.querySelector('#popTxtSzMinus').addEventListener('click', () => {
+      VEREN.core.pushUndo('Ukuran Teks');
+      item.fontSize = clamp((Number(item.fontSize) || 64) - 6, 18, 180);
+      pop.querySelector('#popTxtSzVal').textContent = Math.round(item.fontSize);
+      VEREN.v2?.syncManualTextEditorUI?.();
+      VEREN.renderer?.renderFrame?.();
+      updateSelectionBoxUI();
+    });
+    pop.querySelector('#popTxtSzPlus').addEventListener('click', () => {
+      VEREN.core.pushUndo('Ukuran Teks');
+      item.fontSize = clamp((Number(item.fontSize) || 64) + 6, 18, 180);
+      pop.querySelector('#popTxtSzVal').textContent = Math.round(item.fontSize);
+      VEREN.v2?.syncManualTextEditorUI?.();
+      VEREN.renderer?.renderFrame?.();
+      updateSelectionBoxUI();
+    });
+    pop.querySelector('#popTxtClr').addEventListener('input', (e) => {
+      item.color = e.target.value;
+      VEREN.v2?.syncManualTextEditorUI?.();
+      VEREN.renderer?.renderFrame?.();
+    });
+    pop.querySelectorAll('.pop-align-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        item.align = b.dataset.align;
+        VEREN.v2?.syncManualTextEditorUI?.();
+        VEREN.renderer?.renderFrame?.();
+        showFloatingPopupForSelection();
+      });
+    });
+    pop.querySelector('#popTxtItalic').addEventListener('click', () => {
+      item.italic = !item.italic;
+      VEREN.renderer?.renderFrame?.();
+      showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popTxtOutline').addEventListener('click', () => {
+      VEREN.core.pushUndo('Outline Teks');
+      item.strokeWidth = (item.strokeWidth || 0) > 0 ? 0 : 6;
+      VEREN.v2?.syncManualTextEditorUI?.();
+      VEREN.renderer?.renderFrame?.();
+      showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popTxtBg').addEventListener('click', () => {
+      VEREN.core.pushUndo('Kotak Latar Teks');
+      item.bgEnabled = !item.bgEnabled;
+      VEREN.v2?.syncManualTextEditorUI?.();
+      VEREN.renderer?.renderFrame?.();
+      showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popTxtBgClr').addEventListener('input', (e) => {
+      item.bgColor = e.target.value;
+      VEREN.v2?.syncManualTextEditorUI?.();
+      VEREN.renderer?.renderFrame?.();
+    });
+    pop.querySelector('#popTxtGrad').addEventListener('click', () => {
+      VEREN.core.pushUndo('Toggle Gradient Teks');
+      VEREN.state.textGradient.enabled = !VEREN.state.textGradient.enabled;
+      VEREN.v2?.syncTextGradientUI?.();
+      VEREN.renderer?.renderFrame?.();
+      showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popTxtDup').addEventListener('click', () => {
+      document.getElementById('btnDupManualText')?.click();
+      activeSelection = { type: 'text', id: VEREN.ui.selectedTextId };
+      showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popTxtDel').addEventListener('click', () => {
+      VEREN.v2?.deleteSelectedLayerItem?.();
+      clearPreviewSelection();
+    });
+  }
+
+  /* ---------- POPUP 2: SUBTITLE CAPTION (WORD PILLS + EDIT + MERGE/SPLIT + 9 TAGS + FONT + GRADIENT) ---------- */
+  function buildSubtitlePopupContent(pop) {
+    const phrase = getActiveSubtitlePhrase();
+    if (!phrase) { hideFloatingPopup(); return; }
+    const pIdx = VEREN.state.phrases.indexOf(phrase);
+    const words = phrase.words || [];
+    const wIdx = clamp(VEREN.ui.selectedWordIndex || 0, 0, Math.max(0, words.length - 1));
+    const activeW = words[wIdx];
+    const st = VEREN.state.style;
+    const tg = VEREN.state.textGradient || {};
+
+    const canMerge = wIdx < words.length - 1;
+    const canSplit = activeW && String(activeW.text || '').trim().split(/\s+/).filter(Boolean).length >= 2;
+
+    pop.innerHTML = `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-vaccenthover bg-vblush border border-pink-200 px-2 py-0.5 rounded-full">💬 Subtitle #${pIdx + 1}</span>
+          <div class="flex items-center gap-1">
+            <select id="popSubTpl" class="text-[10px] font-bold px-1.5 py-0.5 rounded-lg border border-vborder bg-vbg outline-none">
+              <option value="helvetica" ${st.template === 'helvetica' ? 'selected' : ''}>#1 Helvetica</option>
+              <option value="dynamic-glow" ${st.template === 'dynamic-glow' ? 'selected' : ''}>#2 Glow</option>
+              <option value="clarity-pink" ${st.template === 'clarity-pink' ? 'selected' : ''}>#3 Clarity Pink</option>
+              <option value="editorial-sketch" ${st.template === 'editorial-sketch' ? 'selected' : ''}>#4 Editorial</option>
+              <option value="veren-hybrid" ${st.template === 'veren-hybrid' ? 'selected' : ''}>#5 Hybrid</option>
+            </select>
+            <button type="button" id="popSubDelPhrase" class="px-1.5 py-0.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600" title="Hapus Frasa">🗑</button>
+            <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
+          </div>
+        </div>
+
+        <!-- Klik kata yang mau diatur -->
+        <div id="popSubWordPills" class="flex flex-wrap gap-1"></div>
+
+        <!-- Edit teks kata + Gabung / Pisah -->
+        <div class="flex items-center gap-1">
+          <input id="popSubWordInput" type="text" class="flex-1 text-xs font-semibold px-2.5 py-1 rounded-xl border border-pink-200 bg-vbg focus:bg-white focus:border-vaccent outline-none" />
+          <button type="button" id="popSubMergeWord" ${canMerge ? '' : 'disabled'} title="Gabung dengan kata berikutnya jadi 1 tampilan (misal 1 lingkaran merah)"
+            class="px-2 py-1 rounded-xl border border-pink-200 bg-vblushsoft hover:bg-vblush text-[10px] font-bold text-vaccenthover disabled:opacity-35">🔗 Gabung</button>
+          <button type="button" id="popSubSplitWord" ${canSplit ? '' : 'disabled'} title="Pisah gabungan kata jadi terpisah"
+            class="px-2 py-1 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700 disabled:opacity-35">⫶ Pisah</button>
+        </div>
+
+        <!-- 9 Tag Gaya Kata 1-Klik -->
+        <div id="popSubTagRow" class="flex flex-wrap gap-1">
+          ${WORD_TAGS.map(t => `
+            <button type="button" data-tag="${t.key}" class="pop-sub-tag px-1.5 py-0.5 rounded-lg border text-[9.5px] font-bold transition ${
+              (activeW?.tag || 'normal') === t.key
+                ? 'bg-vaccent text-white border-vaccent shadow-xs'
+                : 'bg-vbg hover:bg-vblushsoft text-vink border-vborder'
+            }">${t.icon} ${t.label}</button>
+          `).join('')}
+        </div>
+
+        <!-- Font Lokal, Ukuran, Warna & Gradient -->
+        <div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-vborder">
+          <button type="button" id="popSubFontMain" class="flex-1 min-w-[100px] px-2 py-1 rounded-xl border border-pink-200 bg-vblushsoft hover:bg-vblush text-[10px] font-bold text-vaccenthover truncate text-left" title="Pilih Font Utama Lokal">
+            Aa ${extractFontShort(st.fontFamily)} ▾
+          </button>
+          <div class="flex items-center rounded-xl border border-vborder bg-vbg overflow-hidden">
+            <button type="button" id="popSubScaleMinus" class="px-1.5 py-0.5 text-xs font-bold hover:bg-white">−</button>
+            <span id="popSubScaleVal" class="px-1 text-[10px] tabular-nums font-bold">${Math.round((st.fontScale || 1) * 100)}%</span>
+            <button type="button" id="popSubScalePlus" class="px-1.5 py-0.5 text-xs font-bold hover:bg-white">+</button>
+          </div>
+          <input id="popSubClrText" type="color" value="${st.textColor || '#FFFFFF'}" title="Warna Teks" class="w-6 h-6 rounded-lg border border-vborder bg-white p-0.5 cursor-pointer" />
+          <input id="popSubClrHero" type="color" value="${st.heroColor || '#C2F83E'}" title="Warna Hero/Glow" class="w-6 h-6 rounded-lg border border-vborder bg-white p-0.5 cursor-pointer" />
+          <button type="button" id="popSubGrad" class="px-2 py-1 rounded-lg border text-[10px] font-bold ${tg.enabled ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Gradient Pelindung Teks">🌅 Grad</button>
+        </div>
+      </div>
+    `;
+
+    // Render word pills
+    const pillsWrap = pop.querySelector('#popSubWordPills');
+    words.forEach((w, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `px-2 py-0.5 rounded-lg border text-[10.5px] font-bold transition ${
+        idx === wIdx
+          ? 'bg-vaccent text-white border-vaccent shadow-xs'
+          : 'bg-vbg hover:bg-vblushsoft text-vink border-vborder'
+      }`;
+      b.textContent = w.text;
+      b.addEventListener('click', () => {
+        VEREN.ui.selectedPhraseId = phrase.id;
+        VEREN.ui.selectedWordIndex = idx;
+        VEREN.subtitles?.renderList?.();
+        showFloatingPopupForSelection();
+      });
+      pillsWrap.appendChild(b);
+    });
+
+    const wInp = pop.querySelector('#popSubWordInput');
+    if (activeW) {
+      wInp.value = activeW.text || '';
+      wInp.addEventListener('input', (e) => {
+        activeW.text = e.target.value;
+        const pBtn = pillsWrap.children[wIdx];
+        if (pBtn) pBtn.textContent = activeW.text;
+        VEREN.subtitles?.renderList?.();
+        VEREN.timeline?.renderTimeline?.();
+        VEREN.renderer?.renderFrame?.();
+      });
+    }
+
+    pop.querySelector('#popCloseBtn').addEventListener('click', clearPreviewSelection);
+    pop.querySelector('#popSubMergeWord').addEventListener('click', () => {
+      VEREN.subtitles?.mergeWordWithNext?.(pIdx, wIdx);
+      showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popSubSplitWord').addEventListener('click', () => {
+      VEREN.subtitles?.splitWordToken?.(pIdx, wIdx);
+      showFloatingPopupForSelection();
+    });
+    pop.querySelectorAll('.pop-sub-tag').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!activeW) return;
+        VEREN.core.pushUndo('Set Gaya Kata');
+        activeW.tag = btn.dataset.tag;
+        VEREN.subtitles?.renderList?.();
+        VEREN.renderer?.renderFrame?.();
+        showFloatingPopupForSelection();
+      });
+    });
+    pop.querySelector('#popSubTpl').addEventListener('change', (e) => {
+      VEREN.core.pushUndo('Ganti Template Subtitle');
+      VEREN.state.style.template = e.target.value;
+      VEREN.core.syncControlsFromState();
+      VEREN.renderer?.renderFrame?.();
+    });
+    pop.querySelector('#popSubFontMain').addEventListener('click', () => {
+      VEREN.localFonts?.openPicker?.('main');
+    });
+    pop.querySelector('#popSubScaleMinus').addEventListener('click', () => {
+      st.fontScale = Number(clamp((st.fontScale || 1) - 0.08, 0.6, 1.5).toFixed(2));
+      VEREN.core.syncControlsFromState();
+      VEREN.renderer?.renderFrame?.();
+      pop.querySelector('#popSubScaleVal').textContent = Math.round(st.fontScale * 100) + '%';
+    });
+    pop.querySelector('#popSubScalePlus').addEventListener('click', () => {
+      st.fontScale = Number(clamp((st.fontScale || 1) + 0.08, 0.6, 1.5).toFixed(2));
+      VEREN.core.syncControlsFromState();
+      VEREN.renderer?.renderFrame?.();
+      pop.querySelector('#popSubScaleVal').textContent = Math.round(st.fontScale * 100) + '%';
+    });
+    pop.querySelector('#popSubClrText').addEventListener('input', (e) => {
+      st.textColor = e.target.value; VEREN.core.syncControlsFromState(); VEREN.renderer?.renderFrame?.();
+    });
+    pop.querySelector('#popSubClrHero').addEventListener('input', (e) => {
+      st.heroColor = e.target.value; st.glowColor = e.target.value; VEREN.core.syncControlsFromState(); VEREN.renderer?.renderFrame?.();
+    });
+    pop.querySelector('#popSubGrad').addEventListener('click', () => {
+      VEREN.core.pushUndo('Toggle Gradient Teks');
+      VEREN.state.textGradient.enabled = !VEREN.state.textGradient.enabled;
+      VEREN.v2?.syncTextGradientUI?.();
+      VEREN.renderer?.renderFrame?.();
+      showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popSubDelPhrase').addEventListener('click', () => {
+      VEREN.ui.selectedPhraseId = phrase.id;
+      VEREN.v2?.deleteSelectedLayerItem?.();
+      clearPreviewSelection();
+    });
+  }
+
+  /* ---------- POPUP 3: VISUAL TEXT HOOK ---------- */
+  function buildHookPopupContent(pop) {
+    const hk = VEREN.state.visualHook;
+    if (!hk || !hk.enabled) { hideFloatingPopup(); return; }
+    const isPoster = hk.template === 'behind-poster';
+
+    pop.innerHTML = `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">✨ Visual Text Hook</span>
+          <div class="flex items-center gap-1">
+            <select id="popHookTpl" class="text-[10px] font-bold px-1.5 py-0.5 rounded-lg border border-vborder bg-vbg outline-none">
+              <option value="editorial-collage" ${!isPoster ? 'selected' : ''}>#1 Editorial</option>
+              <option value="behind-poster" ${isPoster ? 'selected' : ''}>#2 Poster</option>
+            </select>
+            <button type="button" id="popHookDisable" class="px-1.5 py-0.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600" title="Matikan Hook">🗑</button>
+            <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
+          </div>
+        </div>
+
+        ${isPoster ? `
+          <div class="grid grid-cols-2 gap-1.5">
+            <input id="popHookTop" type="text" value="${String(hk.posterTop || '').replace(/"/g, '&quot;')}" placeholder="Judul Atas" class="text-xs font-bold uppercase px-2 py-1 rounded-xl border border-pink-200 bg-vbg focus:bg-white outline-none" />
+            <input id="popHookHero" type="text" value="${String(hk.posterHero || '').replace(/"/g, '&quot;')}" placeholder="Kata Hero" class="text-xs font-bold uppercase px-2 py-1 rounded-xl border border-pink-200 bg-vbg focus:bg-white outline-none" />
+          </div>
+        ` : `
+          <textarea id="popHookEdText" rows="2" placeholder="Pakai *kata* untuk kaligrafi..." class="w-full text-xs font-data px-2.5 py-1.5 rounded-xl border border-pink-200 bg-vbg focus:bg-white outline-none resize-none"></textarea>
+        `}
+
+        <div class="flex items-center justify-between gap-1.5">
+          <button type="button" id="popHookAi" class="px-2.5 py-1 rounded-xl border text-[10px] font-bold transition ${hk.behindSubject ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">
+            🤖 Belakang Subjek: ${hk.behindSubject ? 'ON' : 'OFF'}
+          </button>
+          <div class="flex items-center gap-1">
+            <button type="button" id="popHookScMinus" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg font-bold text-xs">−</button>
+            <span id="popHookScVal" class="text-[10px] tabular-nums font-bold">${Math.round(isPoster ? (hk.posterScale || 100) : (hk.editorialScale || 100))}%</span>
+            <button type="button" id="popHookScPlus" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg font-bold text-xs">+</button>
+            <input id="popHookClr" type="color" value="${isPoster ? (hk.posterHeroColor || '#F5C451') : (hk.editorialColor || '#FAF5E8')}" class="w-6 h-6 rounded-lg border border-vborder bg-white p-0.5 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+    `;
+
+    pop.querySelector('#popCloseBtn').addEventListener('click', clearPreviewSelection);
+    pop.querySelector('#popHookTpl').addEventListener('change', (e) => {
+      hk.template = e.target.value;
+      VEREN.hooks?.syncUI?.();
+      VEREN.renderer?.renderFrame?.();
+      showFloatingPopupForSelection();
+    });
+    if (isPoster) {
+      pop.querySelector('#popHookTop').addEventListener('input', (e) => {
+        hk.posterTop = e.target.value; VEREN.hooks?.syncUI?.(); VEREN.renderer?.renderFrame?.();
+      });
+      pop.querySelector('#popHookHero').addEventListener('input', (e) => {
+        hk.posterHero = e.target.value; VEREN.hooks?.syncUI?.(); VEREN.renderer?.renderFrame?.();
+      });
+    } else {
+      const ta = pop.querySelector('#popHookEdText');
+      ta.value = hk.editorialText || '';
+      ta.addEventListener('input', (e) => {
+        hk.editorialText = e.target.value; VEREN.hooks?.syncUI?.(); VEREN.renderer?.renderFrame?.();
+      });
+    }
+    pop.querySelector('#popHookAi').addEventListener('click', () => {
+      const chk = document.getElementById('chkHookBehindSubject');
+      if (chk) { chk.checked = !hk.behindSubject; chk.dispatchEvent(new Event('change')); }
+      else { hk.behindSubject = !hk.behindSubject; VEREN.renderer?.renderFrame?.(); }
+      showFloatingPopupForSelection();
+    });
+    const nudgeScale = (d) => {
+      if (isPoster) hk.posterScale = clamp((hk.posterScale || 100) + d, 65, 140);
+      else hk.editorialScale = clamp((hk.editorialScale || 100) + d, 60, 150);
+      VEREN.hooks?.syncUI?.();
+      VEREN.renderer?.renderFrame?.();
+      pop.querySelector('#popHookScVal').textContent = Math.round(isPoster ? hk.posterScale : hk.editorialScale) + '%';
+    };
+    pop.querySelector('#popHookScMinus').addEventListener('click', () => nudgeScale(-8));
+    pop.querySelector('#popHookScPlus').addEventListener('click', () => nudgeScale(8));
+    pop.querySelector('#popHookClr').addEventListener('input', (e) => {
+      if (isPoster) hk.posterHeroColor = e.target.value;
+      else hk.editorialColor = e.target.value;
+      VEREN.hooks?.syncUI?.();
+      VEREN.renderer?.renderFrame?.();
+    });
+    pop.querySelector('#popHookDisable').addEventListener('click', () => {
+      VEREN.v2?.deleteWholeTrack?.('hook');
+      clearPreviewSelection();
+    });
+  }
+
+  /* ---------- POPUP 4: VIDEO OVERLAY MINI BAR ---------- */
+  function buildOverlayPopupContent(pop, ovlId) {
+    const clip = (VEREN.state.overlayClips || []).find(c => c.id === ovlId);
+    if (!clip) { hideFloatingPopup(); return; }
+
+    pop.innerHTML = `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">▣ Video Overlay</span>
+          <div class="flex items-center gap-1">
+            <button type="button" id="popOvlCut" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold">✂ Cut (B)</button>
+            <button type="button" id="popOvlDel" class="px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-600">🗑</button>
+            <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 flex-wrap">
+          <button type="button" id="popOvlFit" class="px-2 py-1 rounded-lg border border-purple-200 bg-purple-50 text-[10px] font-bold text-purple-800">${clip.fitMode === 'contain' ? 'Fit' : 'Fill'}</button>
+          <button type="button" id="popOvlFull" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-purple-50 text-[10px] font-bold">Full</button>
+          <button type="button" id="popOvlPip" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-purple-50 text-[10px] font-bold">PiP</button>
+          <button type="button" id="popOvlDemote" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold" title="Turunkan ke track Video Utama">⬇ Utama</button>
+          <button type="button" id="popOvlReset" class="px-2 py-1 rounded-lg border border-vborder bg-vbg text-[10px] font-semibold text-vmuted">Reset</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-semibold text-vmuted whitespace-nowrap">Opacity</span>
+          <input id="popOvlOp" type="range" min="10" max="100" step="2" value="${Math.round(clip.opacity ?? 100)}" class="v-slider flex-1" />
+          <span id="popOvlOpVal" class="text-[10px] tabular-nums font-bold w-8 text-right">${Math.round(clip.opacity ?? 100)}%</span>
+        </div>
+      </div>
+    `;
+
+    pop.querySelector('#popCloseBtn').addEventListener('click', clearPreviewSelection);
+    pop.querySelector('#popOvlCut').addEventListener('click', () => VEREN.timeline?.splitSelectedAtPlayhead?.());
+    pop.querySelector('#popOvlDel').addEventListener('click', () => { VEREN.v2?.deleteSelectedLayerItem?.(); clearPreviewSelection(); });
+    pop.querySelector('#popOvlFit').addEventListener('click', () => {
+      clip.fitMode = clip.fitMode === 'contain' ? 'cover' : 'contain';
+      VEREN.v2?.syncOverlayInspectorUI?.(); VEREN.renderer?.renderFrame?.(); showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popOvlFull').addEventListener('click', () => {
+      VEREN.core.pushUndo('Overlay Full');
+      clip.scale = 100; clip.x = 0.5; clip.y = 0.5; clip.borderRadius = 0;
+      VEREN.v2?.syncOverlayInspectorUI?.(); VEREN.renderer?.renderFrame?.(); updateSelectionBoxUI();
+    });
+    pop.querySelector('#popOvlPip').addEventListener('click', () => {
+      VEREN.core.pushUndo('Overlay PiP');
+      clip.scale = 40; clip.x = 0.74; clip.y = 0.24; clip.borderRadius = 18;
+      VEREN.v2?.syncOverlayInspectorUI?.(); VEREN.renderer?.renderFrame?.(); updateSelectionBoxUI();
+    });
+    pop.querySelector('#popOvlDemote').addEventListener('click', () => {
+      demoteOverlayToMain(clip.id);
+      clearPreviewSelection();
+    });
+    pop.querySelector('#popOvlReset').addEventListener('click', () => {
+      clip.x = 0.5; clip.y = 0.5; clip.scale = 100; clip.opacity = 100; clip.borderRadius = 0;
+      VEREN.v2?.syncOverlayInspectorUI?.(); VEREN.renderer?.renderFrame?.(); updateSelectionBoxUI(); showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popOvlOp').addEventListener('input', (e) => {
+      clip.opacity = parseInt(e.target.value, 10);
+      pop.querySelector('#popOvlOpVal').textContent = clip.opacity + '%';
+      VEREN.v2?.syncOverlayInspectorUI?.(); VEREN.renderer?.renderFrame?.();
+    });
+  }
+
+  /* ---------- POPUP 5: MAIN VIDEO MINI BAR ---------- */
+  function buildMainVideoPopupContent(pop, clipId) {
+    const f = VEREN.state.framing;
+    pop.innerHTML = `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-vaccenthover bg-vblush border border-pink-200 px-2 py-0.5 rounded-full">🎬 Video Utama (Drag untuk Geser)</span>
+          <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
+        </div>
+        <div class="flex items-center gap-1 flex-wrap">
+          <button type="button" id="popVidFit" class="px-2 py-1 rounded-lg border border-pink-200 bg-vblushsoft text-[10px] font-bold text-vaccenthover">${f.mode === 'contain' ? 'Fit' : 'Fill'}</button>
+          <div class="flex items-center rounded-lg border border-vborder bg-vbg overflow-hidden">
+            <button type="button" id="popVidZMinus" class="px-2 py-0.5 text-xs font-bold hover:bg-white">−</button>
+            <span id="popVidZVal" class="px-1 text-[10px] tabular-nums font-bold">${Math.round(f.scale || 100)}%</span>
+            <button type="button" id="popVidZPlus" class="px-2 py-0.5 text-xs font-bold hover:bg-white">+</button>
+          </div>
+          <button type="button" id="popVidCut" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold">✂ Cut (B)</button>
+          <button type="button" id="popVidPromote" class="px-2 py-1 rounded-lg border border-purple-200 bg-purple-50 text-[10px] font-bold text-purple-700" title="Pindah klip ini ke Layer Overlay">⬆ Overlay</button>
+          <button type="button" id="popVidAdj" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold">🎨 Adjust</button>
+          <button type="button" id="popVidReset" class="px-2 py-1 rounded-lg border border-vborder bg-vbg text-[10px] font-semibold text-vmuted">Reset</button>
+          <button type="button" id="popVidDel" class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-600">🗑</button>
+        </div>
+      </div>
+    `;
+
+    pop.querySelector('#popCloseBtn').addEventListener('click', clearPreviewSelection);
+    pop.querySelector('#popVidFit').addEventListener('click', () => {
+      f.mode = f.mode === 'contain' ? 'cover' : 'contain';
+      VEREN.core.syncControlsFromState(); VEREN.renderer?.renderFrame?.(); showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popVidZMinus').addEventListener('click', () => {
+      f.scale = clamp(Math.round((f.scale || 100) - 8), 50, 250);
+      VEREN.core.syncControlsFromState(); VEREN.renderer?.renderFrame?.();
+      pop.querySelector('#popVidZVal').textContent = f.scale + '%';
+    });
+    pop.querySelector('#popVidZPlus').addEventListener('click', () => {
+      f.scale = clamp(Math.round((f.scale || 100) + 8), 50, 250);
+      VEREN.core.syncControlsFromState(); VEREN.renderer?.renderFrame?.();
+      pop.querySelector('#popVidZVal').textContent = f.scale + '%';
+    });
+    pop.querySelector('#popVidCut').addEventListener('click', () => VEREN.timeline?.splitSelectedAtPlayhead?.());
+    pop.querySelector('#popVidPromote').addEventListener('click', () => {
+      promoteClipToOverlay(clipId, false);
+      clearPreviewSelection();
+    });
+    pop.querySelector('#popVidAdj').addEventListener('click', () => {
+      VEREN.ui.selectedClipId = clipId;
+      VEREN.core.switchTab('adjust');
+      VEREN.adjust?.syncUI?.();
+    });
+    pop.querySelector('#popVidReset').addEventListener('click', () => {
+      VEREN.state.framing = { mode: 'cover', scale: 100, panX: 0, panY: 0 };
+      VEREN.core.syncControlsFromState(); VEREN.renderer?.renderFrame?.(); showFloatingPopupForSelection();
+    });
+    pop.querySelector('#popVidDel').addEventListener('click', () => {
+      VEREN.ui.selectedClipId = clipId;
+      VEREN.timeline?.deleteSelectedClip?.();
+      clearPreviewSelection();
+    });
+  }
+
+  /* ==================== 5. DIRECT PREVIEW CANVAS CLICK, DRAG & DOUBLE-CLICK ==================== */
+  function initPreviewCanvasDirectEdit() {
+    const canvas = document.getElementById('previewCanvas');
+    const wrap = document.getElementById('previewCanvasWrap');
+    if (!canvas || !wrap) return;
+
+    let lastClickMs = 0;
+    let lastClickKey = '';
+
+    // Also clicking the Coverage Box itself pops up the Subtitle Floating Editor!
+    const cbox = document.getElementById('coverageBoxOverlay');
+    if (cbox) {
+      let cboxDownPos = null;
+      cbox.addEventListener('pointerdown', (e) => {
+        cboxDownPos = { x: e.clientX, y: e.clientY };
+        hideFloatingPopup();
+      });
+      cbox.addEventListener('pointerup', (e) => {
+        if (!cboxDownPos) return;
+        const moved = Math.hypot(e.clientX - cboxDownPos.x, e.clientY - cboxDownPos.y);
+        cboxDownPos = null;
+        if (moved < 6 && !isCleanOrPlaying()) {
+          const phrase = getActiveSubtitlePhrase();
+          if (phrase) {
+            VEREN.ui.selectedPhraseId = phrase.id;
+            activeSelection = { type: 'subtitle', id: phrase.id };
+            showFloatingPopupForSelection(false);
+          }
+        }
+      });
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button === 2 || isCleanOrPlaying()) return;
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+
+      const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+      const hit = hitTestPreview(nx, ny);
+
+      if (!hit) {
+        clearPreviewSelection();
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      activeSelection = hit;
+      if (hit.type === 'text') VEREN.v2?.selectLayerItem?.('text', hit.id);
+      else if (hit.type === 'overlay') VEREN.v2?.selectLayerItem?.('overlay', hit.id);
+      else if (hit.type === 'video') VEREN.v2?.selectLayerItem?.('video', hit.id);
+      else if (hit.type === 'subtitle') VEREN.v2?.selectLayerItem?.('phrase', hit.id);
+
+      VEREN.timeline?.renderTimeline?.();
+      updateSelectionBoxUI();
+
+      // Detect double-click to immediately focus inline text editor
+      const now = performance.now();
+      const clickKey = `${hit.type}:${hit.id}`;
+      const isDoubleClick = clickKey === lastClickKey && (now - lastClickMs) < 360;
+      lastClickMs = now;
+      lastClickKey = clickKey;
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let dragged = false;
+      let pushedUndo = false;
+
+      // Capture starting coordinates for smooth direct dragging
+      let orig = {};
+      if (hit.type === 'text') {
+        const it = (VEREN.state.textLayers || []).find(t => t.id === hit.id);
+        if (it) orig = { obj: it, x: Number(it.x ?? 0.5), y: Number(it.y ?? 0.5) };
+      } else if (hit.type === 'overlay') {
+        const ov = (VEREN.state.overlayClips || []).find(c => c.id === hit.id);
+        if (ov) orig = { obj: ov, x: Number(ov.x ?? 0.5), y: Number(ov.y ?? 0.5) };
+      } else if (hit.type === 'video') {
+        orig = { obj: VEREN.state.framing, panX: Number(VEREN.state.framing.panX || 0), panY: Number(VEREN.state.framing.panY || 0) };
+      } else if (hit.type === 'hook') {
+        const hk = VEREN.state.visualHook;
+        orig = { obj: hk, y: hk.template === 'behind-poster' ? Number(hk.posterY ?? 32) : Number(hk.editorialY ?? 46) };
+      } else if (hit.type === 'subtitle') {
+        orig = { obj: VEREN.state.coverageBox, x: VEREN.state.coverageBox.x, y: VEREN.state.coverageBox.y };
+      }
+
+      function onMove(ev) {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!dragged && Math.hypot(dx, dy) > 4) {
+          dragged = true;
+          isInteractingCanvas = true;
+          hideFloatingPopup();
+        }
+        if (!dragged || !orig.obj) return;
+
+        if (!pushedUndo) {
+          VEREN.core.pushUndo('Geser Objek di Preview');
+          pushedUndo = true;
+        }
+
+        const dnx = dx / rect.width;
+        const dny = dy / rect.height;
+        let snapX = false;
+        let snapY = false;
+
+        if (hit.type === 'text' || hit.type === 'overlay') {
+          let tx = clamp(orig.x + dnx, 0.04, 0.96);
+          let ty = clamp(orig.y + dny, 0.04, 0.96);
+          if (Math.abs(tx - 0.5) < 0.02) { tx = 0.5; snapX = true; }
+          if (Math.abs(ty - 0.5) < 0.02) { ty = 0.5; snapY = true; }
+          orig.obj.x = Number(tx.toFixed(3));
+          orig.obj.y = Number(ty.toFixed(3));
+          if (hit.type === 'text') VEREN.v2?.syncManualTextEditorUI?.();
+          else VEREN.v2?.syncOverlayInspectorUI?.();
+        } else if (hit.type === 'video') {
+          let px = clamp(Math.round(orig.panX + dnx * 100), -50, 50);
+          let py = clamp(Math.round(orig.panY + dny * 100), -50, 50);
+          if (Math.abs(px) <= 2) { px = 0; snapX = true; }
+          if (Math.abs(py) <= 2) { py = 0; snapY = true; }
+          orig.obj.panX = px;
+          orig.obj.panY = py;
+          VEREN.core.syncControlsFromState();
+        } else if (hit.type === 'hook') {
+          let nyPct = clamp(Math.round(orig.y + dny * 100), 12, 82);
+          if (Math.abs(nyPct - 50) <= 2) { nyPct = 50; snapY = true; }
+          if (orig.obj.template === 'behind-poster') orig.obj.posterY = nyPct;
+          else orig.obj.editorialY = nyPct;
+          VEREN.hooks?.syncUI?.();
+        } else if (hit.type === 'subtitle') {
+          let bx = clamp(orig.x + dnx, 0, 1 - orig.obj.w);
+          let by = clamp(orig.y + dny, 0, 1 - orig.obj.h);
+          if (Math.abs((bx + orig.obj.w / 2) - 0.5) < 0.018) { bx = 0.5 - orig.obj.w / 2; snapX = true; }
+          if (Math.abs((by + orig.obj.h / 2) - 0.5) < 0.018) { by = 0.5 - orig.obj.h / 2; snapY = true; }
+          orig.obj.x = Number(bx.toFixed(4));
+          orig.obj.y = Number(by.toFixed(4));
+          VEREN.core.updateCoverageBoxVisibility();
+        }
+
+        document.getElementById('snapLineX')?.classList.toggle('hidden', !snapX);
+        document.getElementById('snapLineY')?.classList.toggle('hidden', !snapY);
+        VEREN.renderer?.renderFrame?.();
+        updateSelectionBoxUI();
+      }
+
+      function onUp() {
+        isInteractingCanvas = false;
+        document.getElementById('snapLineX')?.classList.add('hidden');
+        document.getElementById('snapLineY')?.classList.add('hidden');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        updateSelectionBoxUI();
+        showFloatingPopupForSelection(isDoubleClick && (hit.type === 'text' || hit.type === 'subtitle' || hit.type === 'hook'));
+      }
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+
+    // Click outside preview & popup -> close popup
+    document.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#previewCanvasWrap, #v203FloatingPopup, #modalLocalFontPicker, #v203ContextMenu')) return;
+      clearPreviewSelection();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        clearPreviewSelection();
+        hideContextMenu();
+      }
+    });
+  }
+
+  /* ==================== 6. PROMOTE VIDEO <-> OVERLAY & DUPLICATE HELPERS ==================== */
+  function promoteClipToOverlay(clipId, alreadyPushedUndo = false) {
+    const idx = (VEREN.state.videoClips || []).findIndex(c => c.id === clipId);
+    if (idx === -1) return;
+    if (!alreadyPushedUndo) VEREN.core.pushUndo('Pindah Klip ke Overlay');
+    const [clip] = VEREN.state.videoClips.splice(idx, 1);
+
+    const ovl = {
+      id: VEREN.core.uid('ovl'),
+      mediaId: clip.mediaId,
+      trackIndex: 0,
+      timelineStart: Number(clip.timelineStart) || 0,
+      srcStart: clip.srcStart,
+      srcEnd: clip.srcEnd,
+      x: 0.5,
+      y: 0.5,
+      scale: 60,
+      opacity: 100,
+      fitMode: 'cover',
+      borderRadius: 14,
+      blendMode: 'source-over',
+      muted: true
+    };
+    VEREN.state.overlayClips.push(ovl);
+    VEREN.v2?.selectLayerItem?.('overlay', ovl.id);
+    VEREN.timeline?.rebuildCompositeWaveform?.();
+    VEREN.core.updateEmptyStates();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+    VEREN.core.showToast('Klip dipindahkan ke Layer Overlay', 'success');
+  }
+
+  function demoteOverlayToMain(ovlId) {
+    const idx = (VEREN.state.overlayClips || []).findIndex(c => c.id === ovlId);
+    if (idx === -1) return;
+    VEREN.core.pushUndo('Turunkan Overlay ke Video Utama');
+    const [ovl] = VEREN.state.overlayClips.splice(idx, 1);
+
+    const mainClip = {
+      id: VEREN.core.uid('clip'),
+      mediaId: ovl.mediaId,
+      timelineStart: Number(ovl.timelineStart) || 0,
+      srcStart: ovl.srcStart,
+      srcEnd: ovl.srcEnd
+    };
+    VEREN.state.videoClips.push(mainClip);
+    VEREN.state.videoClips.sort((a, b) => a.timelineStart - b.timelineStart);
+    VEREN.v2?.selectLayerItem?.('video', mainClip.id);
+    VEREN.timeline?.rebuildCompositeWaveform?.();
+    VEREN.core.updateEmptyStates();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+    VEREN.core.showToast('Overlay diturunkan ke Video Utama', 'success');
+  }
+
+  function duplicateClipById(kind, id) {
+    if (kind === 'video') {
+      const clip = (VEREN.state.videoClips || []).find(c => c.id === id);
+      if (!clip) return;
+      VEREN.core.pushUndo('Duplikat Klip Video');
+      const dur = Math.max(0.05, clip.srcEnd - clip.srcStart);
+      const copy = { ...deepClone(clip), id: VEREN.core.uid('clip'), timelineStart: Number((clip.timelineStart + dur).toFixed(3)) };
+      VEREN.state.videoClips.push(copy);
+      VEREN.state.videoClips.sort((a, b) => a.timelineStart - b.timelineStart);
+      for (let i = 1; i < VEREN.state.videoClips.length; i++) {
+        const p = VEREN.state.videoClips[i - 1];
+        const c = VEREN.state.videoClips[i];
+        const pe = p.timelineStart + (p.srcEnd - p.srcStart);
+        if (c.timelineStart < pe - 0.002) c.timelineStart = Number(pe.toFixed(3));
+      }
+      VEREN.v2?.selectLayerItem?.('video', copy.id);
+      VEREN.timeline?.rebuildCompositeWaveform?.();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+      VEREN.core.showToast('Klip video diduplikat', 'success');
+    } else if (kind === 'overlay') {
+      const ovl = (VEREN.state.overlayClips || []).find(c => c.id === id);
+      if (!ovl) return;
+      VEREN.core.pushUndo('Duplikat Overlay');
+      const dur = Math.max(0.05, ovl.srcEnd - ovl.srcStart);
+      const copy = { ...deepClone(ovl), id: VEREN.core.uid('ovl'), timelineStart: Number((ovl.timelineStart + dur).toFixed(3)) };
+      VEREN.state.overlayClips.push(copy);
+      VEREN.v2?.selectLayerItem?.('overlay', copy.id);
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+      VEREN.core.showToast('Overlay diduplikat', 'success');
+    } else if (kind === 'text') {
+      const tx = (VEREN.state.textLayers || []).find(t => t.id === id);
+      if (!tx) return;
+      VEREN.core.pushUndo('Duplikat Teks Manual');
+      const dur = Math.max(0.5, tx.end - tx.start);
+      const copy = { ...deepClone(tx), id: VEREN.core.uid('txt'), start: Number(tx.end.toFixed(2)), end: Number((tx.end + dur).toFixed(2)) };
+      VEREN.state.textLayers.push(copy);
+      VEREN.v2?.selectLayerItem?.('text', copy.id);
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+      VEREN.core.showToast('Teks diduplikat', 'success');
+    }
+  }
+
+  /* ==================== 7. EMPTY TIMELINE SCRUBBING + RIGHT-CLICK CONTEXT MENU ==================== */
+  function hideContextMenu() {
+    document.getElementById('v203ContextMenu')?.remove();
+  }
+
+  function openTimelineContextMenu(ev, kind, id) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    hideContextMenu();
+
+    const menu = document.createElement('div');
+    menu.id = 'v203ContextMenu';
+
+    const items = [];
+    items.push({ label: '✂ Cut di Playhead', hint: 'B', fn: () => VEREN.timeline?.splitSelectedAtPlayhead?.() });
+
+    if (kind === 'video' || kind === 'overlay' || kind === 'text') {
+      items.push({ label: '📋 Duplikat', hint: '', fn: () => duplicateClipById(kind, id) });
+    }
+    if (kind === 'video') {
+      items.push({ label: '⬆ Pindah ke Layer Overlay', hint: '', fn: () => promoteClipToOverlay(id, false) });
+      items.push({ sep: true });
+      items.push({ label: '🎨 Copy Warna (Adjust)', hint: '', fn: () => { VEREN.ui.selectedClipId = id; VEREN.adjust?.copyAdjust?.('all'); } });
+      items.push({ label: '📥 Paste Warna (Adjust)', hint: '', fn: () => { VEREN.ui.selectedClipId = id; VEREN.adjust?.pasteAdjust?.('all'); } });
+    } else if (kind === 'overlay') {
+      const ovl = (VEREN.state.overlayClips || []).find(c => c.id === id);
+      items.push({ label: '⬇ Turunkan ke Video Utama', hint: '', fn: () => demoteOverlayToMain(id) });
+      items.push({
+        label: (ovl?.muted !== false) ? '🔊 Unmute Audio Overlay' : '🔇 Mute Audio Overlay',
+        hint: '',
+        fn: () => {
+          if (!ovl) return;
+          ovl.muted = !(ovl.muted !== false);
+          VEREN.v2?.syncOverlayInspectorUI?.();
+          VEREN.core.showToast(ovl.muted ? 'Audio overlay dimute' : 'Audio overlay aktif');
+        }
+      });
+    } else if (kind === 'text') {
+      items.push({
+        label: '✏️ Edit Teks di Preview',
+        hint: '',
+        fn: () => {
+          const tx = (VEREN.state.textLayers || []).find(t => t.id === id);
+          if (tx) VEREN.timeline?.seekTo?.(tx.start + 0.05);
+          activeSelection = { type: 'text', id };
+          updateSelectionBoxUI();
+          showFloatingPopupForSelection(true);
+        }
+      });
+    }
+
+    items.push({ sep: true });
+    items.push({ label: '🗑 Hapus', hint: 'Del', danger: true, fn: () => VEREN.v2?.deleteSelectedLayerItem?.() });
+
+    items.forEach((it) => {
+      if (it.sep) {
+        const hr = document.createElement('div');
+        hr.className = 'my-1 border-t border-vborder';
+        menu.appendChild(hr);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `v203-ctx-item ${it.danger ? 'danger' : ''}`;
+      btn.innerHTML = `<span>${it.label}</span>${it.hint ? `<span class="text-[9.5px] text-vmuted font-data">${it.hint}</span>` : ''}`;
+      btn.addEventListener('click', () => {
+        hideContextMenu();
+        it.fn();
+      });
+      menu.appendChild(btn);
+    });
+
+    document.body.appendChild(menu);
+    const mw = menu.offsetWidth || 215;
+    const mh = menu.offsetHeight || 180;
+    const left = clamp(ev.clientX, 8, Math.max(8, window.innerWidth - mw - 8));
+    const top = clamp(ev.clientY, 8, Math.max(8, window.innerHeight - mh - 8));
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+  }
+
+  function initTimelineEmptyScrubAndContextMenu() {
+    const scroller = document.getElementById('timelineScrollContainer');
+    const lanesWrap = document.getElementById('trackLanesWrap');
+    if (!scroller || !lanesWrap) return;
+
+    // 1. Click / drag ANY empty area in timeline lanes to move Playhead
+    scroller.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) return;
+      // Ignore clicks on ruler (handled by fase-2), clips, blocks, buttons, trim handles
+      if (e.target.closest('#timelineRuler, .clip-block, button, input, [data-clip-id], .track-row-sub > div, .track-row-text > div, .track-row-overlay > div, .track-row-hook > div, .track-row-audio > div')) {
+        return;
+      }
+      const scrub = (ev) => {
+        const rect = scroller.getBoundingClientRect();
+        const x = Math.max(0, (ev.clientX - rect.left) + scroller.scrollLeft);
+        const pps = VEREN.timeline?.getPixelsPerSecond?.() || 40;
+        VEREN.timeline?.seekTo?.(x / pps);
+      };
+      scrub(e);
+      const onMove = (ev) => scrub(ev);
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+
+    // 2. Right-click context menu on timeline items
+    lanesWrap.addEventListener('contextmenu', (e) => {
+      const vidEl = e.target.closest('.clip-block');
+      if (vidEl && vidEl.dataset.clipId) {
+        VEREN.v2?.selectLayerItem?.('video', vidEl.dataset.clipId);
+        VEREN.timeline?.renderTimeline?.();
+        openTimelineContextMenu(e, 'video', vidEl.dataset.clipId);
+        return;
+      }
+
+      const ovlLane = e.target.closest('.track-row-overlay');
+      const ovlEl = ovlLane ? e.target.closest('.track-row-overlay > div') : null;
+      if (ovlEl) {
+        const idx = Array.from(ovlLane.children).indexOf(ovlEl);
+        // Find matching overlay clip from selection or click position
+        const rect = scroller.getBoundingClientRect();
+        const t = Math.max(0, ((e.clientX - rect.left) + scroller.scrollLeft) / (VEREN.timeline?.getPixelsPerSecond?.() || 40));
+        const match = (VEREN.state.overlayClips || []).find(c => t >= c.timelineStart - 0.1 && t <= c.timelineStart + (c.srcEnd - c.srcStart) + 0.1)
+          || VEREN.state.overlayClips?.[idx];
+        if (match) {
+          VEREN.v2?.selectLayerItem?.('overlay', match.id);
+          VEREN.timeline?.renderTimeline?.();
+          openTimelineContextMenu(e, 'overlay', match.id);
+          return;
+        }
+      }
+
+      const txtLane = e.target.closest('.track-row-text');
+      const txtEl = txtLane ? e.target.closest('.track-row-text > div') : null;
+      if (txtEl) {
+        const idx = Array.from(txtLane.children).indexOf(txtEl);
+        const item = (VEREN.state.textLayers || [])[idx];
+        if (item) {
+          VEREN.v2?.selectLayerItem?.('text', item.id);
+          VEREN.timeline?.renderTimeline?.();
+          openTimelineContextMenu(e, 'text', item.id);
+          return;
+        }
+      }
+
+      const subLane = e.target.closest('.track-row-sub');
+      const subEl = subLane ? e.target.closest('.track-row-sub > div') : null;
+      if (subEl) {
+        const idx = Array.from(subLane.children).indexOf(subEl);
+        const phr = (VEREN.state.phrases || [])[idx];
+        if (phr) {
+          VEREN.v2?.selectLayerItem?.('phrase', phr.id);
+          VEREN.timeline?.renderTimeline?.();
+          openTimelineContextMenu(e, 'phrase', phr.id);
+        }
+      }
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('#v203ContextMenu')) hideContextMenu();
+    });
+  }
+
+  /* ==================== 8. SYNC POPUP & SELECTION BOX ON PLAY/PAUSE/SEEK/RESIZE ==================== */
+  function installUxSyncHooks() {
+    const origUpdateBox = VEREN.core.updateCoverageBoxVisibility;
+    VEREN.core.updateCoverageBoxVisibility = function () {
+      origUpdateBox();
+      if (isCleanOrPlaying()) {
+        hideFloatingPopup();
+        updateSelectionBoxUI();
+      } else {
+        updateSelectionBoxUI();
+      }
+    };
+
+    const origSeek = VEREN.timeline?.seekTo;
+    if (VEREN.timeline && origSeek) {
+      VEREN.timeline.seekTo = function (t) {
+        origSeek(t);
+        if (activeSelection) {
+          updateSelectionBoxUI();
+          const pop = document.getElementById('v203FloatingPopup');
+          if (pop && !pop.classList.contains('hidden')) {
+            showFloatingPopupForSelection(false);
+          }
+        }
+      };
+    }
+
+    VEREN.core.on('workspace:updated', () => {
+      updateSelectionBoxUI();
+      const pop = document.getElementById('v203FloatingPopup');
+      if (pop && !pop.classList.contains('hidden')) showFloatingPopupForSelection(false);
+    });
+  }
+
+  function initV203DirectUx() {
+    if (!window.VEREN || window.VEREN._v203Loaded) return;
+    window.VEREN._v203Loaded = true;
+
+    injectDirectUxStyles();
+    ensureSelectionBoxEl();
+    ensureFloatingPopupEl();
+    initPreviewCanvasDirectEdit();
+    initTimelineEmptyScrubAndContextMenu();
+    installUxSyncHooks();
+
+    VEREN.ux = {
+      promoteClipToOverlay,
+      demoteOverlayToMain,
+      duplicateClipById,
+      showPopup: showFloatingPopupForSelection,
+      clearSelection: clearPreviewSelection
+    };
+
+    VEREN.version = '2.0.3';
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV203DirectUx);
+  } else {
+    initV203DirectUx();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.0.4: PRECISION WORD-SYNC ENGINE (AUDIO-MASTER, GROQ WHISPER, HYBRID, WHISPERX, 5MS ONSET & TAP-TO-SYNC) ==================== -->
+<script data-module="v2.0.4-precision-caption-sync">
+(function () {
+  'use strict';
+
+  const GROQ_KEY_STORAGE = 'veren_groq_api_key_v1';
+  const SYNC_ENGINE_PREFS_KEY = 'veren_sync_engine_prefs_v1';
+  const FILLER_REGEX = /^(e+|ee+|eh+|em+|emm+|hmm+|hm+|uh+|uhh+|um+|umm+|anu|yaa+h?)$/i;
+  const WORD_TAGS = ['normal', 'hero', 'box', 'circle', 'strike', 'lime', 'serif', 'underline', 'arrow'];
+
+  let tapSyncActive = false;
+  let tapWordsFlat = [];
+  let tapCursor = 0;
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function loadEnginePrefs() {
+    try {
+      const raw = localStorage.getItem(SYNC_ENGINE_PREFS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveEnginePrefs() {
+    try {
+      const prefs = {
+        engine: document.getElementById('subEngineSelect')?.value || 'groq-whisper',
+        groqModel: document.getElementById('groqModelSelect')?.value || 'whisper-large-v3-turbo',
+        whisperxUrl: document.getElementById('whisperxUrlInput')?.value || 'http://127.0.0.1:8765/transcribe',
+        maxWordsPerPhrase: parseInt(document.getElementById('subMaxWordsSelect')?.value || '4', 10) || 4
+      };
+      localStorage.setItem(SYNC_ENGINE_PREFS_KEY, JSON.stringify(prefs));
+      const gk = (document.getElementById('groqApiKey')?.value || '').trim();
+      if (gk) localStorage.setItem(GROQ_KEY_STORAGE, gk);
+    } catch (e) {}
+  }
+
+  /* ==================== 1. 5MS DUAL-BAND SPECTRAL-FLUX + CONSONANT ONSET DETECTOR ==================== */
+  function build5msOnsetEnvelope(pcmData, sampleRate = 16000) {
+    const stepSec = 0.005; // 5ms ultra-fine resolution (80 samples @ 16kHz)
+    const stepN = Math.max(1, Math.round(sampleRate * stepSec));
+    const numF = Math.max(1, Math.ceil(pcmData.length / stepN));
+    const rms = new Float32Array(numF);
+    const hf = new Float32Array(numF); // Pre-emphasis high-frequency energy (catches p, t, k, s, c, f!)
+
+    let prevS = 0;
+    for (let f = 0; f < numF; f++) {
+      const s0 = f * stepN;
+      const s1 = Math.min(pcmData.length, s0 + stepN);
+      let sumSq = 0;
+      let sumHf = 0;
+      for (let i = s0; i < s1; i++) {
+        const x = pcmData[i] || 0;
+        const d = x - 0.95 * prevS;
+        prevS = x;
+        sumSq += x * x;
+        sumHf += d * d;
+      }
+      const cnt = Math.max(1, s1 - s0);
+      rms[f] = Math.sqrt(sumSq / cnt);
+      hf[f] = Math.sqrt(sumHf / cnt);
+    }
+
+    // Light 3-frame smoothing (15ms)
+    const rmsS = new Float32Array(numF);
+    const hfS = new Float32Array(numF);
+    for (let f = 0; f < numF; f++) {
+      const a = Math.max(0, f - 1);
+      const c = Math.min(numF - 1, f + 1);
+      rmsS[f] = rms[a] * 0.25 + rms[f] * 0.5 + rms[c] * 0.25;
+      hfS[f] = hf[a] * 0.25 + hf[f] * 0.5 + hf[c] * 0.25;
+    }
+
+    // Adaptive noise floor & speech threshold
+    const nz = [];
+    for (let f = 0; f < numF; f++) {
+      if (rmsS[f] > 0.00015) nz.push(rmsS[f]);
+    }
+    nz.sort((a, b) => a - b);
+    const p15 = nz.length ? nz[Math.floor(nz.length * 0.15)] : 0.0025;
+    const p92 = nz.length ? nz[Math.floor(nz.length * 0.92)] : 0.12;
+    const noiseFloor = Math.max(0.002, Math.min(0.035, p15));
+    const speechThresh = Math.max(noiseFloor * 2.2, p92 * 0.075, 0.01);
+
+    // Positive log-energy derivative (onset strength function)
+    const onset = new Float32Array(numF);
+    for (let f = 1; f < numF; f++) {
+      const dRms = Math.max(0, Math.log1p(rmsS[f] * 120) - Math.log1p(rmsS[f - 1] * 120));
+      const dHf = Math.max(0, Math.log1p(hfS[f] * 140) - Math.log1p(hfS[f - 1] * 140));
+      onset[f] = dRms * 0.52 + dHf * 0.48;
+    }
+
+    return {
+      stepSec,
+      numF,
+      duration: pcmData.length / sampleRate,
+      rms: rmsS,
+      hf: hfS,
+      onset,
+      noiseFloor,
+      speechThresh
+    };
+  }
+
+  function snapWordsWith5msOnset(phrases, env, mode = 'whisper') {
+    if (!phrases.length || !env || !env.numF) return phrases;
+    const step = env.stepSec;
+    const nF = env.numF;
+    const t2f = (t) => clamp(Math.round(t / step), 0, nF - 1);
+
+    // Whisper/WhisperX timestamps are already close -> tight ±75ms micro-snap; Gemini -> ±160ms
+    const searchRadSec = mode === 'whisper' ? 0.075 : 0.16;
+
+    const allWords = [];
+    phrases.forEach((p) => {
+      (p.words || []).forEach((w) => allWords.push({ phrase: p, word: w }));
+    });
+    if (!allWords.length) return phrases;
+
+    for (let i = 0; i < allWords.length; i++) {
+      const w = allWords[i].word;
+      const prevEnd = i > 0 ? allWords[i - 1].word.start + 0.045 : 0;
+      const nextStart = i + 1 < allWords.length ? allWords[i + 1].word.end - 0.045 : env.duration;
+
+      const origS = Number(w.start) || 0;
+      const loT = Math.max(prevEnd, origS - searchRadSec);
+      const hiT = Math.min(nextStart, origS + searchRadSec);
+      const fLo = t2f(loT);
+      const fHi = t2f(hiT);
+
+      if (fHi <= fLo + 1) continue;
+
+      let bestF = t2f(origS);
+      let bestScore = -1;
+
+      for (let f = fLo; f <= fHi; f++) {
+        // Must have actual speech/consonant energy immediately after this frame
+        const postEnergy = Math.max(
+          env.rms[Math.min(nF - 1, f + 1)] || 0,
+          env.rms[Math.min(nF - 1, f + 3)] || 0,
+          env.hf[Math.min(nF - 1, f + 1)] || 0
+        );
+        if (postEnergy < env.noiseFloor * 1.45) continue;
+
+        const distSec = Math.abs(f * step - origS);
+        const proximity = Math.exp(-Math.pow(distSec / (searchRadSec * 0.55), 2));
+        const score = (env.onset[f] + 0.35 * env.onset[Math.min(nF - 1, f + 1)]) * (0.45 + 0.55 * proximity);
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestF = f;
+        }
+      }
+
+      if (bestScore > 0.06) {
+        // Slight -10ms consonant lead-in so plosive attack is never cut off
+        const snappedStart = clamp(bestF * step - 0.010, prevEnd, Math.max(prevEnd, (Number(w.end) || origS + 0.1) - 0.04));
+        w.start = Number(snappedStart.toFixed(3));
+      }
+    }
+
+    // Re-tighten consecutive word endings & phrase bounds cleanly
+    for (let i = 0; i < allWords.length; i++) {
+      const w = allWords[i].word;
+      if (i + 1 < allWords.length) {
+        const nextW = allWords[i + 1].word;
+        if (w.end > nextW.start) {
+          w.end = Number(Math.max(w.start + 0.04, nextW.start).toFixed(3));
+        }
+      }
+      if (w.end < w.start + 0.045) {
+        w.end = Number(Math.min(env.duration, w.start + 0.05).toFixed(3));
+      }
+    }
+
+    phrases.forEach((p) => {
+      if (p.words?.length) {
+        p.start = p.words[0].start;
+        p.end = p.words[p.words.length - 1].end;
+      }
+    });
+
+    return phrases;
+  }
+
+  /* ==================== 2. WAV BLOB ENCODER FOR WHISPER / WHISPERX ==================== */
+  function encodeFloat32ToWavBlob(float32Data, sampleRate = 16000) {
+    const numSamples = float32Data.length;
+    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+    };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples * 2, true);
+
+    let off = 44;
+    for (let i = 0; i < numSamples; i++) {
+      const s = Math.max(-1, Math.min(1, float32Data[i] || 0));
+      view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      off += 2;
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  function groupWordsIntoReelsPhrases(rawWords, maxWords = 4, cleanFillers = true) {
+    const cleaned = [];
+    for (const w of (rawWords || [])) {
+      const txt = String(w.word ?? w.text ?? '').trim();
+      if (!txt) continue;
+      if (cleanFillers && FILLER_REGEX.test(txt.replace(/[.,!?]/g, ''))) continue;
+      const st = Math.max(0, Number(w.start) || 0);
+      const en = Math.max(st + 0.045, Number(w.end) || (st + 0.18));
+      cleaned.push({
+        text: txt,
+        start: Number(st.toFixed(3)),
+        end: Number(en.toFixed(3)),
+        tag: WORD_TAGS.includes(w.tag) ? w.tag : 'normal'
+      });
+    }
+    if (!cleaned.length) return [];
+
+    // Ensure monotonic order
+    cleaned.sort((a, b) => a.start - b.start);
+    for (let i = 1; i < cleaned.length; i++) {
+      if (cleaned[i].start < cleaned[i - 1].end) {
+        cleaned[i - 1].end = Number(Math.max(cleaned[i - 1].start + 0.04, cleaned[i].start).toFixed(3));
+      }
+    }
+
+    const phrases = [];
+    let bucket = [];
+
+    const flush = () => {
+      if (!bucket.length) return;
+      phrases.push({
+        id: VEREN.core.uid('phr'),
+        start: bucket[0].start,
+        end: bucket[bucket.length - 1].end,
+        callout: '',
+        note: '',
+        words: bucket
+      });
+      bucket = [];
+    };
+
+    for (let i = 0; i < cleaned.length; i++) {
+      const w = cleaned[i];
+      if (bucket.length > 0) {
+        const prev = bucket[bucket.length - 1];
+        const gap = w.start - prev.end;
+        const prevEndsSentence = /[.!?]$/.test(prev.text);
+        const prevEndsComma = /[,;:]$/.test(prev.text);
+        const phraseDurSoFar = w.end - bucket[0].start;
+
+        if (
+          bucket.length >= maxWords ||
+          gap >= 0.30 ||
+          prevEndsSentence ||
+          (prevEndsComma && bucket.length >= 2) ||
+          phraseDurSoFar >= 2.6
+        ) {
+          flush();
+        }
+      }
+      bucket.push(w);
+    }
+    flush();
+    return phrases;
+  }
+
+  /* ==================== 3. GROQ WHISPER NATIVE WORD-TIMESTAMP ENGINE ==================== */
+  async function transcribeWithGroqWhisper(composite, opts, setProgress) {
+    const apiKey = (document.getElementById('groqApiKey')?.value || '').trim();
+    if (!apiKey) {
+      throw new Error('Isi Groq API Key dulu (gratis di console.groq.com/keys)');
+    }
+
+    const model = document.getElementById('groqModelSelect')?.value || 'whisper-large-v3-turbo';
+    const langMode = document.getElementById('subLangSelect')?.value || 'id-mix';
+    const glossary = (document.getElementById('subContextGlossary')?.value || '').trim();
+
+    // Split only if audio > 10 minutes (10 min @ 16kHz mono 16-bit WAV = ~19MB < 25MB Groq limit)
+    const maxChunkSec = 540;
+    const totalDur = composite.duration;
+    const slices = [];
+    for (let s = 0; s < totalDur; s += maxChunkSec) {
+      slices.push({ start: s, end: Math.min(totalDur, s + maxChunkSec) });
+    }
+
+    const allWords = [];
+    for (let idx = 0; idx < slices.length; idx++) {
+      const sl = slices[idx];
+      setProgress(
+        slices.length > 1
+          ? `⚡ Groq Whisper segmen ${idx + 1}/${slices.length}...`
+          : `⚡ Mengirim audio ke Groq Whisper (${model})...`
+      );
+
+      const i0 = Math.floor(sl.start * composite.sampleRate);
+      const i1 = Math.min(composite.data.length, Math.ceil(sl.end * composite.sampleRate));
+      const wavBlob = encodeFloat32ToWavBlob(composite.data.subarray(i0, i1), composite.sampleRate);
+
+      const form = new FormData();
+      form.append('file', wavBlob, 'audio.wav');
+      form.append('model', model);
+      form.append('response_format', 'verbose_json');
+      form.append('timestamp_granularities[]', 'word');
+      form.append('timestamp_granularities[]', 'segment');
+      form.append('temperature', '0');
+
+      if (langMode === 'id-mix' || langMode === 'id-formal') {
+        form.append('language', 'id');
+      } else if (langMode === 'en-US') {
+        form.append('language', 'en');
+      }
+      if (glossary) {
+        form.append('prompt', glossary);
+      }
+
+      const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}` },
+        body: form
+      });
+
+      if (!resp.ok) {
+        const errTxt = await resp.text().catch(() => '');
+        if (resp.status === 401) throw new Error('Groq API Key tidak valid (401)');
+        throw new Error(`Groq Whisper Error (${resp.status}): ${errTxt.slice(0, 140)}`);
+      }
+
+      const data = await resp.json();
+      const wordsArr = Array.isArray(data.words) && data.words.length
+        ? data.words
+        : (Array.isArray(data.segments)
+            ? data.segments.flatMap(seg => {
+                const toks = String(seg.text || '').trim().split(/\s+/).filter(Boolean);
+                const d = Math.max(0.1, (seg.end - seg.start) / Math.max(1, toks.length));
+                return toks.map((t, k) => ({ word: t, start: seg.start + k * d, end: seg.start + (k + 1) * d }));
+              })
+            : []);
+
+      for (const w of wordsArr) {
+        allWords.push({
+          word: w.word ?? w.text ?? '',
+          start: sl.start + (Number(w.start) || 0),
+          end: sl.start + (Number(w.end) || (Number(w.start) || 0) + 0.12)
+        });
+      }
+    }
+
+    return groupWordsIntoReelsPhrases(allWords, opts.maxWords, opts.cleanFillers);
+  }
+
+  /* ==================== 4. HYBRID: GEMINI SMART SPELLING & TAGS ON TOP OF GROQ EXACT TIMESTAMPS ==================== */
+  async function refinePhrasesWithGeminiKeepTiming(phrases, setProgress) {
+    const geminiKey = (document.getElementById('geminiApiKey')?.value || '').trim();
+    if (!geminiKey || !phrases.length) return phrases;
+
+    setProgress('✨ Hybrid: Merapikan ejaan & tag gaya via Gemini (timing Groq tetap terkunci)...');
+
+    const glossary = (document.getElementById('subContextGlossary')?.value || '').trim();
+    const compactInput = phrases.map((p, i) => ({
+      i,
+      words: p.words.map((w, j) => ({ j, text: w.text }))
+    }));
+
+    const schema = {
+      type: 'OBJECT',
+      properties: {
+        items: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              i: { type: 'INTEGER' },
+              words: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    j: { type: 'INTEGER' },
+                    text: { type: 'STRING' },
+                    tag: { type: 'STRING' }
+                  },
+                  required: ['j', 'text', 'tag']
+                }
+              }
+            },
+            required: ['i', 'words']
+          }
+        }
+      },
+      required: ['items']
+    };
+
+    const prompt = [
+      'Perbaiki typo ejaan/kapitalisasi ringan pada daftar kata subtitle Reels berikut tanpa menambah atau menghapus jumlah kata (indeks i dan j WAJIB sama persis agar timestamp tidak bergeser).',
+      glossary ? `Utamakan ejaan istilah khusus berikut: ${glossary}.` : '',
+      'Untuk setiap frasa, mayoritas kata bertag "normal", dan pilih maksimal 1 kata kunci terkuat menjadi salah satu dari: "hero", "box", "circle", "strike", "lime", "serif", "underline", atau "arrow".',
+      'Data:',
+      JSON.stringify(compactInput)
+    ].filter(Boolean).join('\n');
+
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, responseMimeType: 'application/json', responseSchema: schema }
+        })
+      });
+      if (!resp.ok) return phrases;
+      const data = await resp.json();
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const parsed = JSON.parse(raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim());
+      for (const item of (parsed.items || [])) {
+        const p = phrases[item.i];
+        if (!p || !Array.isArray(item.words)) continue;
+        for (const rw of item.words) {
+          const orig = p.words[rw.j];
+          if (!orig) continue;
+          if (rw.text && String(rw.text).trim()) orig.text = String(rw.text).trim();
+          if (WORD_TAGS.includes(rw.tag)) orig.tag = rw.tag;
+        }
+      }
+    } catch (err) {
+      console.warn('[VEREN Hybrid Gemini Refine skipped]', err);
+    }
+    return phrases;
+  }
+
+  /* ==================== 5. LOCAL WHISPERX SERVER CONNECTOR (FORCED ALIGNMENT ±15MS) ==================== */
+  async function transcribeWithLocalWhisperX(composite, opts, setProgress) {
+    const endpoint = (document.getElementById('whisperxUrlInput')?.value || 'http://127.0.0.1:8765/transcribe').trim();
+    const langMode = document.getElementById('subLangSelect')?.value || 'id-mix';
+    setProgress(`🖥️ Mengirim audio ke Lokal WhisperX (${endpoint})...`);
+
+    const wavBlob = encodeFloat32ToWavBlob(composite.data, composite.sampleRate);
+    const form = new FormData();
+    form.append('file', wavBlob, 'audio.wav');
+    if (langMode === 'id-mix' || langMode === 'id-formal') form.append('language', 'id');
+    else if (langMode === 'en-US') form.append('language', 'en');
+
+    let resp;
+    try {
+      resp = await fetch(endpoint, { method: 'POST', body: form });
+    } catch (e) {
+      throw new Error('Server Lokal WhisperX tidak aktif. Jalankan "python veren_whisperx_server.py" dulu di laptop.');
+    }
+
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => '');
+      throw new Error(`WhisperX Server Error (${resp.status}): ${txt.slice(0, 120)}`);
+    }
+
+    const data = await resp.json();
+    const words = Array.isArray(data.words) ? data.words : [];
+    if (!words.length) throw new Error('WhisperX tidak menemukan ucapan pada audio.');
+    return groupWordsIntoReelsPhrases(words, opts.maxWords, opts.cleanFillers);
+  }
+
+  /* ==================== 6. UNIFIED PRECISION AUTO-SUBTITLE ORCHESTRATOR ==================== */
+  let origRunGeminiSubtitle = null;
+
+  async function runPrecisionSubtitleEngine() {
+    saveEnginePrefs();
+    const engine = document.getElementById('subEngineSelect')?.value || 'groq-whisper';
+
+    if (engine === 'gemini') {
+      if (origRunGeminiSubtitle) {
+        await origRunGeminiSubtitle();
+        if (document.getElementById('chkAcousticSnap')?.checked && VEREN.state.phrases.length) {
+          run5msOnsetSnapPro('gemini', true);
+        }
+      }
+      return;
+    }
+
+    if (!VEREN.state.videoClips.length) {
+      VEREN.core.showToast('Tambahkan video ke Timeline terlebih dahulu', 'warn');
+      return;
+    }
+
+    const btn = document.getElementById('btnAiSubtitle');
+    const progEl = document.getElementById('aiSubProgressText');
+    const origLabel = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Sinkronisasi Presisi...';
+
+    const setProgress = (msg) => {
+      if (progEl) {
+        progEl.classList.remove('hidden');
+        progEl.textContent = msg;
+      }
+    };
+
+    try {
+      setProgress('Mengekstrak audio PCM 16kHz dari Timeline...');
+      const composite = VEREN.timeline.getCompositeAudioPCM(16000);
+      if (!composite || composite.duration <= 0.1) {
+        throw new Error('Audio timeline kosong');
+      }
+
+      const opts = {
+        maxWords: parseInt(document.getElementById('subMaxWordsSelect')?.value || '4', 10) || 4,
+        cleanFillers: !!document.getElementById('chkCleanFillers')?.checked,
+        acousticSnap: !!document.getElementById('chkAcousticSnap')?.checked
+      };
+
+      let phrases = [];
+      if (engine === 'groq-whisper' || engine === 'hybrid-groq-gemini') {
+        phrases = await transcribeWithGroqWhisper(composite, opts, setProgress);
+        if (engine === 'hybrid-groq-gemini') {
+          phrases = await refinePhrasesWithGeminiKeepTiming(phrases, setProgress);
+        }
+      } else if (engine === 'whisperx-local') {
+        phrases = await transcribeWithLocalWhisperX(composite, opts, setProgress);
+      }
+
+      if (!phrases.length) {
+        throw new Error('Tidak ada kata yang terdeteksi pada audio');
+      }
+
+      if (opts.acousticSnap && engine !== 'whisperx-local') {
+        setProgress('🎯 Mengunci onset konsonan 5ms PCM...');
+        const env5 = build5msOnsetEnvelope(composite.data, composite.sampleRate);
+        snapWordsWith5msOnset(phrases, env5, 'whisper');
+      }
+
+      VEREN.core.pushUndo(`AI Subtitle (${engine})`);
+      VEREN.state.phrases = phrases;
+      VEREN.ui.selectedPhraseId = phrases[0].id;
+      VEREN.ui.selectedWordIndex = 0;
+
+      VEREN.core.updateEmptyStates();
+      VEREN.subtitles?.renderList?.();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+
+      const totalWords = phrases.reduce((acc, p) => acc + (p.words?.length || 0), 0);
+      VEREN.core.showToast(`🎯 Selesai! ${totalWords} kata (${phrases.length} frasa) tersinkron presisi!`, 'success');
+    } catch (err) {
+      console.error('[VEREN Precision Subtitle]', err);
+      VEREN.core.showToast(err.message || 'Gagal membuat subtitle presisi', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origLabel;
+      if (progEl) progEl.classList.add('hidden');
+    }
+  }
+
+  function run5msOnsetSnapPro(mode = 'whisper', silent = false) {
+    if (!VEREN.state.phrases.length) {
+      if (!silent) VEREN.core.showToast('Belum ada subtitle untuk di-snap', 'warn');
+      return;
+    }
+    if (!VEREN.state.videoClips.length) {
+      if (!silent) VEREN.core.showToast('Belum ada video di Timeline', 'warn');
+      return;
+    }
+    const composite = VEREN.timeline.getCompositeAudioPCM(16000);
+    if (!composite || composite.duration <= 0.1) return;
+
+    if (!silent) VEREN.core.pushUndo('5ms Consonant Onset Snap');
+    const env5 = build5msOnsetEnvelope(composite.data, composite.sampleRate);
+    snapWordsWith5msOnset(VEREN.state.phrases, env5, mode);
+    VEREN.subtitles?.renderList?.();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+    if (!silent) VEREN.core.showToast('🎯 Timing kata dikunci ke onset konsonan 5ms PCM!', 'success');
+  }
+
+  /* ==================== 7. LIVE TAP-TO-SYNC (TEKAN 'T' MENGIKUTI SUARA) ==================== */
+  function ensureTapSyncBar() {
+    let bar = document.getElementById('v204TapSyncBar');
+    if (bar) return bar;
+    bar = document.createElement('div');
+    bar.id = 'v204TapSyncBar';
+    bar.className = 'hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-[68] bg-white/95 backdrop-blur-md border-2 border-pink-300 rounded-2xl shadow-2xl px-4 py-2.5 flex items-center gap-3';
+    bar.innerHTML = `
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-vaccent animate-pulse"></span>
+        <div>
+          <div class="text-[9.5px] font-bold uppercase tracking-wider text-vaccenthover">🥁 Tap-to-Sync Aktif (Tekan T saat kata terdengar)</div>
+          <div class="flex items-center gap-2 mt-0.5">
+            <span id="tapPrevWord" class="text-[11px] text-vmuted line-through"></span>
+            <span id="tapCurrWord" class="text-sm font-extrabold text-vink bg-vblush px-2 py-0.5 rounded-lg border border-pink-300"></span>
+            <span id="tapNextWord" class="text-[11px] text-vmuted"></span>
+          </div>
+        </div>
+      </div>
+      <button type="button" id="btnTapBeatNow" class="px-3.5 py-2 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-extrabold shadow-sm">TAP (T)</button>
+      <button type="button" id="btnStopTapSync" class="px-2.5 py-2 rounded-xl border border-vborder bg-vbg hover:bg-rose-50 text-xs font-bold text-vmuted hover:text-rose-600">Selesai</button>
+    `;
+    document.body.appendChild(bar);
+    bar.querySelector('#btnTapBeatNow').addEventListener('click', stampTapBeat);
+    bar.querySelector('#btnStopTapSync').addEventListener('click', stopTapSync);
+    return bar;
+  }
+
+  function updateTapSyncBarUI() {
+    const bar = ensureTapSyncBar();
+    if (!tapSyncActive) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    const prev = tapWordsFlat[tapCursor - 1]?.word?.text || '';
+    const curr = tapWordsFlat[tapCursor]?.word?.text || 'Selesai!';
+    const next = tapWordsFlat[tapCursor + 1]?.word?.text || '';
+    bar.querySelector('#tapPrevWord').textContent = prev;
+    bar.querySelector('#tapCurrWord').textContent = curr;
+    bar.querySelector('#tapNextWord').textContent = next;
+  }
+
+  function startTapSync() {
+    if (!VEREN.state.phrases.length) {
+      VEREN.core.showToast('Buat atau import subtitle dulu sebelum Tap-to-Sync', 'warn');
+      return;
+    }
+    if (tapSyncActive) {
+      stopTapSync();
+      return;
+    }
+
+    tapWordsFlat = [];
+    VEREN.state.phrases.forEach((p) => {
+      (p.words || []).forEach((w) => tapWordsFlat.push({ phrase: p, word: w }));
+    });
+    if (!tapWordsFlat.length) return;
+
+    // Start from selected phrase or current playhead
+    const selPhrId = VEREN.ui.selectedPhraseId;
+    let startIdx = selPhrId ? tapWordsFlat.findIndex(x => x.phrase.id === selPhrId) : 0;
+    if (startIdx < 0) startIdx = 0;
+
+    VEREN.core.pushUndo('Tap-to-Sync Subtitle');
+    tapCursor = startIdx;
+    tapSyncActive = true;
+
+    const seekStart = Math.max(0, (tapWordsFlat[startIdx].word.start || 0) - 0.6);
+    VEREN.timeline?.seekTo?.(seekStart);
+    updateTapSyncBarUI();
+    VEREN.timeline?.play?.();
+    VEREN.core.showToast('Tekan tombol [T] tepat saat kamu mendengar kata yang disorot!', 'info');
+  }
+
+  function stampTapBeat() {
+    if (!tapSyncActive || tapCursor >= tapWordsFlat.length) {
+      stopTapSync();
+      return;
+    }
+    const nowT = Number((VEREN.ui.playhead || 0).toFixed(3));
+    const entry = tapWordsFlat[tapCursor];
+    const origDur = Math.max(0.12, (entry.word.end || 0) - (entry.word.start || 0));
+
+    // Close previous tapped word cleanly right at nowT
+    if (tapCursor > 0) {
+      const prevEntry = tapWordsFlat[tapCursor - 1];
+      if (nowT > prevEntry.word.start + 0.04) {
+        prevEntry.word.end = Number(Math.min(nowT, prevEntry.word.start + 1.2).toFixed(3));
+        prevEntry.phrase.end = Math.max(...prevEntry.phrase.words.map(w => w.end));
+      }
+    }
+
+    entry.word.start = nowT;
+    entry.word.end = Number((nowT + Math.min(0.65, origDur)).toFixed(3));
+    entry.phrase.start = Math.min(...entry.phrase.words.map(w => w.start));
+    entry.phrase.end = Math.max(...entry.phrase.words.map(w => w.end));
+
+    VEREN.ui.selectedPhraseId = entry.phrase.id;
+    tapCursor++;
+
+    if (tapCursor >= tapWordsFlat.length) {
+      stopTapSync();
+      VEREN.core.showToast('🥁 Tap-to-Sync selesai untuk semua kata!', 'success');
+    } else {
+      updateTapSyncBarUI();
+    }
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+  }
+
+  function stopTapSync() {
+    if (!tapSyncActive) return;
+    tapSyncActive = false;
+    VEREN.timeline?.pause?.();
+    updateTapSyncBarUI();
+    VEREN.subtitles?.renderList?.();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+  }
+
+  /* ==================== 8. WORD-LEVEL DRAGGABLE TIMELINE BLOCKS (ZOOM >= 2X) ==================== */
+  function installWordLevelTimelineEnhancer() {
+    if (!VEREN.timeline?.renderTimeline) return;
+    const prevRenderTimeline = VEREN.timeline.renderTimeline;
+
+    VEREN.timeline.renderTimeline = function () {
+      prevRenderTimeline();
+
+      const pps = VEREN.timeline.getPixelsPerSecond();
+      if (pps < 85) return; // Show phrase blocks when zoomed out; switch to word-level precision blocks when zoomed in!
+
+      const lanesWrap = document.getElementById('trackLanesWrap');
+      const subLane = lanesWrap?.querySelector('.track-row-sub');
+      if (!subLane || !VEREN.state.phrases.length) return;
+
+      subLane.innerHTML = '';
+
+      VEREN.state.phrases.forEach((phrase, pIdx) => {
+        const words = phrase.words || [];
+        words.forEach((word, wIdx) => {
+          const dur = Math.max(0.045, (word.end || 0) - (word.start || 0));
+          const left = (word.start || 0) * pps;
+          const width = Math.max(18, dur * pps);
+          const isSel = VEREN.ui.selectedPhraseId === phrase.id && VEREN.ui.selectedWordIndex === wIdx;
+
+          const el = document.createElement('div');
+          el.className = `v204-word-blk absolute top-1 bottom-1 rounded-md px-1.5 flex items-center select-none cursor-grab active:cursor-grabbing border transition ${
+            isSel
+              ? 'bg-vaccent text-white border-vaccenthover shadow-sm z-20'
+              : (pIdx % 2 === 0
+                  ? 'bg-pink-100 text-vink border-pink-300 hover:border-vaccent'
+                  : 'bg-purple-100 text-vink border-purple-300 hover:border-vaccent')
+          }`;
+          el.style.left = left + 'px';
+          el.style.width = width + 'px';
+          el.title = `"${word.text}" (${word.start.toFixed(2)}s – ${word.end.toFixed(2)}s) · Geser body / pinggir untuk sinkronkan tepat ke puncak gelombang audio`;
+
+          el.innerHTML = `
+            <div class="w-trim-l absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-vaccent/50 z-20"></div>
+            <span class="text-[9.5px] font-bold truncate pointer-events-none mx-0.5">${word.text}</span>
+            <div class="w-trim-r absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-vaccent/50 z-20"></div>
+          `;
+
+          const startWordDrag = (downEv, mode) => {
+            downEv.preventDefault();
+            downEv.stopPropagation();
+            VEREN.ui.selectedPhraseId = phrase.id;
+            VEREN.ui.selectedWordIndex = wIdx;
+
+            const startX = downEv.clientX;
+            const origS = Number(word.start) || 0;
+            const origE = Number(word.end) || (origS + 0.15);
+            const origDur = Math.max(0.045, origE - origS);
+            let pushed = false;
+
+            const badge = document.createElement('div');
+            badge.className = 'fixed pointer-events-none z-[85] px-2 py-0.5 rounded-full bg-vaccent text-white text-[10px] tabular-nums font-bold shadow';
+            document.body.appendChild(badge);
+
+            const onMove = (ev) => {
+              const dx = ev.clientX - startX;
+              if (!pushed && Math.abs(dx) > 2) {
+                VEREN.core.pushUndo(`Geser Timing Kata "${word.text}"`);
+                pushed = true;
+              }
+              const dt = dx / pps;
+              if (mode === 'move') {
+                word.start = Number(Math.max(0, origS + dt).toFixed(3));
+                word.end = Number((word.start + origDur).toFixed(3));
+              } else if (mode === 'left') {
+                word.start = Number(clamp(origS + dt, 0, origE - 0.04).toFixed(3));
+              } else if (mode === 'right') {
+                word.end = Number(Math.max(origS + 0.04, origE + dt).toFixed(3));
+              }
+              phrase.start = Math.min(...phrase.words.map(x => x.start));
+              phrase.end = Math.max(...phrase.words.map(x => x.end));
+
+              el.style.left = (word.start * pps) + 'px';
+              el.style.width = Math.max(18, (word.end - word.start) * pps) + 'px';
+              badge.style.left = (ev.clientX + 10) + 'px';
+              badge.style.top = (ev.clientY - 24) + 'px';
+              badge.textContent = `"${word.text}" ${word.start.toFixed(2)}s – ${word.end.toFixed(2)}s`;
+
+              VEREN.renderer?.renderFrame?.();
+            };
+
+            const onUp = () => {
+              badge.remove();
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              if (!pushed) {
+                VEREN.timeline?.seekTo?.(word.start + 0.01);
+              }
+              VEREN.subtitles?.renderList?.();
+              VEREN.timeline?.renderTimeline?.();
+              VEREN.renderer?.renderFrame?.();
+            };
+
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+          };
+
+          el.querySelector('.w-trim-l').addEventListener('pointerdown', (e) => startWordDrag(e, 'left'));
+          el.querySelector('.w-trim-r').addEventListener('pointerdown', (e) => startWordDrag(e, 'right'));
+          el.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('.w-trim-l, .w-trim-r')) return;
+            startWordDrag(e, 'move');
+          });
+
+          subLane.appendChild(el);
+        });
+      });
+    };
+  }
+
+  /* ==================== 9. INJECT PRECISION CONTROLS INTO TAB 3 (SUBTITLES) ==================== */
+  function upgradeSubtitlesTabUI() {
+    const aiBtn = document.getElementById('btnAiSubtitle');
+    const geminiInp = document.getElementById('geminiApiKey');
+    if (!aiBtn || !geminiInp || document.getElementById('subEngineSelect')) return;
+
+    const aiCard = geminiInp.parentElement;
+    const prefs = loadEnginePrefs();
+    let savedGroqKey = '';
+    try { savedGroqKey = localStorage.getItem(GROQ_KEY_STORAGE) || ''; } catch (e) {}
+
+    // 1. Engine selector + Groq / WhisperX inputs right before #geminiApiKey
+    const engineWrap = document.createElement('div');
+    engineWrap.className = 'space-y-1.5';
+    engineWrap.innerHTML = `
+      <div class="grid grid-cols-[1fr_auto] gap-1.5 items-center">
+        <select id="subEngineSelect" class="w-full text-[11px] font-bold px-2 py-1.5 rounded-xl border border-pink-200 bg-vblushsoft/75 text-vaccenthover outline-none">
+          <option value="groq-whisper">⚡ Groq Whisper (Akurat Per Kata ±40ms)</option>
+          <option value="hybrid-groq-gemini">✨ Hybrid: Groq Timing + Gemini Gaya</option>
+          <option value="gemini">🧠 Gemini Smart-Chunk + 5ms Onset</option>
+          <option value="whisperx-local">🖥️ Lokal WhisperX GPU (Offline ±15ms)</option>
+        </select>
+        <select id="subMaxWordsSelect" title="Maksimal kata per frasa Reels" class="text-[10px] font-bold px-1.5 py-1.5 rounded-xl border border-vborder bg-vbg outline-none">
+          <option value="3">3 kata</option>
+          <option value="4" selected>4 kata</option>
+          <option value="5">5 kata</option>
+        </select>
+      </div>
+
+      <div id="groqConfigBox" class="space-y-1.5">
+        <div class="grid grid-cols-[1fr_auto] gap-1.5">
+          <input id="groqApiKey" type="password" placeholder="Groq API Key (gratis: console.groq.com/keys)..."
+            class="w-full text-xs px-2.5 py-1.5 rounded-xl border border-vborder bg-vbg focus:bg-white focus:border-vaccent outline-none" />
+          <select id="groqModelSelect" class="text-[10px] font-semibold px-1.5 py-1 rounded-xl border border-vborder bg-vbg outline-none">
+            <option value="whisper-large-v3-turbo" selected>v3-turbo</option>
+            <option value="whisper-large-v3">v3-full</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="whisperxConfigBox" class="hidden space-y-1">
+        <input id="whisperxUrlInput" type="text" value="http://127.0.0.1:8765/transcribe"
+          placeholder="http://127.0.0.1:8765/transcribe"
+          class="w-full text-[11px] font-data px-2.5 py-1.5 rounded-xl border border-vborder bg-vbg focus:bg-white focus:border-vaccent outline-none" />
+        <div class="text-[9.5px] font-data text-vmuted px-0.5">
+          Jalankan <code class="bg-vblushsoft px-1 rounded text-vaccenthover">python veren_whisperx_server.py</code> di laptop untuk akurasi phoneme ±15ms offline.
+        </div>
+      </div>
+    `;
+    aiCard.insertBefore(engineWrap, geminiInp);
+
+    const selEng = document.getElementById('subEngineSelect');
+    const selMax = document.getElementById('subMaxWordsSelect');
+    const inpGroq = document.getElementById('groqApiKey');
+    const selGroqMod = document.getElementById('groqModelSelect');
+    const inpWxUrl = document.getElementById('whisperxUrlInput');
+
+    if (prefs.engine) selEng.value = prefs.engine;
+    else selEng.value = savedGroqKey ? 'groq-whisper' : 'groq-whisper';
+    if (prefs.maxWordsPerPhrase) selMax.value = String(prefs.maxWordsPerPhrase);
+    if (savedGroqKey) inpGroq.value = savedGroqKey;
+    if (prefs.groqModel) selGroqMod.value = prefs.groqModel;
+    if (prefs.whisperxUrl) inpWxUrl.value = prefs.whisperxUrl;
+
+    function syncEngineVisibility() {
+      const eng = selEng.value;
+      const showGroq = eng === 'groq-whisper' || eng === 'hybrid-groq-gemini';
+      const showGem = eng === 'gemini' || eng === 'hybrid-groq-gemini';
+      const showWx = eng === 'whisperx-local';
+
+      document.getElementById('groqConfigBox')?.classList.toggle('hidden', !showGroq);
+      geminiInp.classList.toggle('hidden', !showGem);
+      document.getElementById('whisperxConfigBox')?.classList.toggle('hidden', !showWx);
+      saveEnginePrefs();
+    }
+
+    selEng.addEventListener('change', syncEngineVisibility);
+    selMax.addEventListener('change', saveEnginePrefs);
+    inpGroq.addEventListener('change', saveEnginePrefs);
+    selGroqMod.addEventListener('change', saveEnginePrefs);
+    inpWxUrl.addEventListener('change', saveEnginePrefs);
+    syncEngineVisibility();
+
+    // Update badge text on card header
+    const hdrBadge = aiCard.querySelector('h3 span');
+    if (hdrBadge) hdrBadge.textContent = 'Word-Sync Pro';
+
+    // 2. Inject Precision Sync Offset (-40ms), Snappy Attack & Tap-to-Sync card right below AI Subtitle card
+    const syncCard = document.createElement('div');
+    syncCard.id = 'v204PrecisionSyncCard';
+    syncCard.className = 'border border-pink-200 rounded-2xl p-2.5 bg-vblushsoft/45 space-y-2';
+    const curOff = Number(VEREN.state.style?.captionOffsetMs ?? -40);
+    const fmtOff = (ms) => ms === 0 ? '0ms (Tepat)' : (ms < 0 ? `${ms}ms (Lebih Awal)` : `+${ms}ms (Lebih Lambat)`);
+    syncCard.innerHTML = `
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="text-[10.5px] font-bold text-vink">🎯 Presisi Waktu Caption</span>
+        <label class="flex items-center gap-1 text-[10px] font-semibold text-vaccenthover cursor-pointer" title="Opacity teks langsung penuh dalam 55ms pertama">
+          <input id="chkSnappyAttack" type="checkbox" ${VEREN.state.style?.snappyAttack !== false ? 'checked' : ''} class="accent-pink-500 w-3 h-3" />
+          <span>Muncul Instan</span>
+        </label>
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] mb-1">
+          <span class="text-vmuted">Sync Lead-in Offset</span>
+          <span id="valCaptionOffsetMs" class="tabular-nums font-bold text-vaccenthover">${fmtOff(curOff)}</span>
+        </div>
+        <input id="rngCaptionOffsetMs" type="range" min="-200" max="200" step="10" value="${curOff}" class="v-slider" />
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btnStartTapSync" type="button" title="Putar video & tekan tombol T tepat saat kata terdengar"
+          class="flex-1 py-1.5 px-2.5 rounded-xl border border-pink-200 bg-white hover:bg-vblush text-[10.5px] font-bold text-vaccenthover transition">
+          🥁 Tap-to-Sync (Tekan T)
+        </button>
+        <button id="btnResetSyncOffset" type="button" title="Reset offset ke -40ms"
+          class="px-2 py-1.5 rounded-xl border border-vborder bg-white hover:bg-vblushsoft text-[10px] font-semibold text-vmuted">
+          -40ms
+        </button>
+      </div>
+      <div class="text-[9.5px] font-data text-vmuted leading-snug">
+        Audio-Master Sync aktif (~0ms drift). Zoom Timeline ≥ 2x untuk geser tiap kata langsung di atas gelombang suara.
+      </div>
+    `;
+    aiCard.insertAdjacentElement('afterend', syncCard);
+
+    const rngOff = document.getElementById('rngCaptionOffsetMs');
+    const lblOff = document.getElementById('valCaptionOffsetMs');
+    rngOff.addEventListener('input', (e) => {
+      const ms = parseInt(e.target.value, 10) || 0;
+      VEREN.state.style.captionOffsetMs = ms;
+      lblOff.textContent = fmtOff(ms);
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('btnResetSyncOffset').addEventListener('click', () => {
+      VEREN.state.style.captionOffsetMs = -40;
+      rngOff.value = -40;
+      lblOff.textContent = fmtOff(-40);
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('chkSnappyAttack').addEventListener('change', (e) => {
+      VEREN.state.style.snappyAttack = e.target.checked;
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('btnStartTapSync').addEventListener('click', startTapSync);
+
+    // Sync controls when project/preset loaded
+    const origSyncControls = VEREN.core.syncControlsFromState;
+    VEREN.core.syncControlsFromState = function () {
+      origSyncControls();
+      const ms = Number(VEREN.state.style?.captionOffsetMs ?? -40);
+      if (rngOff) rngOff.value = ms;
+      if (lblOff) lblOff.textContent = fmtOff(ms);
+      const chkSn = document.getElementById('chkSnappyAttack');
+      if (chkSn) chkSn.checked = VEREN.state.style?.snappyAttack !== false;
+    };
+
+    // Rewire #btnAiSubtitle and #btnSnapTimingPcm cleanly
+    origRunGeminiSubtitle = VEREN.subtitles?.runAiAutoSubtitle || null;
+    const newAiBtn = aiBtn.cloneNode(true);
+    aiBtn.parentNode.replaceChild(newAiBtn, aiBtn);
+    newAiBtn.addEventListener('click', runPrecisionSubtitleEngine);
+
+    const snapBtn = document.getElementById('btnSnapTimingPcm');
+    if (snapBtn) {
+      const newSnapBtn = snapBtn.cloneNode(true);
+      snapBtn.parentNode.replaceChild(newSnapBtn, snapBtn);
+      newSnapBtn.title = 'Kunci ulang timestamp tiap kata ke onset konsonan 5ms PCM';
+      newSnapBtn.addEventListener('click', () => {
+        const eng = document.getElementById('subEngineSelect')?.value || 'groq-whisper';
+        run5msOnsetSnapPro(eng === 'gemini' ? 'gemini' : 'whisper', false);
+      });
+    }
+
+    if (VEREN.subtitles) {
+      VEREN.subtitles.runAiAutoSubtitle = runPrecisionSubtitleEngine;
+      VEREN.subtitles.snapToPcm = () => run5msOnsetSnapPro('whisper', false);
+      VEREN.subtitles.startTapSync = startTapSync;
+    }
+
+    // Keyboard shortcut 'T' while Tap-to-Sync is active
+    window.addEventListener('keydown', (e) => {
+      if (!tapSyncActive) return;
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        e.stopPropagation();
+        stampTapBeat();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        stopTapSync();
+      }
+    }, true);
+  }
+
+  function initV204() {
+    if (!window.VEREN || window.VEREN._v204Loaded) return;
+    window.VEREN._v204Loaded = true;
+
+    upgradeSubtitlesTabUI();
+    installWordLevelTimelineEnhancer();
+
+    VEREN.sync = {
+      build5msOnsetEnvelope,
+      snapWordsWith5msOnset,
+      run5msOnsetSnapPro,
+      startTapSync,
+      stopTapSync
+    };
+
+    VEREN.version = '2.0.4';
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV204);
+  } else {
+    initV204();
   }
 })();
 </script>

@@ -1,5 +1,5 @@
 {
-  "version": "2.0.2",
+  "version": "2.0.4",
   "entry": "index.html",
-  "notes": "Popup konfirmasi update estetik blush-pink & auto-save/restore proyek + video aktif (anti-hilang progress saat update)."
+  "notes": "Presisi timing caption per kata: Audio-Master Clock Sync (~0ms drift), Groq Whisper native word-timestamps, Hybrid Groq+Gemini, konektor Lokal WhisperX GPU, 5ms Consonant Onset Snap, Sync Lead-in Offset (-40ms) + Muncul Instan, geser kata langsung di timeline, dan Tap-to-Sync (T)."
 }
