@@ -1,0 +1,39 @@
+name: Build VEREN Installer (.exe)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Simpan alamat repo otomatis
+        shell: pwsh
+        run: Set-Content -Path "shell/repo.txt" -Value "${{ github.repository }}" -NoNewline
+
+      - name: Compile VEREN Shell
+        shell: pwsh
+        run: dotnet publish shell/VerenShell.csproj -c Release -r win-x64 --self-contained true -o shell/publish
+
+      - name: Buat Installer VEREN-Setup.exe
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "shell\installer.iss"
+
+      - name: Upload VEREN-Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: VEREN-Setup-Installer
+          path: dist/VEREN-Setup.exe
