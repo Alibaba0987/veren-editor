@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "entry": "index.html",
-  "notes": "Hapus semua layer timeline, Cut tombol B & re-extend klip, Video Overlay tumpuk, Teks Manual editable, Clean Playback tanpa textbox, Gradient pelindung teks, dan Save/Open (Ctrl+S/Ctrl+O) ala software desktop."
+  "notes": "Auto-Cut manual lewat tombol Set Cut (pilih CUT/KEEP dulu), fix playback kedip di frame cut (A/B pre-cue + frame hold), kecepatan & smooth glide transisi caption, font lokal laptop non-Microsoft dengan live preview kata, dan Merge/Split kata jadi 1 tampilan efek."
 }

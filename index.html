@@ -610,10 +610,31 @@
               <div class="flex justify-between text-[11px] mb-1"><span class="text-vmuted">Speech Padding</span><span id="valSpeechPad" class="tabular-nums font-semibold">0.08s</span></div>
               <input id="rngSpeechPad" type="range" min="0.00" max="0.25" step="0.01" value="0.08" class="v-slider" />
             </div>
-            <button id="btnReanalyzePcm" type="button"
-              class="w-full py-2 rounded-xl bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-xs font-semibold transition">
-              Re-Analyze Audio PCM
-            </button>
+            <div class="flex gap-1.5">
+              <button id="btnReanalyzePcm" type="button"
+                class="flex-1 py-2 px-3 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold shadow-sm transition">
+                🔍 Set Cut — Deteksi Silence
+              </button>
+              <button id="btnClearSilences" type="button" title="Bersihkan semua tanda CUT/KEEP"
+                class="px-2.5 py-2 rounded-xl border border-vborder bg-white hover:bg-rose-50 hover:text-rose-600 text-[11px] font-semibold text-vmuted transition">
+                Reset
+              </button>
+            </div>
+            <div id="autoCutStepHint" class="text-[10px] font-data text-vmuted bg-vblushsoft/70 border border-vborder rounded-xl px-2.5 py-1.5">
+              1. Klik <strong>Set Cut</strong> → 2. Pilih <strong>CUT / KEEP</strong> → 3. Klik <strong>Apply Cut</strong>.
+            </div>
+          </div>
+
+          <!-- Daftar Segmen Silence (Pilih CUT / KEEP sebelum Apply Cut) -->
+          <div id="silenceListCard" class="hidden border border-vborder rounded-2xl p-2.5 bg-white space-y-2">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-bold text-vink">Pilih Area Cut / Keep</span>
+              <div class="flex items-center gap-1">
+                <button id="btnAllSilenceCut" type="button" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200 text-[9.5px] font-bold hover:bg-rose-100">Semua Cut</button>
+                <button id="btnAllSilenceKeep" type="button" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9.5px] font-bold hover:bg-emerald-100">Semua Keep</button>
+              </div>
+            </div>
+            <div id="silenceSegmentList" class="max-h-44 overflow-y-auto space-y-1 pr-0.5"></div>
           </div>
 
           <!-- 4 Real-Time Stat Cards -->
@@ -852,6 +873,21 @@
                   <option value="grain">Grain Blur</option>
                 </select>
               </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-vmuted">Kecepatan Pergeseran Teks</span>
+                <span id="valTransSpeed" class="tabular-nums font-semibold">0.38s · Halus</span>
+              </div>
+              <input id="rngTransSpeed" type="range" min="0.10" max="0.85" step="0.02" value="0.38" class="v-slider" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-vmuted mb-1">Gaya Pergeseran Layout Kata</label>
+              <select id="selLayoutGlide" class="w-full text-xs px-2 py-1.5 rounded-lg border border-vborder bg-vbg outline-none">
+                <option value="smooth" selected>Halus (Smooth Glide — Anti Tek-Tek)</option>
+                <option value="fixed">Tetap (Posisi Stabil Tanpa Geser)</option>
+                <option value="instant">Cepat (Klasik Seketika)</option>
+              </select>
             </div>
             <div>
               <div class="flex justify-between text-[11px] mb-1"><span class="text-vmuted">Blur FX Intensity</span><span id="valBlurIntensity" class="tabular-nums font-semibold">55%</span></div>
@@ -1355,6 +1391,7 @@
           vignette: 0
         },
         autoCut: {
+          armed: false,
           liveSkip: true,
           thresholdDb: -32,
           minSilence: 0.35,
@@ -1374,6 +1411,8 @@
           dynamicSize: 55,
           fontScale: 1.0,
           transition: 'popup',
+          transitionDuration: 0.38,
+          layoutGlide: 'smooth',
           blurFx: 'partial',
           blurIntensity: 55,
           textColor: '#FFFFFF',
@@ -1413,6 +1452,7 @@
     const listeners = {};
     const runtime = {
       mediaElements: new Map(),
+      standbyMediaElements: new Map(),
       overlayVideoElements: new Map(),
       audioBuffers: new Map(),
       bgmElement: null,
@@ -1878,6 +1918,11 @@
       setVal('rngFontScale', Math.round(s.style.fontScale * 100));
       setTxt('valFontScale', Math.round(s.style.fontScale * 100) + '%');
       setVal('selTransition', s.style.transition);
+      const tDur = Number(s.style.transitionDuration) || 0.38;
+      setVal('rngTransSpeed', tDur);
+      const tLabel = tDur <= 0.18 ? 'Cepat' : (tDur <= 0.45 ? 'Halus' : 'Sangat Lembut');
+      setTxt('valTransSpeed', `${tDur.toFixed(2)}s · ${tLabel}`);
+      setVal('selLayoutGlide', s.style.layoutGlide || 'smooth');
       setVal('selBlurFx', s.style.blurFx);
       setVal('rngBlurIntensity', s.style.blurIntensity);
       setTxt('valBlurIntensity', s.style.blurIntensity + '%');
@@ -2793,7 +2838,7 @@
       VEREN.ui.selectedClipId = lastInsertedId;
 
       rebuildCompositeWaveform();
-      if (VEREN.autocut?.analyze) VEREN.autocut.analyze();
+      if (VEREN.state.autoCut?.armed && VEREN.autocut?.analyze) VEREN.autocut.analyze(); else VEREN.autocut?.updateStats?.();
       VEREN.core.updateEmptyStates();
       renderTimeline();
       renderPreview();
@@ -2845,7 +2890,7 @@
       VEREN.ui.selectedClipId = null;
 
       rebuildCompositeWaveform();
-      if (VEREN.autocut?.analyze) VEREN.autocut.analyze();
+      if (VEREN.state.autoCut?.armed && VEREN.autocut?.analyze) VEREN.autocut.analyze(); else VEREN.autocut?.updateStats?.();
       VEREN.core.updateEmptyStates();
       renderTimeline();
       renderPreview();
@@ -2862,7 +2907,7 @@
         cursor += Math.max(0.05, c.srcEnd - c.srcStart);
       }
       rebuildCompositeWaveform();
-      if (VEREN.autocut?.analyze) VEREN.autocut.analyze();
+      if (VEREN.state.autoCut?.armed && VEREN.autocut?.analyze) VEREN.autocut.analyze(); else VEREN.autocut?.updateStats?.();
       renderTimeline();
       renderPreview();
       VEREN.core.showToast('Semua celah kosong dirapatkan', 'success');
@@ -2870,10 +2915,21 @@
 
     /* ==================== 4. COMPOSITE WAVEFORM & AUDIO PCM HELPER ==================== */
     function getActiveClipAt(t) {
-      for (const c of VEREN.state.videoClips) {
+      const clips = VEREN.state.videoClips;
+      for (let i = 0; i < clips.length; i++) {
+        const c = clips[i];
         const dur = Math.max(0, c.srcEnd - c.srcStart);
         if (t >= c.timelineStart && t < c.timelineStart + dur) {
-          return { clip: c, srcTime: c.srcStart + (t - c.timelineStart) };
+          return { clip: c, srcTime: c.srcStart + (t - c.timelineStart), index: i };
+        }
+      }
+      // Epsilon fallback for floating-point boundaries right after Cut / Apply Cut
+      for (let i = 0; i < clips.length; i++) {
+        const c = clips[i];
+        const dur = Math.max(0, c.srcEnd - c.srcStart);
+        if (dur > 0 && t >= c.timelineStart - 0.008 && t <= c.timelineStart + dur + 0.008) {
+          const local = VEREN.core.clamp(t - c.timelineStart, 0, Math.max(0, dur - 0.001));
+          return { clip: c, srcTime: c.srcStart + local, index: i };
         }
       }
       return null;
@@ -3488,7 +3544,7 @@
         window.removeEventListener('pointerup', onUp);
         if (pushed) {
           rebuildCompositeWaveform();
-          if (VEREN.autocut?.analyze) VEREN.autocut.analyze();
+          if (VEREN.state.autoCut?.armed && VEREN.autocut?.analyze) VEREN.autocut.analyze(); else VEREN.autocut?.updateStats?.();
           renderTimeline();
         }
       }
@@ -3568,7 +3624,7 @@
             });
             VEREN.state.videoClips = others;
             rebuildCompositeWaveform();
-            if (VEREN.autocut?.analyze) VEREN.autocut.analyze();
+            if (VEREN.state.autoCut?.armed && VEREN.autocut?.analyze) VEREN.autocut.analyze(); else VEREN.autocut?.updateStats?.();
             VEREN.core.showToast('Urutan klip diperbarui');
           }
         }
@@ -3732,10 +3788,23 @@
       const filterStr = `brightness(${col.brightness}%) contrast(${col.contrast}%) saturate(${col.saturation}%)`;
       ctx.filter = filterStr;
 
+      const isPreviewDraw = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas');
       const vidEl = VEREN.runtime.mediaElements.get(active.clip.mediaId);
-      if (vidEl && vidEl.readyState >= 2) {
-        const vw = vidEl.videoWidth || cw;
-        const vh = vidEl.videoHeight || ch;
+      const mediaMeta = VEREN.state.mediaBin.find(m => m.id === active.clip.mediaId);
+      const isTrulyMissing = !vidEl || !!mediaMeta?.missing;
+
+      // Pick best ready deck (primary or standby if primary is mid-seek)
+      let drawVid = vidEl;
+      if (isPreviewDraw && vidEl && (vidEl.readyState < 2 || vidEl.seeking)) {
+        const standby = VEREN.runtime.standbyMediaElements?.get(active.clip.mediaId);
+        if (standby && standby.readyState >= 2 && !standby.seeking && Math.abs((standby.currentTime || 0) - active.srcTime) < 0.35) {
+          drawVid = standby;
+        }
+      }
+
+      if (drawVid && drawVid.readyState >= 2 && (!isPreviewDraw || !drawVid.seeking)) {
+        const vw = drawVid.videoWidth || cw;
+        const vh = drawVid.videoHeight || ch;
         const baseScale = f.mode === 'contain'
           ? Math.min(cw / vw, ch / vh)
           : Math.max(cw / vw, ch / vh);
@@ -3745,7 +3814,37 @@
         const drawH = vh * finalScale;
         const dx = (cw - drawW) / 2 + (f.panX / 100) * cw;
         const dy = (ch - drawH) / 2 + (f.panY / 100) * ch;
-        ctx.drawImage(vidEl, dx, dy, drawW, drawH);
+        ctx.drawImage(drawVid, dx, dy, drawW, drawH);
+
+        // Cache last clean video frame for zero-flicker frame hold during cut seeks
+        if (isPreviewDraw) {
+          if (!VEREN.runtime._lastFrameCanvas) VEREN.runtime._lastFrameCanvas = document.createElement('canvas');
+          const hc = VEREN.runtime._lastFrameCanvas;
+          if (hc.width !== cw || hc.height !== ch) { hc.width = cw; hc.height = ch; }
+          const hctx = hc.getContext('2d');
+          hctx.save();
+          hctx.filter = filterStr;
+          hctx.fillStyle = '#120E14';
+          hctx.fillRect(0, 0, cw, ch);
+          hctx.drawImage(drawVid, dx, dy, drawW, drawH);
+          hctx.restore();
+          VEREN.runtime._hasLastFrame = true;
+        }
+      } else if (!isTrulyMissing && isPreviewDraw && VEREN.runtime._hasLastFrame && VEREN.runtime._lastFrameCanvas) {
+        // Hold last valid frame seamlessly for 1-2 frames while decoder settles across jump-cut (NO black/offline blink!)
+        ctx.filter = 'none';
+        ctx.drawImage(VEREN.runtime._lastFrameCanvas, 0, 0, cw, ch);
+      } else if (!isTrulyMissing && drawVid && drawVid.readyState >= 1) {
+        const vw = drawVid.videoWidth || cw;
+        const vh = drawVid.videoHeight || ch;
+        const baseScale = f.mode === 'contain' ? Math.min(cw / vw, ch / vh) : Math.max(cw / vw, ch / vh);
+        const clipZoomMul = Number(active.clip.punchScale) || 1.0;
+        const finalScale = baseScale * (f.scale / 100) * clipZoomMul;
+        const drawW = vw * finalScale;
+        const drawH = vh * finalScale;
+        const dx = (cw - drawW) / 2 + (f.panX / 100) * cw;
+        const dy = (ch - drawH) / 2 + (f.panY / 100) * ch;
+        try { ctx.drawImage(drawVid, dx, dy, drawW, drawH); } catch (e) {}
       } else if (VEREN.runtime.sampleMode || active.clip.mediaId.startsWith('sample_')) {
         const clipZoomMul = Number(active.clip.punchScale) || 1.0;
         if (Math.abs(clipZoomMul - 1.0) > 0.005) {
@@ -3798,8 +3897,83 @@
     }
 
     /* ==================== 9. PLAYBACK ENGINE & AUDIO SYNC ==================== */
+    let lastSyncedClipId = null;
+    let lastPrecuedKey = '';
+
+    function getOrCreateStandbyDeck(mediaId) {
+      const primary = VEREN.runtime.mediaElements.get(mediaId);
+      if (!primary || !primary.src) return null;
+      let standby = VEREN.runtime.standbyMediaElements.get(mediaId);
+      if (!standby || standby.src !== primary.src) {
+        standby = document.createElement('video');
+        standby.src = primary.src;
+        standby.preload = 'auto';
+        standby.playsInline = true;
+        standby.muted = true;
+        standby.crossOrigin = 'anonymous';
+        VEREN.runtime.standbyMediaElements.set(mediaId, standby);
+      }
+      return standby;
+    }
+
+    function swapMediaDecks(mediaId) {
+      const primary = VEREN.runtime.mediaElements.get(mediaId);
+      const standby = VEREN.runtime.standbyMediaElements.get(mediaId);
+      if (!primary || !standby) return primary;
+      try { if (!primary.paused) primary.pause(); } catch (e) {}
+      primary.muted = true;
+      VEREN.runtime.mediaElements.set(mediaId, standby);
+      VEREN.runtime.standbyMediaElements.set(mediaId, primary);
+      return standby;
+    }
+
+    function precueNextClipDeck(active, currentTime) {
+      if (!active || !VEREN.state.videoClips.length) return;
+      const clips = VEREN.state.videoClips;
+      const curClip = active.clip;
+      const curEnd = curClip.timelineStart + Math.max(0, curClip.srcEnd - curClip.srcStart);
+      const timeToCut = curEnd - currentTime;
+      if (timeToCut > 2.8 || timeToCut < 0.02) return;
+
+      // Find next clip starting at or right after curEnd
+      let nextClip = null;
+      for (let i = 0; i < clips.length; i++) {
+        if (clips[i].id === curClip.id) continue;
+        if (clips[i].timelineStart >= curEnd - 0.05) {
+          if (!nextClip || clips[i].timelineStart < nextClip.timelineStart) {
+            nextClip = clips[i];
+          }
+        }
+      }
+      if (!nextClip) return;
+
+      const isSameMedia = nextClip.mediaId === curClip.mediaId;
+      const isContinuous = isSameMedia && Math.abs(nextClip.srcStart - curClip.srcEnd) < 0.04;
+      if (isContinuous) return; // Seamless split without silence removed — no pre-cue needed!
+
+      const cueKey = `${nextClip.id}@${nextClip.srcStart.toFixed(3)}`;
+      if (lastPrecuedKey === cueKey) return;
+      lastPrecuedKey = cueKey;
+
+      const deck = isSameMedia
+        ? getOrCreateStandbyDeck(nextClip.mediaId)
+        : VEREN.runtime.mediaElements.get(nextClip.mediaId);
+      if (!deck) return;
+
+      try {
+        if (!deck.paused) deck.pause();
+        deck.muted = true;
+        if (Math.abs((deck.currentTime || 0) - nextClip.srcStart) > 0.03) {
+          deck.currentTime = Math.max(0, nextClip.srcStart);
+        }
+      } catch (e) {}
+    }
+
     function pauseAllMediaElements() {
       VEREN.runtime.mediaElements.forEach((v) => {
+        try { if (!v.paused) v.pause(); } catch (e) {}
+      });
+      VEREN.runtime.standbyMediaElements.forEach((v) => {
         try { if (!v.paused) v.pause(); } catch (e) {}
       });
       if (VEREN.runtime.bgmElement) {
@@ -3818,9 +3992,26 @@
           try { if (!v.paused) v.pause(); } catch (e) {}
         }
       });
+      VEREN.runtime.standbyMediaElements.forEach((v) => {
+        try { if (!v.paused) v.pause(); } catch (e) {}
+      });
 
       if (active) {
-        const vid = VEREN.runtime.mediaElements.get(active.clip.mediaId);
+        const switchedClip = lastSyncedClipId !== active.clip.id;
+        let vid = VEREN.runtime.mediaElements.get(active.clip.mediaId);
+
+        // If we just crossed a cut into a new clip, instantly swap to pre-cued standby deck if ready!
+        if (playing && switchedClip && vid) {
+          const primaryDrift = Math.abs((vid.currentTime || 0) - active.srcTime);
+          if (primaryDrift > 0.12) {
+            const standby = VEREN.runtime.standbyMediaElements.get(active.clip.mediaId);
+            if (standby && standby.readyState >= 2 && Math.abs((standby.currentTime || 0) - active.srcTime) < 0.25) {
+              vid = swapMediaDecks(active.clip.mediaId);
+            }
+          }
+        }
+        lastSyncedClipId = active.clip.id;
+
         if (vid) {
           activeVideoEl = vid;
           vid.muted = !!VEREN.state.muteVoice;
@@ -3829,7 +4020,8 @@
             try { vid.playbackRate = rate; } catch (e) {}
           }
           const drift = Math.abs((vid.currentTime || 0) - active.srcTime);
-          if (!playing || drift > 0.14 * rate) {
+          const maxDrift = switchedClip ? 0.12 * rate : 0.24 * rate;
+          if (!playing || drift > maxDrift) {
             try { vid.currentTime = active.srcTime; } catch (e) {}
           }
           if (playing && vid.paused) {
@@ -3838,8 +4030,10 @@
             vid.pause();
           }
         }
+        if (playing) precueNextClipDeck(active, t);
       } else {
         activeVideoEl = null;
+        lastSyncedClipId = null;
       }
 
       // BGM Sync + Auto-Ducking
@@ -4097,7 +4291,7 @@
       VEREN.core.syncControlsFromState();
       renderMediaBin();
       rebuildCompositeWaveform();
-      if (VEREN.autocut?.analyze) VEREN.autocut.analyze();
+      if (VEREN.state.autoCut?.armed && VEREN.autocut?.analyze) VEREN.autocut.analyze(); else VEREN.autocut?.updateStats?.();
       if (VEREN.subtitles?.renderList) VEREN.subtitles.renderList();
       VEREN.core.updateEmptyStates();
       renderTimeline();
@@ -4129,7 +4323,7 @@
             await importVideoFile(file, relinkTargetMediaId);
             renderMediaBin();
             rebuildCompositeWaveform();
-            if (VEREN.autocut?.analyze) VEREN.autocut.analyze();
+            if (VEREN.state.autoCut?.armed && VEREN.autocut?.analyze) VEREN.autocut.analyze(); else VEREN.autocut?.updateStats?.();
             renderTimeline();
             renderPreview();
             VEREN.core.showToast(`Media berhasil di-relink: ${file.name}`, 'success');
@@ -4389,9 +4583,64 @@
       }
 
       VEREN.state.silences = detected;
+      VEREN.state.autoCut.armed = true;
       updateAutoCutStats();
+      renderSilenceSegmentList();
       if (VEREN.timeline?.renderTimeline) VEREN.timeline.renderTimeline();
       return detected;
+    }
+
+    function renderSilenceSegmentList() {
+      const card = document.getElementById('silenceListCard');
+      const listEl = document.getElementById('silenceSegmentList');
+      const hint = document.getElementById('autoCutStepHint');
+      const sils = VEREN.state.silences || [];
+
+      if (hint) {
+        if (!VEREN.state.autoCut?.armed && !sils.length) {
+          hint.innerHTML = '1. Klik <strong>Set Cut</strong> → 2. Pilih <strong>CUT / KEEP</strong> → 3. Klik <strong>Apply Cut</strong>.';
+        } else if (sils.length) {
+          const cutCnt = sils.filter(s => s.cut).length;
+          hint.innerHTML = `Terdeteksi <strong>${sils.length}</strong> area hening (<strong>${cutCnt} CUT</strong>, ${sils.length - cutCnt} KEEP). Pilih di bawah atau klik blok di Timeline, lalu klik <strong>Apply Cut</strong>.`;
+        } else {
+          hint.innerHTML = 'Tidak ada area hening yang terdeteksi di threshold saat ini. Coba naikkan <strong>Silence Threshold</strong> (misal -28 dB).';
+        }
+      }
+
+      if (!card || !listEl) return;
+      card.classList.toggle('hidden', !sils.length);
+      listEl.innerHTML = '';
+
+      sils.forEach((sil, idx) => {
+        const dur = Math.max(0, sil.end - sil.start);
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border border-vborder bg-vbg hover:border-pink-300 transition cursor-pointer';
+        row.innerHTML = `
+          <div class="text-[10px] tabular-nums text-vink truncate">
+            <span class="font-bold text-vmuted">#${idx + 1}</span>
+            ${VEREN.core.formatTimecode(sil.start)} – ${VEREN.core.formatTimecode(sil.end)}
+            <span class="text-vmuted">(${dur.toFixed(2)}s)</span>
+          </div>
+          <button type="button" class="btn-tog-sil px-2 py-0.5 rounded-md text-[9.5px] font-bold border transition ${
+            sil.cut
+              ? 'bg-rose-500 text-white border-rose-600 hover:bg-rose-600'
+              : 'bg-emerald-500 text-white border-emerald-600 hover:bg-emerald-600'
+          }">${sil.cut ? 'CUT' : 'KEEP'}</button>
+        `;
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('.btn-tog-sil')) return;
+          VEREN.timeline?.seekTo?.(Math.max(0, sil.start - 0.15));
+        });
+        row.querySelector('.btn-tog-sil').addEventListener('click', (e) => {
+          e.stopPropagation();
+          VEREN.core.pushUndo('Toggle Cut/Keep');
+          sil.cut = !sil.cut;
+          updateAutoCutStats();
+          renderSilenceSegmentList();
+          VEREN.timeline?.renderTimeline?.();
+        });
+        listEl.appendChild(row);
+      });
     }
 
     function getKeepSegments(respectLiveSkip = false) {
@@ -4463,6 +4712,7 @@
       if (elEff) elEff.textContent = formatStatClock(effective);
       if (elSaved) elSaved.textContent = `${saved.toFixed(1)}s (${pct}%)`;
       if (elCuts) elCuts.textContent = String(activeCuts.length);
+      renderSilenceSegmentList();
     }
 
     /* ==================== 2. DESTRUCTIVE "APPLY CUT — HAPUS AREA SILENCE" ==================== */
@@ -4530,12 +4780,14 @@
           const newStart = compactCursor;
           const newEnd = compactCursor + segDur;
 
+          const exactSrcStart = clip.srcStart + srcOffset;
+          const exactSrcEnd = exactSrcStart + segDur;
           newClips.push({
             id: VEREN.core.uid('clip'),
             mediaId: clip.mediaId,
-            timelineStart: Number(newStart.toFixed(4)),
-            srcStart: Number((clip.srcStart + srcOffset).toFixed(4)),
-            srcEnd: Number((clip.srcStart + srcOffset + segDur).toFixed(4))
+            timelineStart: newStart,
+            srcStart: exactSrcStart,
+            srcEnd: exactSrcEnd
           });
 
           keptMap.push({
@@ -4599,6 +4851,7 @@
       VEREN.state.videoClips = newClips;
       VEREN.state.phrases = remappedPhrases;
       VEREN.state.silences = [];
+      VEREN.state.autoCut.armed = false;
       VEREN.ui.selectedClipId = newClips[0]?.id || null;
       VEREN.ui.playhead = VEREN.core.clamp(mapOldTimeToNew(VEREN.ui.playhead), 0, Math.max(0, compactCursor - 0.01));
 
@@ -5535,6 +5788,70 @@
       if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
+    function mergeWordWithNext(phraseIdx, wordIdx) {
+      const phrase = VEREN.state.phrases[phraseIdx];
+      if (!phrase || !Array.isArray(phrase.words)) return;
+      if (wordIdx < 0 || wordIdx >= phrase.words.length - 1) {
+        VEREN.core.showToast('Pilih kata selain kata terakhir untuk digabung', 'warn');
+        return;
+      }
+      VEREN.core.pushUndo('Gabung 2 Kata Jadi 1 Tampilan');
+      const w1 = phrase.words[wordIdx];
+      const w2 = phrase.words[wordIdx + 1];
+      w1.text = `${String(w1.text || '').trim()} ${String(w2.text || '').trim()}`.trim();
+      w1.end = Math.max(Number(w1.end) || 0, Number(w2.end) || 0);
+      if ((!w1.tag || w1.tag === 'normal') && w2.tag && w2.tag !== 'normal') {
+        w1.tag = w2.tag;
+      }
+      phrase.words.splice(wordIdx + 1, 1);
+      phrase.start = Math.min(...phrase.words.map(x => x.start));
+      phrase.end = Math.max(...phrase.words.map(x => x.end));
+      VEREN.ui.selectedPhraseId = phrase.id;
+      VEREN.ui.selectedWordIndex = wordIdx;
+      renderSubtitleList();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+      VEREN.core.showToast(`Digabung jadi 1 tampilan: "${w1.text}"`, 'success');
+    }
+
+    function splitWordToken(phraseIdx, wordIdx) {
+      const phrase = VEREN.state.phrases[phraseIdx];
+      if (!phrase || !Array.isArray(phrase.words)) return;
+      const w = phrase.words[wordIdx];
+      if (!w) return;
+      const parts = String(w.text || '').trim().split(/\s+/).filter(Boolean);
+      if (parts.length < 2) {
+        VEREN.core.showToast('Kata ini hanya 1 kata (tidak ada spasi untuk dipisah)', 'warn');
+        return;
+      }
+      VEREN.core.pushUndo('Pisah Kata Menjadi Terpisah');
+      const totalChars = Math.max(1, parts.reduce((acc, s) => acc + Math.max(2, s.length), 0));
+      const totalDur = Math.max(0.10, (Number(w.end) || 0) - (Number(w.start) || 0));
+      let cursor = Number(w.start) || 0;
+      const newWords = parts.map((part, i) => {
+        const share = Math.max(2, part.length) / totalChars;
+        const d = Math.max(0.05, totalDur * share);
+        const st = cursor;
+        const en = i === parts.length - 1 ? Math.max(st + 0.05, Number(w.end) || (st + d)) : Math.min(Number(w.end) || (st + d), st + d);
+        cursor = en;
+        return {
+          text: part,
+          start: Number(st.toFixed(3)),
+          end: Number(en.toFixed(3)),
+          tag: i === 0 ? (w.tag || 'normal') : 'normal'
+        };
+      });
+      phrase.words.splice(wordIdx, 1, ...newWords);
+      phrase.start = Math.min(...phrase.words.map(x => x.start));
+      phrase.end = Math.max(...phrase.words.map(x => x.end));
+      VEREN.ui.selectedPhraseId = phrase.id;
+      VEREN.ui.selectedWordIndex = wordIdx;
+      renderSubtitleList();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+      VEREN.core.showToast(`Dipisah menjadi ${newWords.length} kata terpisah`, 'success');
+    }
+
     function addPhraseAtPlayhead() {
       VEREN.core.pushUndo('Tambah Frasa');
       const start = Number((VEREN.ui.playhead || 0).toFixed(2));
@@ -5718,6 +6035,9 @@
             const activeTag = WORD_TAGS.includes(activeWord.tag) ? activeWord.tag : 'normal';
             const stylePicker = document.createElement('div');
             stylePicker.className = 'mt-2.5 p-2 rounded-xl bg-white border border-pink-200 space-y-1.5';
+            const canMergeNext = activeWordIdx < wordsArr.length - 1;
+            const canSplitTok = String(activeWord.text || '').trim().split(/\s+/).filter(Boolean).length >= 2;
+            const canSplitPhr = activeWordIdx > 0;
             stylePicker.innerHTML = `
               <div class="flex items-center justify-between gap-2">
                 <div class="text-[10px] font-bold text-vink truncate">
@@ -5727,9 +6047,32 @@
                   Semua Normal
                 </button>
               </div>
+              <div class="flex flex-wrap gap-1 pt-0.5">
+                <button type="button" class="btn-merge-active-word px-2 py-0.5 rounded-lg border border-pink-200 bg-vblushsoft hover:bg-vblush text-[10px] font-bold text-vaccenthover disabled:opacity-35 transition" ${canMergeNext ? '' : 'disabled'} title="Gabungkan kata ini dengan kata berikutnya jadi 1 efek (misal 1 lingkaran merah)">
+                  🔗 Gabung + Kata Berikutnya
+                </button>
+                <button type="button" class="btn-split-active-word px-2 py-0.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700 disabled:opacity-35 transition" ${canSplitTok ? '' : 'disabled'} title="Pisah gabungan kata menjadi kata-kata terpisah">
+                  ⫶ Pisah Kata
+                </button>
+                <button type="button" class="btn-split-active-phrase px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-semibold text-vink disabled:opacity-35 transition" ${canSplitPhr ? '' : 'disabled'} title="Pecah frasa menjadi 2 frasa terpisah mulai kata ini">
+                  ✂ Pecah Frasa
+                </button>
+              </div>
               <div class="flex flex-wrap gap-1" id="wordStyleBtnGrid"></div>
             `;
             stylePicker.querySelector('#lblActiveWordText').textContent = `"${activeWord.text}"`;
+            stylePicker.querySelector('.btn-merge-active-word')?.addEventListener('click', (e) => {
+              e.stopPropagation();
+              mergeWordWithNext(pIdx, activeWordIdx);
+            });
+            stylePicker.querySelector('.btn-split-active-word')?.addEventListener('click', (e) => {
+              e.stopPropagation();
+              splitWordToken(pIdx, activeWordIdx);
+            });
+            stylePicker.querySelector('.btn-split-active-phrase')?.addEventListener('click', (e) => {
+              e.stopPropagation();
+              VEREN.booster?.splitPhraseAtWord?.(pIdx, activeWordIdx);
+            });
 
             stylePicker.querySelector('.btn-reset-phrase-normal').addEventListener('click', (e) => {
               e.stopPropagation();
@@ -5769,17 +6112,20 @@
           editorWrap.className = 'mt-2.5 pt-2 border-t border-vborder space-y-1.5';
 
           wordsArr.forEach((w, wIdx) => {
+            const rowHasMulti = String(w.text || '').trim().split(/\s+/).filter(Boolean).length >= 2;
             const row = document.createElement('div');
-            row.className = `grid grid-cols-[1fr_48px_48px_72px_18px_18px] gap-1 items-center rounded-lg px-0.5 ${
+            row.className = `grid grid-cols-[1fr_44px_44px_64px_16px_16px_16px_16px] gap-1 items-center rounded-lg px-0.5 ${
               wIdx === activeWordIdx ? 'bg-vblush/40' : ''
             }`;
             row.innerHTML = `
               <input type="text" class="inp-w-text text-[11px] px-1.5 py-1 rounded-lg border border-vborder bg-white outline-none focus:border-vaccent" />
-              <input type="number" step="0.05" min="0" value="${Number(w.start).toFixed(2)}" title="Start kata" class="inp-w-start text-[10px] tabular-nums px-1 py-1 rounded-lg border border-vborder bg-white text-center outline-none focus:border-vaccent" />
-              <input type="number" step="0.05" min="0" value="${Number(w.end).toFixed(2)}" title="End kata" class="inp-w-end text-[10px] tabular-nums px-1 py-1 rounded-lg border border-vborder bg-white text-center outline-none focus:border-vaccent" />
-              <select class="sel-w-tag text-[10px] px-1 py-1 rounded-lg border border-vborder bg-white outline-none">
+              <input type="number" step="0.05" min="0" value="${Number(w.start).toFixed(2)}" title="Start kata" class="inp-w-start text-[10px] tabular-nums px-0.5 py-1 rounded-lg border border-vborder bg-white text-center outline-none focus:border-vaccent" />
+              <input type="number" step="0.05" min="0" value="${Number(w.end).toFixed(2)}" title="End kata" class="inp-w-end text-[10px] tabular-nums px-0.5 py-1 rounded-lg border border-vborder bg-white text-center outline-none focus:border-vaccent" />
+              <select class="sel-w-tag text-[9.5px] px-0.5 py-1 rounded-lg border border-vborder bg-white outline-none">
                 ${WORD_TAGS.map(t => `<option value="${t}" ${w.tag === t ? 'selected' : ''}>${TAG_META[t].label}</option>`).join('')}
               </select>
+              <button type="button" class="btn-merge-word text-[10px] text-vmuted hover:text-vaccent ${wIdx >= wordsArr.length - 1 ? 'opacity-20 pointer-events-none' : ''}" title="Gabung dengan kata berikutnya (1 tampilan)">🔗</button>
+              <button type="button" class="btn-split-token text-[10px] text-vmuted hover:text-sky-600 ${rowHasMulti ? '' : 'opacity-20 pointer-events-none'}" title="Pisah gabungan kata menjadi terpisah">⫶</button>
               <button type="button" class="btn-split-word text-[10px] text-vmuted hover:text-vaccent ${wIdx === 0 ? 'opacity-20 pointer-events-none' : ''}" title="Pecah frasa mulai kata ini">✂</button>
               <button type="button" class="btn-del-word text-[10px] text-vmuted hover:text-rose-600" title="Hapus kata">✕</button>
             `;
@@ -5804,6 +6150,12 @@
               VEREN.renderer?.renderFrame?.();
             });
 
+            row.querySelector('.btn-merge-word')?.addEventListener('click', () => {
+              mergeWordWithNext(pIdx, wIdx);
+            });
+            row.querySelector('.btn-split-token')?.addEventListener('click', () => {
+              splitWordToken(pIdx, wIdx);
+            });
             row.querySelector('.btn-split-word')?.addEventListener('click', () => {
               VEREN.booster?.splitPhraseAtWord?.(pIdx, wIdx);
             });
@@ -5945,19 +6297,19 @@
       document.getElementById('rngSilenceThresh')?.addEventListener('input', (e) => {
         VEREN.state.autoCut.thresholdDb = parseInt(e.target.value, 10);
         document.getElementById('valSilenceThresh').textContent = VEREN.state.autoCut.thresholdDb + ' dB';
-        analyzeSilences(false);
+        if (VEREN.state.autoCut.armed) analyzeSilences(false);
       });
 
       document.getElementById('rngMinSilence')?.addEventListener('input', (e) => {
         VEREN.state.autoCut.minSilence = parseFloat(e.target.value);
         document.getElementById('valMinSilence').textContent = VEREN.state.autoCut.minSilence.toFixed(2) + 's';
-        analyzeSilences(false);
+        if (VEREN.state.autoCut.armed) analyzeSilences(false);
       });
 
       document.getElementById('rngSpeechPad')?.addEventListener('input', (e) => {
         VEREN.state.autoCut.padding = parseFloat(e.target.value);
         document.getElementById('valSpeechPad').textContent = VEREN.state.autoCut.padding.toFixed(2) + 's';
-        analyzeSilences(false);
+        if (VEREN.state.autoCut.armed) analyzeSilences(false);
       });
 
       document.getElementById('btnReanalyzePcm')?.addEventListener('click', () => {
@@ -5965,8 +6317,33 @@
           VEREN.core.showToast('Tambahkan video ke Timeline terlebih dahulu', 'warn');
           return;
         }
+        VEREN.state.autoCut.armed = true;
         const res = analyzeSilences(true);
-        VEREN.core.showToast(`Analisis PCM selesai: ${res.length} segmen keheningan terdeteksi`, 'success');
+        VEREN.core.showToast(`Set Cut selesai: ${res.length} area silence siap dipilih (CUT / KEEP)`, 'success');
+      });
+
+      document.getElementById('btnClearSilences')?.addEventListener('click', () => {
+        VEREN.state.autoCut.armed = false;
+        VEREN.state.silences = [];
+        updateAutoCutStats();
+        VEREN.timeline?.renderTimeline?.();
+        VEREN.core.showToast('Tanda silence dibersihkan');
+      });
+
+      document.getElementById('btnAllSilenceCut')?.addEventListener('click', () => {
+        if (!VEREN.state.silences.length) return;
+        VEREN.core.pushUndo('Set Semua CUT');
+        VEREN.state.silences.forEach(s => { s.cut = true; });
+        updateAutoCutStats();
+        VEREN.timeline?.renderTimeline?.();
+      });
+
+      document.getElementById('btnAllSilenceKeep')?.addEventListener('click', () => {
+        if (!VEREN.state.silences.length) return;
+        VEREN.core.pushUndo('Set Semua KEEP');
+        VEREN.state.silences.forEach(s => { s.cut = false; });
+        updateAutoCutStats();
+        VEREN.timeline?.renderTimeline?.();
       });
 
       document.getElementById('btnApplyCut')?.addEventListener('click', applyCutSilences);
@@ -6026,6 +6403,8 @@
       renderList: renderSubtitleList,
       selectPhrase,
       applyMagicAutoStyle,
+      mergeWordWithNext,
+      splitWordToken,
       exportSrt: exportSrtFile,
       runAiAutoSubtitle,
       snapToPcm: snapExistingSubtitlesToPcm
@@ -6116,11 +6495,23 @@
       }
     }
 
+    function easeOutQuart(t) {
+      const p = clamp(t, 0, 1);
+      return 1 - Math.pow(1 - p, 4);
+    }
+
+    function easeOutBackSoft(t) {
+      const p = clamp(t, 0, 1);
+      const c1 = 0.95;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+    }
+
     function getWordAnimState(word, time, style) {
-      const wordDur = Math.max(0.12, (word.end || word.start + 0.35) - word.start);
-      const animDur = clamp(wordDur * 0.85, 0.16, 0.28);
+      const userDur = clamp(Number(style.transitionDuration) || 0.38, 0.08, 1.0);
+      const animDur = userDur;
       const rawP = clamp((time - word.start) / animDur, 0, 1);
-      const eased = easeOutCubic(rawP);
+      const eased = easeOutQuart(rawP);
       const tr = style.transition || 'popup';
 
       let scale = 1;
@@ -6132,29 +6523,30 @@
       let dirY = 0;
 
       if (tr === 'popup') {
-        scale = 0.38 + 0.62 * easeOutBack(rawP);
-        alpha = clamp(rawP * 2.2, 0, 1);
+        scale = 0.62 + 0.38 * easeOutBackSoft(rawP);
+        oy = (1 - eased) * 0.14;
+        alpha = easeOutCubic(clamp(rawP * 1.45, 0, 1));
         dirY = 1;
       } else if (tr === 'typewriter') {
         const chars = Math.max(1, Math.ceil(rawP * word.text.length));
         visibleText = rawP >= 0.99 ? word.text : word.text.slice(0, chars);
-        alpha = 1;
+        alpha = clamp(rawP * 3.0, 0, 1);
         dirX = 1;
       } else if (tr === 'swipe-left') {
-        ox = (1 - eased) * 0.65;
-        alpha = eased;
+        ox = (1 - eased) * 0.48;
+        alpha = easeOutCubic(rawP);
         dirX = -1;
       } else if (tr === 'swipe-right') {
-        ox = -(1 - eased) * 0.65;
-        alpha = eased;
+        ox = -(1 - eased) * 0.48;
+        alpha = easeOutCubic(rawP);
         dirX = 1;
       } else if (tr === 'swipe-up') {
-        oy = (1 - eased) * 0.55;
-        alpha = eased;
+        oy = (1 - eased) * 0.42;
+        alpha = easeOutCubic(rawP);
         dirY = -1;
       } else if (tr === 'swipe-down') {
-        oy = -(1 - eased) * 0.55;
-        alpha = eased;
+        oy = -(1 - eased) * 0.42;
+        alpha = easeOutCubic(rawP);
         dirY = 1;
       }
 
@@ -7222,38 +7614,95 @@
       const availW = Math.max(16, bw - innerPadX * 2);
       const availH = Math.max(16, bh - innerPadY * 2);
 
-      // 100% Dynamic Auto-Fit & Reflow Engine (iterative measurement + exact fit)
       const userScale = clamp(Number(style.fontScale) || 1.0, 0.5, 1.8);
-      let baseSize = Math.min(availW * 0.24, availH * 0.34) * userScale;
-      baseSize = clamp(baseSize, 12, Math.max(18, Math.min(cw, ch) * 0.24));
+      const glideMode = style.layoutGlide || 'smooth';
+      const transDur = clamp(Number(style.transitionDuration) || 0.38, 0.08, 1.0);
 
-      let layout = null;
-      for (let iter = 0; iter < 4; iter++) {
-        layout = buildTemplateLayout(ctx, effectiveTpl, phrase, activeWords, baseSize, availW, style, time);
-        const measW = Math.max(1, layout.maxX - layout.minX);
-        const measH = Math.max(1, layout.maxY - layout.minY);
-        const ratio = Math.min(availW / measW, availH / measH);
+      function computeFitted(wordSubset) {
+        let baseSize = Math.min(availW * 0.24, availH * 0.34) * userScale;
+        baseSize = clamp(baseSize, 12, Math.max(18, Math.min(cw, ch) * 0.24));
+        let lo = null;
+        for (let iter = 0; iter < 4; iter++) {
+          lo = buildTemplateLayout(ctx, effectiveTpl, phrase, wordSubset, baseSize, availW, style, time);
+          const measW = Math.max(1, lo.maxX - lo.minX);
+          const measH = Math.max(1, lo.maxY - lo.minY);
+          const ratio = Math.min(availW / measW, availH / measH);
+          if (ratio < 0.96 || (iter === 0 && ratio > 1.25 && userScale >= 1.0)) {
+            const adjust = ratio < 1 ? ratio * 0.94 : Math.min(ratio * 0.88, 1.38);
+            baseSize = clamp(baseSize * adjust, 10, Math.min(cw, ch) * 0.28);
+          } else {
+            break;
+          }
+        }
+        if (!lo) return null;
+        const fW = Math.max(1, lo.maxX - lo.minX);
+        const fH = Math.max(1, lo.maxY - lo.minY);
+        const fScale = Math.min(1, availW / fW, availH / fH);
+        return {
+          layout: lo,
+          finalScale: fScale,
+          contentCx: (lo.minX + lo.maxX) / 2,
+          contentCy: (lo.minY + lo.maxY) / 2
+        };
+      }
 
-        if (ratio < 0.96 || (iter === 0 && ratio > 1.25 && userScale >= 1.0)) {
-          const adjust = ratio < 1 ? ratio * 0.94 : Math.min(ratio * 0.88, 1.38);
-          baseSize = clamp(baseSize * adjust, 10, Math.min(cw, ch) * 0.28);
-        } else {
-          break;
+      const activeSet = new Set(activeWords);
+      const fitWords = glideMode === 'fixed' ? allWords : activeWords;
+      const curFit = computeFitted(fitWords);
+      if (!curFit || !curFit.layout.items.length) return;
+
+      let layout = curFit.layout;
+      let finalScale = curFit.finalScale;
+      let contentCx = curFit.contentCx;
+      let contentCy = curFit.contentCy;
+
+      // Smooth Deterministic Layout Glide: existing words glide smoothly to new coords instead of snapping!
+      if (glideMode === 'smooth' && activeWords.length > 1) {
+        const newestWord = activeWords[activeWords.length - 1];
+        const glideP = easeOutQuart(clamp((time - newestWord.start) / transDur, 0, 1));
+        if (glideP < 0.998) {
+          const prevFit = computeFitted(activeWords.slice(0, -1));
+          if (prevFit && prevFit.layout.items.length) {
+            const prevMap = new Map();
+            prevFit.layout.items.forEach(it => prevMap.set(it.word, it));
+
+            const lerp = (a, b, t) => a + (b - a) * t;
+            finalScale = lerp(prevFit.finalScale, curFit.finalScale, glideP);
+            contentCx = lerp(prevFit.contentCx, curFit.contentCx, glideP);
+            contentCy = lerp(prevFit.contentCy, curFit.contentCy, glideP);
+
+            layout.items.forEach(it => {
+              const old = prevMap.get(it.word);
+              if (old) {
+                it.x = lerp(old.x, it.x, glideP);
+                it.y = lerp(old.y, it.y, glideP);
+                it.w = lerp(old.w, it.w, glideP);
+                it.h = lerp(old.h, it.h, glideP);
+                const newFs = lerp(old.fontSize, it.fontSize, glideP);
+                if (Math.abs(newFs - it.fontSize) > 0.3) {
+                  it.fontSpec = it.fontSpec.replace(/(\d+(?:\.\d+)?)px/, `${newFs.toFixed(2)}px`);
+                  it.trackingPx = it.trackingPx * (newFs / Math.max(1, it.fontSize));
+                  it.fontSize = newFs;
+                }
+              }
+            });
+          }
         }
       }
 
-      if (!layout || !layout.items.length) return;
-
-      const finalW = Math.max(1, layout.maxX - layout.minX);
-      const finalH = Math.max(1, layout.maxY - layout.minY);
-      const finalScale = Math.min(1, availW / finalW, availH / finalH);
-
       const boxCx = bx + bw / 2;
       const boxCy = by + bh / 2;
-      const contentCx = (layout.minX + layout.maxX) / 2;
-      const contentCy = (layout.minY + layout.maxY) / 2;
+
+      // Soft phrase exit fade at the very end for buttery smoothness
+      const phraseDur = Math.max(0.15, (phrase.end || 0) - (phrase.start || 0));
+      const exitFadeDur = glideMode === 'instant' ? 0 : Math.min(0.12, phraseDur * 0.2);
+      const timeLeft = (phrase.end || 0) - time;
+      const phraseAlpha = (exitFadeDur > 0 && timeLeft < exitFadeDur)
+        ? easeOutCubic(clamp(timeLeft / exitFadeDur, 0, 1))
+        : 1;
 
       ctx.save();
+      ctx.globalAlpha *= phraseAlpha;
       // Hard guarantee nothing ever escapes Coverage Box bounds
       ctx.beginPath();
       ctx.rect(bx, by, bw, bh);
@@ -7263,8 +7712,9 @@
       if (finalScale < 0.999) ctx.scale(finalScale, finalScale);
       ctx.translate(-contentCx, -contentCy);
 
-      // Draw Words
+      // Draw Words (in 'fixed' mode, only draw words whose start time has arrived)
       for (const item of layout.items) {
+        if (glideMode === 'fixed' && !activeSet.has(item.word)) continue;
         drawAnimatedWord(ctx, item, time, style);
       }
 
@@ -7465,7 +7915,16 @@
       bindSelect('selFontFamily', 'fontFamily');
       bindSelect('selAccentFont', 'accentFont');
       bindSelect('selTransition', 'transition');
+      bindSelect('selLayoutGlide', 'layoutGlide');
       bindSelect('selBlurFx', 'blurFx');
+      document.getElementById('rngTransSpeed')?.addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        s().transitionDuration = v;
+        const lbl = v <= 0.18 ? 'Cepat' : (v <= 0.45 ? 'Halus' : 'Sangat Lembut');
+        const valEl = document.getElementById('valTransSpeed');
+        if (valEl) valEl.textContent = `${v.toFixed(2)}s · ${lbl}`;
+        renderFrame();
+      });
 
       // Sliders
       document.getElementById('rngTracking')?.addEventListener('input', (e) => {
@@ -15645,6 +16104,647 @@
     document.addEventListener('DOMContentLoaded', initV200);
   } else {
     initV200();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.0.1: LOCAL LAPTOP FONTS PICKER (EXCLUDE MICROSOFT BUILT-INS + LIVE WORD PREVIEW) ==================== -->
+<script data-module="v2.0.1-local-fonts-pro">
+(function () {
+  'use strict';
+
+  const DB_NAME = 'veren_local_fonts_v1';
+  const STORE_NAME = 'custom_fonts';
+
+  // Daftar lengkap font bawaan Microsoft / Windows / Office yang WAJIB dikecualikan
+  const MS_EXACT_BLOCKLIST = new Set([
+    'agency fb', 'aharoni', 'aldhabi', 'algerian', 'andalus', 'angsana new', 'angsanaupc',
+    'aparajita', 'aptos', 'arabic typesetting', 'arial', 'arial black', 'arial narrow',
+    'arial rounded mt bold', 'arial unicode ms', 'bahnschrift', 'baskerville old face',
+    'batang', 'batangche', 'bauhaus 93', 'bell mt', 'berlin sans fb', 'berlin sans fb demi',
+    'bernard mt condensed', 'bierstadt', 'blackadder itc', 'bodoni mt', 'bodoni mt black',
+    'bodoni mt condensed', 'bodoni mt poster compressed', 'book antiqua', 'bookman old style',
+    'bookshelf symbol 7', 'bradley hand itc', 'britannic bold', 'broadway', 'browallia new',
+    'browalliaupc', 'brush script mt', 'calibri', 'calibri light', 'californian fb',
+    'calisto mt', 'cambria', 'cambria math', 'candara', 'candara light', 'cascadia code',
+    'cascadia mono', 'castellar', 'centaur', 'century', 'century gothic', 'century schoolbook',
+    'chiller', 'colonna mt', 'comic sans ms', 'consolas', 'constantia', 'cooper black',
+    'copperplate gothic bold', 'copperplate gothic light', 'corbel', 'corbel light',
+    'cordia new', 'cordiaupc', 'courier', 'courier new', 'curlz mt', 'daunpenh', 'david',
+    'dengxian', 'dfkai-sb', 'dilleniaupc', 'dokchampa', 'dotum', 'dotumche', 'ebrima',
+    'edwardian script itc', 'elephant', 'engravers mt', 'eras bold itc', 'eras demi itc',
+    'eras light itc', 'eras medium itc', 'estrangelo edessa', 'eucrosiaupc', 'euphemia',
+    'fangsong', 'felix titling', 'fixedsys', 'footlight mt light', 'forte', 'franklin gothic book',
+    'franklin gothic demi', 'franklin gothic demi cond', 'franklin gothic heavy',
+    'franklin gothic medium', 'franklin gothic medium cond', 'frankruehl', 'freesiaupc',
+    'freestyle script', 'french script mt', 'gabriola', 'gadugi', 'garamond', 'gautami',
+    'georgia', 'gigi', 'gill sans mt', 'gill sans mt condensed', 'gill sans mt ext condensed bold',
+    'gill sans ultra bold', 'gill sans ultra bold condensed', 'gisha', 'gloucester mt extra condensed',
+    'goudy old style', 'goudy stout', 'grandview', 'gulim', 'gulimche', 'gungsuh', 'gungsuhche',
+    'haettenschweiler', 'harlow solid italic', 'harrington', 'high tower text', 'hololens mdl2 assets',
+    'impact', 'imprint mt shadow', 'informal roman', 'ink free', 'irisupc', 'iskoola pota',
+    'jasmineupc', 'javanese text', 'jokerman', 'juice itc', 'kaiti', 'kalinga', 'kartika',
+    'khmer ui', 'kodchiangupc', 'kokila', 'kristen itc', 'kunstler script', 'lao ui', 'latha',
+    'leelawadee', 'leelawadee ui', 'leelawadee ui semilight', 'levenim mt', 'lilyupc',
+    'lucida bright', 'lucida calligraphy', 'lucida console', 'lucida fax', 'lucida handwriting',
+    'lucida sans', 'lucida sans typewriter', 'lucida sans unicode', 'magneto', 'maiandra gd',
+    'malgun gothic', 'malgun gothic semilight', 'mangal', 'marlett', 'matura mt script capitals',
+    'meiryo', 'meiryo ui', 'microsoft himalaya', 'microsoft jhenghei', 'microsoft jhenghei light',
+    'microsoft jhenghei ui', 'microsoft jhenghei ui light', 'microsoft new tai lue',
+    'microsoft phagspa', 'microsoft sans serif', 'microsoft tai le', 'microsoft uighur',
+    'microsoft yahei', 'microsoft yahei light', 'microsoft yahei ui', 'microsoft yahei ui light',
+    'microsoft yi baiti', 'mingliu', 'mingliu-extb', 'mingliu_hkscs', 'mingliu_hkscs-extb',
+    'miriam', 'miriam fixed', 'mistral', 'modern', 'modern no. 20', 'mongolian baiti',
+    'monotype corsiva', 'moolboran', 'ms gothic', 'ms mincho', 'ms outlook', 'ms pgothic',
+    'ms pmincho', 'ms reference sans serif', 'ms reference specialty', 'ms sans serif',
+    'ms serif', 'ms ui gothic', 'mt extra', 'mv boli', 'myanmar text', 'narkisim',
+    'niagara engraved', 'niagara solid', 'nirmala text', 'nirmala ui', 'nirmala ui semilight',
+    'nsimsun', 'nyala', 'ocr a extended', 'old english text mt', 'onyx', 'palace script mt',
+    'palatino linotype', 'papyrus', 'parchment', 'perpetua', 'perpetua titling mt', 'plantagenet cherokee',
+    'playbill', 'pmingliu', 'pmingliu-extb', 'poor richard', 'pristina', 'raavi', 'rage italic',
+    'ravie', 'rockwell', 'rockwell condensed', 'rockwell extra bold', 'rod', 'roman',
+    'sakkal majalla', 'sans serif collection', 'script', 'script mt bold', 'seaford',
+    'segoe fluent icons', 'segoe mdl2 assets', 'segoe print', 'segoe script', 'segoe ui',
+    'segoe ui black', 'segoe ui emoji', 'segoe ui historic', 'segoe ui light', 'segoe ui semibold',
+    'segoe ui semilight', 'segoe ui symbol', 'segoe ui variable', 'shonar bangla', 'showcard gothic',
+    'shruti', 'simhei', 'simplified arabic', 'simplified arabic fixed', 'simsun', 'simsun-extb',
+    'simsun-extg', 'sitka banner', 'sitka display', 'sitka heading', 'sitka small', 'sitka subheading',
+    'sitka text', 'skeena', 'small fonts', 'snap itc', 'stencil', 'sylfaen', 'symbol', 'system',
+    'tahoma', 'tempus sans itc', 'tenorite', 'terminal', 'times new roman', 'traditional arabic',
+    'trebuchet ms', 'tunga', 'tw cen mt', 'tw cen mt condensed', 'tw cen mt condensed extra bold',
+    'ud digi kyokasho n-b', 'ud digi kyokasho n-r', 'ud digi kyokasho nk-b', 'ud digi kyokasho nk-r',
+    'ud digi kyokasho np-b', 'ud digi kyokasho np-r', 'urdu typesetting', 'utsaah', 'vani',
+    'verdana', 'vijaya', 'viner hand itc', 'vivaldi', 'vladimir script', 'vrinda', 'webdings',
+    'wide latin', 'wingdings', 'wingdings 2', 'wingdings 3', 'yu gothic', 'yu gothic light',
+    'yu gothic medium', 'yu gothic ui', 'yu gothic ui light', 'yu gothic ui semibold',
+    'yu gothic ui semilight', 'yu mincho', 'yu mincho demibold', 'yu mincho light'
+  ]);
+
+  const MS_PREFIX_BLOCKLIST = [
+    'microsoft ', 'ms ', 'segoe', 'sitka', 'yu gothic', 'yu mincho', 'malgun', 'meiryo',
+    'simsun', 'nsimsun', 'mingliu', 'pmingliu', 'nirmala', 'leelawadee', 'cascadia',
+    'calibri', 'cambria', 'candara', 'corbel', 'consolas', 'constantia', 'bahnschrift',
+    'aptos', 'arial', 'times new roman', 'courier', 'verdana', 'tahoma', 'trebuchet',
+    'georgia', 'comic sans', 'lucida', 'palatino', 'franklin gothic', 'century', 'bodoni mt',
+    'gill sans mt', 'goudy', 'copperplate gothic', 'rockwell', 'perpetua', 'niagara',
+    'tw cen mt', 'wingdings', 'webdings', 'hololens', 'biz ud', 'ud digi kyokasho',
+    'angsana', 'browallia', 'cordia', 'dengxian', 'bookshelf symbol', 'hgs', 'hgp', 'hgr'
+  ];
+
+  let discoveredLocalFonts = []; // Array<{ family: string, source: 'system'|'file' }>
+  let customFileFonts = [];      // Array<{ family: string, source: 'file' }>
+  let scanStatus = 'idle';       // 'idle' | 'ready' | 'denied' | 'unsupported'
+  let activePickerTarget = 'main'; // 'main' | 'accent' | 'manual'
+
+  function isMicrosoftBuiltInFont(family) {
+    const clean = String(family || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!clean) return true;
+    if (MS_EXACT_BLOCKLIST.has(clean)) return true;
+    for (const pref of MS_PREFIX_BLOCKLIST) {
+      if (clean === pref.trim() || clean.startsWith(pref)) return true;
+    }
+    return false;
+  }
+
+  function extractPrimaryFontName(familyStr) {
+    const first = String(familyStr || '').split(',')[0] || '';
+    return first.replace(/["']/g, '').trim() || 'Sans-serif';
+  }
+
+  function toCssFontFamily(name) {
+    const clean = String(name || '').replace(/["']/g, '').trim();
+    return clean ? `"${clean}", sans-serif` : 'sans-serif';
+  }
+
+  /* ==================== 1. INDEXEDDB PERSISTENT CUSTOM LOCAL FONTS (.TTF/.OTF) ==================== */
+  function openFontDB() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB tidak tersedia'));
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: 'family' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveCustomFontToDB(family, arrayBuffer) {
+    try {
+      const db = await openFontDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ family, buffer: arrayBuffer });
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (e) {}
+  }
+
+  async function loadSavedCustomFontsFromDB() {
+    try {
+      const db = await openFontDB();
+      const rows = await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+      for (const row of rows) {
+        if (!row?.family || !row?.buffer) continue;
+        try {
+          const face = new FontFace(row.family, row.buffer);
+          const loaded = await face.load();
+          document.fonts.add(loaded);
+          if (!customFileFonts.some(f => f.family.toLowerCase() === row.family.toLowerCase())) {
+            customFileFonts.push({ family: row.family, source: 'file' });
+          }
+        } catch (err) {}
+      }
+      mergeFontLists();
+    } catch (e) {}
+  }
+
+  async function importLocalFontFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return 0;
+    let added = 0;
+
+    for (const file of files) {
+      try {
+        const baseName = file.name.replace(/\.(ttf|otf|woff2?|ttc)$/i, '').replace(/[_-]+/g, ' ').trim();
+        if (!baseName) continue;
+        const buf = await file.arrayBuffer();
+        const face = new FontFace(baseName, buf);
+        const loaded = await face.load();
+        document.fonts.add(loaded);
+        await saveCustomFontToDB(baseName, buf);
+        if (!customFileFonts.some(f => f.family.toLowerCase() === baseName.toLowerCase())) {
+          customFileFonts.push({ family: baseName, source: 'file' });
+        }
+        added++;
+      } catch (err) {
+        console.warn('[VEREN Font File Load]', file.name, err);
+      }
+    }
+
+    if (added > 0) {
+      mergeFontLists();
+      renderFontPickerList();
+      VEREN.core.showToast(`${added} file font lokal dimuat & disimpan!`, 'success');
+    } else {
+      VEREN.core.showToast('Tidak ada file font (.ttf/.otf/.woff) yang berhasil dimuat', 'warn');
+    }
+    return added;
+  }
+
+  /* ==================== 2. SCAN LOCAL LAPTOP FONTS (EXCLUDE MICROSOFT BUILT-INS) ==================== */
+  let systemScannedFonts = [];
+
+  function mergeFontLists() {
+    const byKey = new Map();
+    customFileFonts.forEach(f => byKey.set(f.family.toLowerCase(), f));
+    systemScannedFonts.forEach(f => {
+      const k = f.family.toLowerCase();
+      if (!byKey.has(k)) byKey.set(k, f);
+    });
+    discoveredLocalFonts = Array.from(byKey.values()).sort((a, b) => a.family.localeCompare(b.family));
+    syncHiddenFontSelects();
+  }
+
+  async function scanLocalLaptopFonts(silent = false) {
+    if (typeof window.queryLocalFonts !== 'function') {
+      scanStatus = 'unsupported';
+      if (!silent) VEREN.core.showToast('Gunakan tombol "+ Muat .TTF/.OTF" untuk memasukkan font laptop', 'warn');
+      renderFontPickerList();
+      return [];
+    }
+
+    try {
+      const rawFonts = await window.queryLocalFonts();
+      const familyMap = new Map();
+      let totalFound = 0;
+      let excludedMs = 0;
+
+      for (const fd of rawFonts) {
+        const fam = String(fd.family || '').trim();
+        if (!fam) continue;
+        const key = fam.toLowerCase();
+        if (familyMap.has(key)) continue;
+        totalFound++;
+        if (isMicrosoftBuiltInFont(fam)) {
+          excludedMs++;
+          continue;
+        }
+        familyMap.set(key, { family: fam, source: 'system' });
+      }
+
+      systemScannedFonts = Array.from(familyMap.values());
+      scanStatus = 'ready';
+      mergeFontLists();
+      renderFontPickerList();
+
+      if (!silent) {
+        VEREN.core.showToast(
+          `${discoveredLocalFonts.length} font lokal siap (${excludedMs} font bawaan Microsoft disembunyikan)`,
+          'success'
+        );
+      }
+      return discoveredLocalFonts;
+    } catch (err) {
+      console.warn('[VEREN queryLocalFonts]', err);
+      scanStatus = 'denied';
+      renderFontPickerList();
+      if (!silent) {
+        VEREN.core.showToast('Izin baca font sistem ditolak — pakai tombol "+ Muat .TTF/.OTF"', 'warn');
+      }
+      return [];
+    }
+  }
+
+  function syncHiddenFontSelects() {
+    const allSelects = [
+      { el: document.getElementById('selFontFamily'), val: VEREN.state.style.fontFamily },
+      { el: document.getElementById('selAccentFont'), val: VEREN.state.style.accentFont },
+      { el: document.getElementById('selManualTextFont'), val: (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId)?.fontFamily }
+    ];
+
+    allSelects.forEach(({ el, val }) => {
+      if (!el) return;
+      const curName = extractPrimaryFontName(val);
+      el.innerHTML = '';
+
+      const ensureCurrent = () => {
+        if (!val) return;
+        const exists = discoveredLocalFonts.some(f => toCssFontFamily(f.family) === val || f.family.toLowerCase() === curName.toLowerCase());
+        if (!exists && curName) {
+          const opt = document.createElement('option');
+          opt.value = val;
+          opt.textContent = curName;
+          el.appendChild(opt);
+        }
+      };
+      ensureCurrent();
+
+      discoveredLocalFonts.forEach(f => {
+        const opt = document.createElement('option');
+        opt.value = toCssFontFamily(f.family);
+        opt.textContent = f.family;
+        el.appendChild(opt);
+      });
+
+      if (val) el.value = val;
+    });
+
+    syncFontTriggerButtons();
+  }
+
+  /* ==================== 3. AUTO-GET ACTIVE WORD/TEXT BEING SET FOR PREVIEW ==================== */
+  function getActivePreviewSampleText(target) {
+    if (target === 'manual') {
+      const mt = (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId);
+      if (mt && String(mt.text || '').trim()) return String(mt.text).trim().split('\n')[0].slice(0, 40);
+    }
+
+    // Check selected subtitle phrase & selected word first
+    const selPhrase = (VEREN.state.phrases || []).find(p => p.id === VEREN.ui.selectedPhraseId);
+    if (selPhrase && Array.isArray(selPhrase.words) && selPhrase.words.length) {
+      const wIdx = Math.max(0, Math.min(selPhrase.words.length - 1, VEREN.ui.selectedWordIndex || 0));
+      const w = selPhrase.words[wIdx];
+      if (w && String(w.text || '').trim()) {
+        // Show the selected word (or whole short phrase if word is very short)
+        const phraseFull = selPhrase.words.map(x => x.text).join(' ').trim();
+        return String(w.text).trim().length >= 3 ? String(w.text).trim() : phraseFull.slice(0, 36);
+      }
+    }
+
+    // Check phrase currently under playhead
+    const t = VEREN.ui.playhead || 0;
+    const activeP = (VEREN.state.phrases || []).find(p => t >= p.start && t <= p.end) || VEREN.state.phrases?.[0];
+    if (activeP && activeP.words?.length) {
+      return activeP.words.map(x => x.text).join(' ').trim().slice(0, 36);
+    }
+
+    const firstMt = VEREN.state.textLayers?.[0];
+    if (firstMt && String(firstMt.text || '').trim()) {
+      return String(firstMt.text).trim().split('\n')[0].slice(0, 36);
+    }
+
+    return 'Contoh Kata Keren';
+  }
+
+  /* ==================== 4. VISUAL LOCAL FONT PICKER MODAL & TRIGGER BUTTONS ==================== */
+  function injectFontPickerModal() {
+    if (document.getElementById('modalLocalFontPicker')) return;
+
+    const fileInp = document.createElement('input');
+    fileInp.type = 'file';
+    fileInp.id = 'fileInputLocalFonts';
+    fileInp.className = 'hidden';
+    fileInp.multiple = true;
+    fileInp.accept = '.ttf,.otf,.woff,.woff2';
+    document.body.appendChild(fileInp);
+
+    fileInp.addEventListener('change', async (e) => {
+      if (e.target.files?.length) {
+        await importLocalFontFiles(e.target.files);
+        e.target.value = '';
+      }
+    });
+
+    const modal = document.createElement('div');
+    modal.id = 'modalLocalFontPicker';
+    modal.className = 'fixed inset-0 z-[65] hidden items-center justify-center bg-vink/40 backdrop-blur-xs p-4';
+    modal.innerHTML = `
+      <div class="bg-white border border-vborder rounded-2xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden" style="max-height: 84vh;">
+        <div class="px-4 py-3 border-b border-vborder flex items-center justify-between gap-2 bg-vblushsoft/50">
+          <div>
+            <h2 id="lblFontPickerTitle" class="text-sm font-bold text-vink">Pilih Font Lokal Laptop</h2>
+            <p id="lblFontPickerSubtitle" class="text-[10.5px] text-vmuted font-data">Hanya font terinstall non-Microsoft · Preview langsung pakai kata aktif</p>
+          </div>
+          <button type="button" id="btnCloseFontPicker" class="p-1.5 rounded-lg hover:bg-vblush text-vmuted font-bold">✕</button>
+        </div>
+
+        <div class="p-3 border-b border-vborder space-y-2 bg-white">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[9.5px] font-bold text-vmuted mb-0.5">Cari Font Lokal</label>
+              <input id="inpFontSearch" type="text" placeholder="Ketik nama font..."
+                class="w-full text-xs px-2.5 py-1.5 rounded-xl border border-vborder bg-vbg focus:bg-white focus:border-vaccent outline-none" />
+            </div>
+            <div>
+              <label class="block text-[9.5px] font-bold text-vaccenthover mb-0.5">Kata Preview (Otomatis dari Teks)</label>
+              <input id="inpFontPreviewSample" type="text" placeholder="Kata preview..."
+                class="w-full text-xs px-2.5 py-1.5 rounded-xl border border-pink-200 bg-vblushsoft/40 focus:bg-white focus:border-vaccent outline-none font-semibold" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="btnScanLaptopFonts" type="button"
+                class="px-2.5 py-1 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10.5px] font-bold transition">
+                ↻ Scan Font Laptop
+              </button>
+              <button id="btnLoadFontFiles" type="button"
+                class="px-2.5 py-1 rounded-lg bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[10.5px] font-bold transition">
+                + Muat .TTF / .OTF
+              </button>
+            </div>
+            <span id="lblLocalFontCount" class="text-[10px] tabular-nums font-semibold text-vmuted">0 font</span>
+          </div>
+        </div>
+
+        <div id="localFontListContainer" class="flex-1 overflow-y-auto p-3 space-y-1.5 bg-vbg"></div>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeFontPicker();
+    });
+    document.getElementById('btnCloseFontPicker').addEventListener('click', closeFontPicker);
+    document.getElementById('inpFontSearch').addEventListener('input', renderFontPickerList);
+    document.getElementById('inpFontPreviewSample').addEventListener('input', renderFontPickerList);
+    document.getElementById('btnScanLaptopFonts').addEventListener('click', () => scanLocalLaptopFonts(false));
+    document.getElementById('btnLoadFontFiles').addEventListener('click', () => fileInp.click());
+  }
+
+  function getCurrentTargetFontFamily(target) {
+    if (target === 'accent') return VEREN.state.style.accentFont;
+    if (target === 'manual') {
+      const mt = (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId);
+      return mt?.fontFamily || VEREN.state.style.fontFamily;
+    }
+    return VEREN.state.style.fontFamily;
+  }
+
+  function applySelectedLocalFont(familyName) {
+    const cssVal = toCssFontFamily(familyName);
+
+    if (activePickerTarget === 'accent') {
+      VEREN.core.pushUndo('Ganti Font Aksen Lokal');
+      VEREN.state.style.accentFont = cssVal;
+    } else if (activePickerTarget === 'manual') {
+      const mt = (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId);
+      if (mt) {
+        VEREN.core.pushUndo('Ganti Font Teks Manual');
+        mt.fontFamily = cssVal;
+      }
+    } else {
+      VEREN.core.pushUndo('Ganti Font Utama Lokal');
+      VEREN.state.style.fontFamily = cssVal;
+    }
+
+    syncHiddenFontSelects();
+    if (document.fonts && document.fonts.load) {
+      document.fonts.load(`700 36px "${familyName}"`).then(() => VEREN.renderer?.renderFrame?.()).catch(() => {});
+    }
+    VEREN.renderer?.renderFrame?.();
+    closeFontPicker();
+    VEREN.core.showToast(`Font diterapkan: ${familyName}`, 'success');
+  }
+
+  function renderFontPickerList() {
+    const container = document.getElementById('localFontListContainer');
+    const countEl = document.getElementById('lblLocalFontCount');
+    if (!container) return;
+
+    const query = (document.getElementById('inpFontSearch')?.value || '').trim().toLowerCase();
+    const sample = (document.getElementById('inpFontPreviewSample')?.value || '').trim() || 'Contoh Kata Keren';
+    const currentFam = extractPrimaryFontName(getCurrentTargetFontFamily(activePickerTarget)).toLowerCase();
+
+    const filtered = discoveredLocalFonts.filter(f => !query || f.family.toLowerCase().includes(query));
+    if (countEl) countEl.textContent = `${filtered.length} font lokal`;
+
+    container.innerHTML = '';
+
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'rounded-2xl border border-dashed border-pink-300 bg-white p-6 text-center space-y-2';
+      if (discoveredLocalFonts.length === 0) {
+        empty.innerHTML = `
+          <div class="text-xs font-bold text-vink">${scanStatus === 'denied' ? 'Izin Font Sistem Belum Diberikan' : 'Belum Ada Font Lokal Terbaca'}</div>
+          <p class="text-[11px] text-vmuted font-data leading-relaxed">
+            Klik <strong>↻ Scan Font Laptop</strong> untuk membaca font non-Microsoft yang terinstall di laptop kamu, atau klik <strong>+ Muat .TTF / .OTF</strong> untuk memilih file font langsung.
+          </p>
+        `;
+      } else {
+        empty.innerHTML = `<div class="text-xs font-semibold text-vmuted">Tidak ada font lokal dengan nama "${query}"</div>`;
+      }
+      container.appendChild(empty);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    filtered.forEach((item) => {
+      const isActive = item.family.toLowerCase() === currentFam;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `w-full text-left px-3.5 py-2.5 rounded-xl border transition flex flex-col gap-1 ${
+        isActive
+          ? 'border-vaccent bg-vblushsoft shadow-sm ring-1 ring-vaccent/30'
+          : 'border-vborder bg-white hover:border-pink-300 hover:bg-vblushsoft/40'
+      }`;
+
+      const topRow = document.createElement('div');
+      topRow.className = 'flex items-center justify-between gap-2 w-full';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'text-[10px] font-bold text-vmuted tracking-wide';
+      nameSpan.textContent = item.family + (item.source === 'file' ? ' · File Lokal' : '');
+      topRow.appendChild(nameSpan);
+
+      if (isActive) {
+        const badge = document.createElement('span');
+        badge.className = 'text-[9px] px-1.5 py-0.5 rounded-md bg-vaccent text-white font-bold';
+        badge.textContent = 'DIPAKAI';
+        topRow.appendChild(badge);
+      }
+
+      const prevDiv = document.createElement('div');
+      prevDiv.className = 'text-[22px] leading-snug text-vink truncate w-full';
+      prevDiv.style.fontFamily = `"${item.family}", sans-serif`;
+      prevDiv.style.fontWeight = activePickerTarget === 'accent' ? '400' : '700';
+      prevDiv.textContent = sample;
+
+      btn.appendChild(topRow);
+      btn.appendChild(prevDiv);
+      btn.addEventListener('click', () => applySelectedLocalFont(item.family));
+      frag.appendChild(btn);
+    });
+    container.appendChild(frag);
+  }
+
+  async function openFontPicker(target) {
+    activePickerTarget = target || 'main';
+    injectFontPickerModal();
+
+    const titleMap = {
+      main: 'Pilih Font Utama (Lokal Laptop)',
+      accent: 'Pilih Font Aksen / Serif (Lokal Laptop)',
+      manual: 'Pilih Font Teks Manual (Lokal Laptop)'
+    };
+    document.getElementById('lblFontPickerTitle').textContent = titleMap[activePickerTarget] || titleMap.main;
+    document.getElementById('inpFontSearch').value = '';
+    document.getElementById('inpFontPreviewSample').value = getActivePreviewSampleText(activePickerTarget);
+
+    const modal = document.getElementById('modalLocalFontPicker');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    // Trigger local font scan right on user click (satisfies Chromium/WebView2 user-gesture requirement!)
+    if (systemScannedFonts.length === 0 && scanStatus !== 'unsupported') {
+      await scanLocalLaptopFonts(true);
+    }
+    renderFontPickerList();
+    setTimeout(() => document.getElementById('inpFontSearch')?.focus(), 40);
+  }
+
+  function closeFontPicker() {
+    const modal = document.getElementById('modalLocalFontPicker');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  function replaceSelectWithLocalFontTrigger(selectId, targetKey, btnId) {
+    const sel = document.getElementById(selectId);
+    if (!sel || document.getElementById(btnId)) return;
+
+    sel.classList.add('hidden');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = btnId;
+    btn.className = 'w-full text-left px-2.5 py-1.5 rounded-xl border border-pink-200 bg-vblushsoft/55 hover:bg-vblush transition flex flex-col gap-0.5 overflow-hidden';
+    btn.innerHTML = `
+      <div class="flex items-center justify-between gap-1 w-full">
+        <span class="lfp-name text-[9.5px] font-bold text-vaccenthover truncate">Pilih Font Lokal</span>
+        <span class="text-[9px] text-vmuted">▾</span>
+      </div>
+      <div class="lfp-preview text-[13px] text-vink truncate w-full leading-tight">Preview</div>
+    `;
+    btn.addEventListener('click', () => openFontPicker(targetKey));
+    sel.parentElement.insertBefore(btn, sel.nextSibling);
+  }
+
+  function syncFontTriggerButtons() {
+    const pairs = [
+      { btnId: 'btnPickLocalMainFont', target: 'main' },
+      { btnId: 'btnPickLocalAccentFont', target: 'accent' },
+      { btnId: 'btnPickLocalManualFont', target: 'manual' }
+    ];
+    pairs.forEach(({ btnId, target }) => {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      const famCss = getCurrentTargetFontFamily(target);
+      const name = extractPrimaryFontName(famCss);
+      const sample = getActivePreviewSampleText(target);
+      const nameEl = btn.querySelector('.lfp-name');
+      const prevEl = btn.querySelector('.lfp-preview');
+      if (nameEl) nameEl.textContent = name;
+      if (prevEl) {
+        prevEl.textContent = sample;
+        prevEl.style.fontFamily = famCss;
+      }
+    });
+  }
+
+  function initV201LocalFonts() {
+    if (!window.VEREN || window.VEREN._v201Loaded) return;
+    window.VEREN._v201Loaded = true;
+
+    // Sembunyikan dropdown 10 Google Font Pairings dari v1.9.1 karena user meminta font lokal laptop saja
+    const googlePairSel = document.getElementById('selFontPairing');
+    if (googlePairSel && googlePairSel.parentElement) {
+      googlePairSel.parentElement.classList.add('hidden');
+    }
+
+    injectFontPickerModal();
+    replaceSelectWithLocalFontTrigger('selFontFamily', 'main', 'btnPickLocalMainFont');
+    replaceSelectWithLocalFontTrigger('selAccentFont', 'accent', 'btnPickLocalAccentFont');
+    replaceSelectWithLocalFontTrigger('selManualTextFont', 'manual', 'btnPickLocalManualFont');
+
+    // Muat font custom .ttf/.otf yang pernah disimpan user di IndexedDB
+    loadSavedCustomFontsFromDB();
+
+    // Update tombol preview font setiap kali state/subtitle/teks berubah
+    const origSync = VEREN.core.syncControlsFromState;
+    VEREN.core.syncControlsFromState = function () {
+      origSync();
+      syncFontTriggerButtons();
+    };
+    VEREN.core.on('tab:changed', () => syncFontTriggerButtons());
+    VEREN.core.on('state:restored', () => syncFontTriggerButtons());
+
+    // Juga sinkronkan preview teks tombol font saat user memilih kata di Subtitle
+    const origRenderSub = VEREN.subtitles?.renderList;
+    if (VEREN.subtitles && origRenderSub) {
+      VEREN.subtitles.renderList = function () {
+        origRenderSub();
+        syncFontTriggerButtons();
+      };
+    }
+
+    VEREN.localFonts = {
+      openPicker: openFontPicker,
+      scan: scanLocalLaptopFonts,
+      importFiles: importLocalFontFiles,
+      isMicrosoftBuiltInFont,
+      getList: () => discoveredLocalFonts
+    };
+
+    VEREN.version = '2.0.1';
+    syncFontTriggerButtons();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV201LocalFonts);
+  } else {
+    initV201LocalFonts();
   }
 })();
 </script>
