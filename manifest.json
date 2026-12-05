@@ -1,5 +1,5 @@
 {
-  "version": "2.0.4",
+  "version": "2.0.5",
   "entry": "index.html",
-  "notes": "Presisi timing caption per kata: Audio-Master Clock Sync (~0ms drift), Groq Whisper native word-timestamps, Hybrid Groq+Gemini, konektor Lokal WhisperX GPU, 5ms Consonant Onset Snap, Sync Lead-in Offset (-40ms) + Muncul Instan, geser kata langsung di timeline, dan Tap-to-Sync (T)."
+  "notes": "AI Subtitle super stabil anti-stuck & anti-mental: 2 menit cukup 3 segmen (bukan 11), upload WAV 8kHz 2x lebih ringan, auto-fallback model Gemini (2.5-flash -> 2.0-flash -> 2.5-lite), timeout 38s + tombol Stop, live save per segmen + tombol Lanjutkan jika gagal."
 }

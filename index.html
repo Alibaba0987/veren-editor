@@ -5035,15 +5035,15 @@
 
       const activeMin = Math.max(0, islands[0].start - 0.25);
       const activeMax = Math.min(dur, islands[islands.length - 1].end + 0.25);
-      if (activeMax - activeMin <= 16.5) {
+      if (activeMax - activeMin <= 45.0) {
         return [{ start: Number(activeMin.toFixed(3)), end: Number(activeMax.toFixed(3)) }];
       }
 
       const chunks = [];
       let chunkStart = activeMin;
-      const MIN_CHUNK = 7.0;
-      const TARGET_CHUNK = 12.5;
-      const MAX_CHUNK = 16.5;
+      const MIN_CHUNK = 22.0;
+      const TARGET_CHUNK = 34.0;
+      const MAX_CHUNK = 46.0;
 
       while (chunkStart < activeMax - 0.3) {
         const remaining = activeMax - chunkStart;
@@ -16870,7 +16870,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.0.4';
+  const CURRENT_VER = '2.0.5';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -20131,8 +20131,10 @@
     const selGroqMod = document.getElementById('groqModelSelect');
     const inpWxUrl = document.getElementById('whisperxUrlInput');
 
+    let savedGemKey = '';
+    try { savedGemKey = localStorage.getItem('veren_gemini_api_key_v1') || ''; } catch (e) {}
     if (prefs.engine) selEng.value = prefs.engine;
-    else selEng.value = savedGroqKey ? 'groq-whisper' : 'groq-whisper';
+    else selEng.value = savedGroqKey ? 'groq-whisper' : (savedGemKey ? 'gemini' : 'groq-whisper');
     if (prefs.maxWordsPerPhrase) selMax.value = String(prefs.maxWordsPerPhrase);
     if (savedGroqKey) inpGroq.value = savedGroqKey;
     if (prefs.groqModel) selGroqMod.value = prefs.groqModel;
@@ -20290,6 +20292,1004 @@
     document.addEventListener('DOMContentLoaded', initV204);
   } else {
     initV204();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.0.5: BULLETPROOF AI SUBTITLE ENGINE (ANTI-STUCK, 3-CHUNK FAST, AUTO MODEL FALLBACK, STOP & RESUME) ==================== -->
+<script data-module="v2.0.5-stable-ai-subtitle">
+(function () {
+  'use strict';
+
+  const GEMINI_KEY_STORAGE = 'veren_gemini_api_key_v1';
+  const GROQ_KEY_STORAGE = 'veren_groq_api_key_v1';
+  const GEMINI_MODEL_PREF_KEY = 'veren_gemini_model_pref_v1';
+  const WORD_TAGS = ['normal', 'hero', 'box', 'circle', 'strike', 'lime', 'serif', 'underline', 'arrow'];
+  const FILLER_REGEX = /^(e+|ee+|eh+|em+|emm+|hmm+|hm+|uh+|uhh+|um+|umm+|anu|yaa+h?)$/i;
+
+  const GEMINI_FALLBACK_CHAIN = [
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-3-flash-preview'
+  ];
+
+  let activeAbortCtrl = null;
+  let cancelRequested = false;
+  let isRunning = false;
+  let resumeJob = null; // { chunks, nextIdx, phrases, env5, composite, opts, prevTail }
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function sleepAbortable(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) return reject(new DOMException('Dibatalkan', 'AbortError'));
+      const t = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      const onAbort = () => {
+        clearTimeout(t);
+        reject(new DOMException('Dibatalkan', 'AbortError'));
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  /* ==================== 1. FAST 8KHZ WAV ENCODER (50% SMALLER PAYLOAD FOR GEMINI) ==================== */
+  function downsampleFloat32(data, srcSr, dstSr) {
+    if (srcSr <= dstSr) return { data, sampleRate: srcSr };
+    const ratio = srcSr / dstSr;
+    const outLen = Math.max(1, Math.floor(data.length / ratio));
+    const out = new Float32Array(outLen);
+    for (let i = 0; i < outLen; i++) {
+      const s0 = Math.floor(i * ratio);
+      const s1 = Math.min(data.length, Math.max(s0 + 1, Math.floor((i + 1) * ratio)));
+      let acc = 0;
+      for (let k = s0; k < s1; k++) acc += data[k];
+      out[i] = acc / (s1 - s0);
+    }
+    return { data: out, sampleRate: dstSr };
+  }
+
+  function encodePcmToWavBytes(float32Data, sampleRate) {
+    const numSamples = float32Data.length;
+    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples * 2, true);
+
+    let off = 44;
+    for (let i = 0; i < numSamples; i++) {
+      const s = Math.max(-1, Math.min(1, float32Data[i] || 0));
+      view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      off += 2;
+    }
+    return new Uint8Array(buffer);
+  }
+
+  function bytesToBase64(bytes) {
+    const step = 0x8000;
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += step) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(bin);
+  }
+
+  /* ==================== 2. SMART 34-SECOND SPEECH CHUNKER (3 CHUNKS FOR 2 MIN VIDEO!) ==================== */
+  function buildStableSpeechChunks(env5) {
+    const dur = env5.duration || 0;
+    if (dur <= 0.15) return [];
+
+    // Find active speech range (skip leading/trailing dead silence)
+    const step = env5.stepSec;
+    let firstSpeechF = 0;
+    let lastSpeechF = env5.numF - 1;
+    while (firstSpeechF < env5.numF && env5.rms[firstSpeechF] < env5.speechThresh) firstSpeechF++;
+    while (lastSpeechF > firstSpeechF && env5.rms[lastSpeechF] < env5.speechThresh) lastSpeechF--;
+
+    const activeMin = firstSpeechF < env5.numF ? Math.max(0, firstSpeechF * step - 0.30) : 0;
+    const activeMax = lastSpeechF > firstSpeechF ? Math.min(dur, lastSpeechF * step + 0.30) : dur;
+
+    // Short video <= 45s -> 1 single super-stable request!
+    if (activeMax - activeMin <= 45.0) {
+      return [{ start: Number(activeMin.toFixed(3)), end: Number(activeMax.toFixed(3)) }];
+    }
+
+    const MIN_CHUNK = 22.0;
+    const TARGET_CHUNK = 34.0;
+    const MAX_CHUNK = 46.0;
+    const chunks = [];
+    let cursor = activeMin;
+
+    while (cursor < activeMax - 0.35) {
+      if (activeMax - cursor <= MAX_CHUNK) {
+        chunks.push({ start: Number(cursor.toFixed(3)), end: Number(activeMax.toFixed(3)) });
+        break;
+      }
+
+      const loT = cursor + MIN_CHUNK;
+      const hiT = Math.min(activeMax - 2.0, cursor + MAX_CHUNK);
+      const fLo = clamp(Math.floor(loT / step), 0, env5.numF - 1);
+      const fHi = clamp(Math.ceil(hiT / step), fLo, env5.numF - 1);
+
+      let bestF = clamp(Math.round((cursor + TARGET_CHUNK) / step), fLo, fHi);
+      let bestScore = Infinity;
+
+      // Scan every 20ms (step 4 frames) for quietest natural pause between sentences
+      for (let f = fLo; f <= fHi; f += 4) {
+        let sum = 0;
+        let cnt = 0;
+        for (let k = Math.max(0, f - 16); k <= Math.min(env5.numF - 1, f + 16); k += 2) {
+          sum += env5.rms[k];
+          cnt++;
+        }
+        const avgRms = sum / Math.max(1, cnt);
+        const distPen = Math.abs(f * step - (cursor + TARGET_CHUNK)) * 0.0025;
+        const score = avgRms + distPen;
+        if (score < bestScore) {
+          bestScore = score;
+          bestF = f;
+        }
+      }
+
+      const splitT = clamp(bestF * step, loT, hiT);
+      chunks.push({ start: Number(cursor.toFixed(3)), end: Number(splitT.toFixed(3)) });
+      cursor = splitT;
+    }
+
+    return chunks.length ? chunks : [{ start: 0, end: dur }];
+  }
+
+  /* ==================== 3. ROBUST JSON PARSER (RECOVERS PARTIAL/TRUNCATED RESPONSES) ==================== */
+  function safeParseGeminiPhrases(rawText) {
+    const cleaned = String(rawText || '')
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+    if (!cleaned) return [];
+
+    // 1. Direct parse
+    try {
+      const obj = JSON.parse(cleaned);
+      return Array.isArray(obj) ? obj : (Array.isArray(obj?.phrases) ? obj.phrases : []);
+    } catch (e) {}
+
+    // 2. Extract first {...} or [...] block
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      try {
+        const obj = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        if (Array.isArray(obj?.phrases)) return obj.phrases;
+      } catch (e) {}
+    }
+
+    // 3. Salvage complete phrase objects if output was truncated mid-stream
+    const salvaged = [];
+    const wordArrayRe = /\{\s*"start"\s*:\s*[\d.]+\s*,\s*"end"\s*:\s*[\d.]+[\s\S]*?"words"\s*:\s*\[[\s\S]*?\]\s*\}/g;
+    let m;
+    while ((m = wordArrayRe.exec(cleaned)) !== null) {
+      try {
+        const p = JSON.parse(m[0]);
+        if (p && Array.isArray(p.words) && p.words.length) salvaged.push(p);
+      } catch (e) {}
+    }
+    return salvaged;
+  }
+
+  /* ==================== 4. FETCH WITH TIMEOUT + AUTO MODEL FALLBACK + SMART BACKOFF ==================== */
+  async function fetchWithTimeout(url, options, timeoutMs, outerSignal) {
+    const ctrl = new AbortController();
+    const onOuterAbort = () => ctrl.abort();
+    if (outerSignal) {
+      if (outerSignal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+      outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+    }
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctrl.abort();
+    }, timeoutMs);
+
+    try {
+      const resp = await fetch(url, { ...options, signal: ctrl.signal });
+      return resp;
+    } catch (err) {
+      if (timedOut) {
+        const te = new Error(`Timeout (${Math.round(timeoutMs / 1000)} detik tidak merespons)`);
+        te.isTimeout = true;
+        throw te;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort);
+    }
+  }
+
+  function getOrderedGeminiModels() {
+    const picked = document.getElementById('geminiModelSelect')?.value || 'auto';
+    if (picked === 'auto') return [...GEMINI_FALLBACK_CHAIN];
+    return [picked, ...GEMINI_FALLBACK_CHAIN.filter(m => m !== picked)];
+  }
+
+  async function callGeminiResilient(apiKey, payload, signal, setStatus) {
+    const models = getOrderedGeminiModels();
+    let lastErr = new Error('Gagal menghubungi Gemini API');
+
+    for (let mIdx = 0; mIdx < models.length; mIdx++) {
+      const model = models[mIdx];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+        try {
+          const resp = await fetchWithTimeout(
+            url,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            },
+            38000,
+            signal
+          );
+
+          if (resp.ok) {
+            const json = await resp.json();
+            return { json, modelUsed: model };
+          }
+
+          const errBody = await resp.text().catch(() => '');
+          let cleanMsg = errBody;
+          try {
+            const parsedErr = JSON.parse(errBody);
+            cleanMsg = parsedErr?.error?.message || errBody;
+          } catch (e) {}
+
+          if (resp.status === 400 && /API_KEY_INVALID|API key not valid/i.test(cleanMsg)) {
+            throw new Error('API Key Gemini tidak valid (400). Cek ulang key di aistudio.google.com.');
+          }
+          if (resp.status === 403) {
+            throw new Error(`Akses Gemini ditolak (403): ${cleanMsg.slice(0, 110)}`);
+          }
+
+          // 404 model unavailable -> immediately switch to next fallback model
+          if (resp.status === 404) {
+            lastErr = new Error(`Model ${model} tidak tersedia (404)`);
+            if (mIdx + 1 < models.length) {
+              setStatus(`Model ${model} tidak tersedia → pindah ke ${models[mIdx + 1]}...`);
+            }
+            break;
+          }
+
+          // 429 rate-limit / quota OR 5xx overloaded -> brief retry or switch model
+          if (resp.status === 429 || resp.status >= 500) {
+            lastErr = new Error(`Gemini ${model} (${resp.status}): ${cleanMsg.slice(0, 110)}`);
+            if (attempt === 0 && mIdx + 1 < models.length) {
+              // Fast switch to next model (each model has its own free-tier quota bucket!)
+              setStatus(`⏳ ${model} sibuk/limit (${resp.status}) → otomatis pindah ke ${models[mIdx + 1]}...`);
+              await sleepAbortable(1200, signal);
+              break;
+            }
+            if (attempt === 0) {
+              setStatus(`⏳ Rate limit (${resp.status}) — tunggu 5 detik lalu coba lagi...`);
+              await sleepAbortable(5000, signal);
+              continue;
+            }
+            break;
+          }
+
+          throw new Error(`Gemini Error (${resp.status}): ${cleanMsg.slice(0, 120)}`);
+        } catch (err) {
+          if (err?.name === 'AbortError') throw err;
+          lastErr = err;
+          if (err.isTimeout || /Failed to fetch|NetworkError/i.test(err.message || '')) {
+            if (mIdx + 1 < models.length) {
+              setStatus(`⏳ ${model} timeout/jaringan lambat → pindah ke ${models[mIdx + 1]}...`);
+              await sleepAbortable(1000, signal);
+              break;
+            }
+            if (attempt === 0) {
+              setStatus(`⏳ Jaringan lambat — mencoba ulang sekali lagi...`);
+              await sleepAbortable(2500, signal);
+              continue;
+            }
+          } else {
+            throw err;
+          }
+        }
+      }
+    }
+    throw lastErr;
+  }
+
+  /* ==================== 5. PROGRESS, STOP & DIAGNOSTIC UI INSIDE AI SUBTITLE CARD ==================== */
+  function ensureStatusUiElements() {
+    const progEl = document.getElementById('aiSubProgressText');
+    if (!progEl || document.getElementById('v205ProgressPanel')) return;
+
+    const panel = document.createElement('div');
+    panel.id = 'v205ProgressPanel';
+    panel.className = 'hidden rounded-xl border border-pink-200 bg-vblushsoft/85 p-2.5 space-y-1.5';
+    panel.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span id="v205ProgMsg" class="text-[10px] font-bold text-vaccenthover leading-snug flex-1">Menyiapkan...</span>
+        <button id="btnStopAiSub" type="button"
+          class="px-2 py-0.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[9.5px] font-extrabold shadow-xs flex-shrink-0">
+          ⏹ Stop
+        </button>
+      </div>
+      <div class="w-full h-1.5 rounded-full bg-white border border-pink-200 overflow-hidden">
+        <div id="v205ProgBar" class="h-full bg-vaccent rounded-full transition-all duration-200" style="width: 8%;"></div>
+      </div>
+    `;
+    progEl.insertAdjacentElement('afterend', panel);
+
+    const errBox = document.createElement('div');
+    errBox.id = 'v205ErrorBox';
+    errBox.className = 'hidden rounded-xl border border-rose-200 bg-rose-50/90 p-2.5 space-y-1.5';
+    errBox.innerHTML = `
+      <div class="flex items-start justify-between gap-1.5">
+        <div id="v205ErrorMsg" class="text-[10px] font-data text-rose-800 leading-snug"></div>
+        <button id="btnCloseSubErr" type="button" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">✕</button>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="btnResumeSubJob" type="button" class="hidden px-2.5 py-1 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10px] font-bold shadow-xs">
+          ↻ Lanjutkan dari Segmen Gagal
+        </button>
+        <button id="btnSwitchGroqQuick" type="button" class="px-2 py-1 rounded-lg border border-pink-200 bg-white hover:bg-vblush text-vaccenthover text-[10px] font-bold">
+          ⚡ Coba Groq Whisper (Lebih Cepat)
+        </button>
+      </div>
+    `;
+    panel.insertAdjacentElement('afterend', errBox);
+
+    document.getElementById('btnStopAiSub').addEventListener('click', () => {
+      cancelRequested = true;
+      try { activeAbortCtrl?.abort(); } catch (e) {}
+    });
+    document.getElementById('btnCloseSubErr').addEventListener('click', () => {
+      errBox.classList.add('hidden');
+    });
+    document.getElementById('btnResumeSubJob').addEventListener('click', () => {
+      if (resumeJob) runStableGeminiSubtitle(true);
+    });
+    document.getElementById('btnSwitchGroqQuick').addEventListener('click', () => {
+      const sel = document.getElementById('subEngineSelect');
+      if (sel) {
+        sel.value = 'groq-whisper';
+        sel.dispatchEvent(new Event('change'));
+        errBox.classList.add('hidden');
+        document.getElementById('groqApiKey')?.focus();
+      }
+    });
+  }
+
+  function showProgressPanel(visible, msg = '', pct = 10) {
+    ensureStatusUiElements();
+    const p = document.getElementById('v205ProgressPanel');
+    const oldP = document.getElementById('aiSubProgressText');
+    if (oldP) oldP.classList.add('hidden');
+    if (!p) return;
+    p.classList.toggle('hidden', !visible);
+    if (msg) document.getElementById('v205ProgMsg').textContent = msg;
+    document.getElementById('v205ProgBar').style.width = `${clamp(Math.round(pct), 4, 100)}%`;
+  }
+
+  function showErrorBox(msg, canResume = false) {
+    ensureStatusUiElements();
+    const box = document.getElementById('v205ErrorBox');
+    if (!box) return;
+    if (!msg) {
+      box.classList.add('hidden');
+      return;
+    }
+    document.getElementById('v205ErrorMsg').textContent = msg;
+    document.getElementById('btnResumeSubJob')?.classList.toggle('hidden', !canResume);
+    const eng = document.getElementById('subEngineSelect')?.value || 'gemini';
+    document.getElementById('btnSwitchGroqQuick')?.classList.toggle('hidden', eng === 'groq-whisper');
+    box.classList.remove('hidden');
+  }
+
+  function commitLivePhrasesToState(phrases, isFirstCommit = false) {
+    if (!phrases.length) return;
+    const sorted = [...phrases].sort((a, b) => a.start - b.start);
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i].start < sorted[i - 1].end) {
+        sorted[i].start = sorted[i - 1].end;
+        if (sorted[i].words?.length) {
+          sorted[i].words[0].start = Math.min(sorted[i].words[0].end - 0.04, sorted[i].start);
+        }
+      }
+    }
+    if (isFirstCommit) VEREN.core.pushUndo('AI Subtitle Stabil');
+    VEREN.state.phrases = sorted;
+    if (!VEREN.ui.selectedPhraseId) VEREN.ui.selectedPhraseId = sorted[0].id;
+    VEREN.core.updateEmptyStates();
+    VEREN.subtitles?.renderList?.();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.renderer?.renderFrame?.();
+  }
+
+  /* ==================== 6. STABLE 3-CHUNK GEMINI ENGINE WITH LIVE STREAMING SAVE ==================== */
+  async function runStableGeminiSubtitle(isResuming = false) {
+    if (isRunning) return;
+    const apiKey = (document.getElementById('geminiApiKey')?.value || '').trim();
+    if (!apiKey) {
+      showErrorBox('Isi Gemini API Key dulu (bisa ambil gratis di aistudio.google.com/apikey), atau ganti engine ke Groq Whisper.');
+      VEREN.core.showToast('Gemini API Key belum diisi', 'warn');
+      return;
+    }
+    if (!VEREN.state.videoClips.length) {
+      VEREN.core.showToast('Tambahkan video ke Timeline terlebih dahulu', 'warn');
+      return;
+    }
+    try { localStorage.setItem(GEMINI_KEY_STORAGE, apiKey); } catch (e) {}
+
+    isRunning = true;
+    cancelRequested = false;
+    activeAbortCtrl = new AbortController();
+    showErrorBox(null);
+
+    const btn = document.getElementById('btnAiSubtitle');
+    const origLabel = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Memproses...';
+
+    let committedOnce = isResuming && (resumeJob?.phrases?.length > 0);
+
+    try {
+      let job = isResuming && resumeJob ? resumeJob : null;
+      if (!job) {
+        showProgressPanel(true, 'Menganalisis gelombang suara 5ms PCM...', 6);
+        const composite = VEREN.timeline.getCompositeAudioPCM(16000);
+        if (!composite || composite.duration <= 0.1) {
+          throw new Error('Audio timeline kosong. Pastikan video memiliki suara.');
+        }
+        const env5 = VEREN.sync.build5msOnsetEnvelope(composite.data, composite.sampleRate);
+        const chunks = buildStableSpeechChunks(env5);
+        if (!chunks.length) {
+          throw new Error('Tidak ada ucapan yang terdeteksi pada audio.');
+        }
+
+        job = {
+          chunks,
+          nextIdx: 0,
+          phrases: [],
+          env5,
+          composite,
+          prevTail: '',
+          opts: {
+            langMode: document.getElementById('subLangSelect')?.value || 'id-mix',
+            glossary: (document.getElementById('subContextGlossary')?.value || '').trim(),
+            cleanFillers: !!document.getElementById('chkCleanFillers')?.checked,
+            acousticSnap: !!document.getElementById('chkAcousticSnap')?.checked,
+            maxWords: parseInt(document.getElementById('subMaxWordsSelect')?.value || '4', 10) || 4
+          }
+        };
+        resumeJob = job;
+      }
+
+      const langRules = {
+        'id-mix': 'Bahasa Indonesia percakapan natural (pertahankan istilah Inggris/slang yang diucapkan pembicara, jangan diterjemahkan paksa).',
+        'id-formal': 'Bahasa Indonesia baku sesuai KBBI/EYD.',
+        'en-US': 'Natural American English with accurate spelling.',
+        'auto': 'Bahasa asli pembicara secara akurat.'
+      }[job.opts.langMode] || 'Bahasa Indonesia natural.';
+
+      const responseSchema = {
+        type: 'OBJECT',
+        properties: {
+          phrases: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                start: { type: 'NUMBER' },
+                end: { type: 'NUMBER' },
+                words: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      text: { type: 'STRING' },
+                      start: { type: 'NUMBER' },
+                      end: { type: 'NUMBER' },
+                      tag: { type: 'STRING' }
+                    },
+                    required: ['text', 'start', 'end', 'tag']
+                  }
+                }
+              },
+              required: ['start', 'end', 'words']
+            }
+          }
+        },
+        required: ['phrases']
+      };
+
+      const totalChunks = job.chunks.length;
+      let lastModelUsed = 'gemini-2.5-flash';
+
+      for (let cIdx = job.nextIdx; cIdx < totalChunks; cIdx++) {
+        if (cancelRequested || activeAbortCtrl.signal.aborted) {
+          throw new DOMException('Dibatalkan pengguna', 'AbortError');
+        }
+
+        const ch = job.chunks[cIdx];
+        const chunkDur = Math.max(0.2, ch.end - ch.start);
+        const basePct = 10 + (cIdx / totalChunks) * 85;
+        showProgressPanel(
+          true,
+          `Segmen ${cIdx + 1}/${totalChunks} (${VEREN.core.formatTimecode(ch.start)}–${VEREN.core.formatTimecode(ch.end)}) · Mengirim audio ringan...`,
+          basePct
+        );
+
+        // Downsample slice to 8kHz mono WAV (50% smaller, much faster & anti-timeout!)
+        const s0 = Math.max(0, Math.floor(ch.start * job.composite.sampleRate));
+        const s1 = Math.min(job.composite.data.length, Math.ceil(ch.end * job.composite.sampleRate));
+        const ds = downsampleFloat32(job.composite.data.subarray(s0, s1), job.composite.sampleRate, 8000);
+        const wavBase64 = bytesToBase64(encodePcmToWavBytes(ds.data, ds.sampleRate));
+
+        const systemText = [
+          'Anda adalah transkriber audio presisi tinggi untuk caption video pendek (Reels/TikTok).',
+          'Aturan bahasa: ' + langRules,
+          job.opts.cleanFillers ? 'Buang suara filler tak bermakna (eee, emm, hmm, anu, uhh).' : '',
+          job.opts.glossary ? `Istilah khusus wajib: ${job.opts.glossary}.` : '',
+          `Kelompokkan menjadi frasa pendek 2–${job.opts.maxWords} kata.`,
+          'Timestamp start & end WAJIB dalam detik desimal relatif terhadap awal potongan audio ini (0.00 sampai durasi potongan). Jangan mengarang ucapan saat hening.',
+          'Tag tiap kata: mayoritas "normal", maksimal 1 kata kunci per frasa pakai salah satu: "hero","box","circle","strike","lime","serif","underline","arrow".'
+        ].filter(Boolean).join('\n');
+
+        const userPrompt = [
+          `Transkrip potongan audio berdurasi ${chunkDur.toFixed(2)} detik (0.00s sampai ${chunkDur.toFixed(2)}s) ke JSON.`,
+          job.prevTail ? `Konteks akhir segmen sebelumnya (JANGAN diulang): "${job.prevTail}"` : ''
+        ].filter(Boolean).join('\n');
+
+        const payload = {
+          systemInstruction: { parts: [{ text: systemText }] },
+          contents: [{
+            parts: [
+              { text: userPrompt },
+              { inlineData: { mimeType: 'audio/wav', data: wavBase64 } }
+            ]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 8192,
+            responseMimeType: 'application/json',
+            responseSchema
+          }
+        };
+
+        const { json, modelUsed } = await callGeminiResilient(
+          apiKey,
+          payload,
+          activeAbortCtrl.signal,
+          (st) => showProgressPanel(true, `Segmen ${cIdx + 1}/${totalChunks} · ${st}`, basePct + 4)
+        );
+        lastModelUsed = modelUsed;
+
+        const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const rawPhrases = safeParseGeminiPhrases(rawText);
+        const chunkPhrases = [];
+
+        for (const p of rawPhrases) {
+          const words = [];
+          for (const w of (Array.isArray(p?.words) ? p.words : [])) {
+            const txt = String(w?.text || '').trim();
+            if (!txt) continue;
+            if (job.opts.cleanFillers && FILLER_REGEX.test(txt.replace(/[.,!?]/g, ''))) continue;
+            const lS = clamp(Number(w.start) || 0, 0, Math.max(0, chunkDur - 0.04));
+            const lE = clamp(Number(w.end) || (lS + 0.22), lS + 0.05, chunkDur);
+            words.push({
+              text: txt,
+              start: Number((ch.start + lS).toFixed(3)),
+              end: Number((ch.start + lE).toFixed(3)),
+              tag: WORD_TAGS.includes(w.tag) ? w.tag : 'normal'
+            });
+          }
+          if (!words.length) continue;
+          for (let i = 1; i < words.length; i++) {
+            if (words[i].start < words[i - 1].end) {
+              words[i].start = words[i - 1].end;
+              if (words[i].end <= words[i].start) {
+                words[i].end = Number(Math.min(ch.end, words[i].start + 0.10).toFixed(3));
+              }
+            }
+          }
+          chunkPhrases.push({
+            id: VEREN.core.uid('phr'),
+            start: words[0].start,
+            end: words[words.length - 1].end,
+            callout: '',
+            note: '',
+            words
+          });
+        }
+
+        if (job.opts.acousticSnap && chunkPhrases.length) {
+          VEREN.sync.snapWordsWith5msOnset(chunkPhrases, job.env5, 'gemini');
+        }
+
+        if (chunkPhrases.length) {
+          job.phrases.push(...chunkPhrases);
+          const tailWords = chunkPhrases.flatMap(x => x.words.map(w => w.text)).slice(-7);
+          job.prevTail = tailWords.join(' ');
+          // Live progressive render! Even if a later chunk fails, user already keeps these subtitles!
+          commitLivePhrasesToState(job.phrases, !committedOnce);
+          committedOnce = true;
+        }
+
+        job.nextIdx = cIdx + 1;
+        showProgressPanel(true, `✓ Segmen ${cIdx + 1}/${totalChunks} selesai (${modelUsed})`, 10 + ((cIdx + 1) / totalChunks) * 88);
+
+        // Gentle pacing pause between chunks so free-tier RPM never trips
+        if (cIdx + 1 < totalChunks) {
+          await sleepAbortable(900, activeAbortCtrl.signal);
+        }
+      }
+
+      if (!job.phrases.length) {
+        throw new Error('Tidak ada ucapan yang terdeteksi pada audio.');
+      }
+
+      resumeJob = null;
+      showProgressPanel(false);
+      const totalWords = job.phrases.reduce((acc, p) => acc + (p.words?.length || 0), 0);
+      VEREN.core.showToast(`🎯 Selesai! ${totalWords} kata (${job.phrases.length} frasa) via ${lastModelUsed}`, 'success');
+    } catch (err) {
+      showProgressPanel(false);
+      if (err?.name === 'AbortError') {
+        const done = resumeJob?.nextIdx || 0;
+        const tot = resumeJob?.chunks?.length || 0;
+        if (done > 0 && done < tot) {
+          showErrorBox(`Dihentikan di segmen ${done}/${tot}. Subtitle segmen 1–${done} tetap aman.`, true);
+        }
+        VEREN.core.showToast('Proses AI Subtitle dihentikan', 'warn');
+      } else {
+        const done = resumeJob?.nextIdx || 0;
+        const tot = resumeJob?.chunks?.length || 0;
+        const canRes = done < tot && tot > 0;
+        const prefix = tot > 0 ? `Gagal di segmen ${done + 1}/${tot}: ` : '';
+        const keepNote = done > 0 ? ` (Segmen 1–${done} sudah tersimpan!)` : '';
+        showErrorBox(`${prefix}${err.message || 'Terjadi kesalahan jaringan'}${keepNote}`, canRes);
+        VEREN.core.showToast(err.message || 'Gagal membuat AI Subtitle', 'error');
+      }
+    } finally {
+      isRunning = false;
+      activeAbortCtrl = null;
+      btn.disabled = false;
+      btn.innerHTML = origLabel;
+    }
+  }
+
+  /* ==================== 7. HARDENED GROQ WHISPER + HYBRID + WHISPERX WITH TIMEOUT & RETRY ==================== */
+  async function runHardenedNonGeminiEngine(engine) {
+    if (isRunning) return;
+    if (!VEREN.state.videoClips.length) {
+      VEREN.core.showToast('Tambahkan video ke Timeline terlebih dahulu', 'warn');
+      return;
+    }
+
+    isRunning = true;
+    cancelRequested = false;
+    activeAbortCtrl = new AbortController();
+    showErrorBox(null);
+
+    const btn = document.getElementById('btnAiSubtitle');
+    const origLabel = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Memproses...';
+
+    try {
+      showProgressPanel(true, 'Mengekstrak audio PCM 16kHz...', 12);
+      const composite = VEREN.timeline.getCompositeAudioPCM(16000);
+      if (!composite || composite.duration <= 0.1) throw new Error('Audio timeline kosong.');
+
+      const maxWords = parseInt(document.getElementById('subMaxWordsSelect')?.value || '4', 10) || 4;
+      const cleanFillers = !!document.getElementById('chkCleanFillers')?.checked;
+      const acousticSnap = !!document.getElementById('chkAcousticSnap')?.checked;
+      const langMode = document.getElementById('subLangSelect')?.value || 'id-mix';
+      const glossary = (document.getElementById('subContextGlossary')?.value || '').trim();
+
+      let allWords = [];
+
+      if (engine === 'groq-whisper' || engine === 'hybrid-groq-gemini') {
+        const groqKey = (document.getElementById('groqApiKey')?.value || '').trim();
+        if (!groqKey) throw new Error('Isi Groq API Key dulu (gratis di console.groq.com/keys).');
+        try { localStorage.setItem(GROQ_KEY_STORAGE, groqKey); } catch (e) {}
+
+        const model = document.getElementById('groqModelSelect')?.value || 'whisper-large-v3-turbo';
+        const maxSliceSec = 480;
+        const slices = [];
+        for (let s = 0; s < composite.duration; s += maxSliceSec) {
+          slices.push({ start: s, end: Math.min(composite.duration, s + maxSliceSec) });
+        }
+
+        for (let idx = 0; idx < slices.length; idx++) {
+          const sl = slices[idx];
+          showProgressPanel(true, `⚡ Groq Whisper (${model}) ${idx + 1}/${slices.length}...`, 22 + (idx / slices.length) * 55);
+          const i0 = Math.floor(sl.start * composite.sampleRate);
+          const i1 = Math.min(composite.data.length, Math.ceil(sl.end * composite.sampleRate));
+          const wavBlob = new Blob([encodePcmToWavBytes(composite.data.subarray(i0, i1), composite.sampleRate)], { type: 'audio/wav' });
+
+          const form = new FormData();
+          form.append('file', wavBlob, 'audio.wav');
+          form.append('model', model);
+          form.append('response_format', 'verbose_json');
+          form.append('timestamp_granularities[]', 'word');
+          form.append('timestamp_granularities[]', 'segment');
+          form.append('temperature', '0');
+          if (langMode === 'id-mix' || langMode === 'id-formal') form.append('language', 'id');
+          else if (langMode === 'en-US') form.append('language', 'en');
+          if (glossary) form.append('prompt', glossary);
+
+          let data = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const resp = await fetchWithTimeout(
+              'https://api.groq.com/openai/v1/audio/transcriptions',
+              { method: 'POST', headers: { Authorization: `Bearer ${groqKey}` }, body: form },
+              45000,
+              activeAbortCtrl.signal
+            );
+            if (resp.ok) { data = await resp.json(); break; }
+            const txt = await resp.text().catch(() => '');
+            if (resp.status === 401) throw new Error('Groq API Key tidak valid (401).');
+            if ((resp.status === 429 || resp.status >= 500) && attempt < 2) {
+              showProgressPanel(true, `⏳ Groq sibuk (${resp.status}), coba lagi dalam 3 detik...`, 40);
+              await sleepAbortable(3000 * (attempt + 1), activeAbortCtrl.signal);
+              continue;
+            }
+            throw new Error(`Groq Whisper Error (${resp.status}): ${txt.slice(0, 130)}`);
+          }
+
+          const wArr = Array.isArray(data?.words) && data.words.length
+            ? data.words
+            : (Array.isArray(data?.segments)
+                ? data.segments.flatMap(seg => {
+                    const toks = String(seg.text || '').trim().split(/\s+/).filter(Boolean);
+                    const d = Math.max(0.1, (seg.end - seg.start) / Math.max(1, toks.length));
+                    return toks.map((t, k) => ({ word: t, start: seg.start + k * d, end: seg.start + (k + 1) * d }));
+                  })
+                : []);
+          for (const w of wArr) {
+            allWords.push({
+              text: String(w.word ?? w.text ?? '').trim(),
+              start: sl.start + (Number(w.start) || 0),
+              end: sl.start + (Number(w.end) || (Number(w.start) || 0) + 0.12)
+            });
+          }
+        }
+      } else if (engine === 'whisperx-local') {
+        const endpoint = (document.getElementById('whisperxUrlInput')?.value || 'http://127.0.0.1:8765/transcribe').trim();
+        showProgressPanel(true, `🖥️ Memproses di Lokal WhisperX (${endpoint})...`, 35);
+        const wavBlob = new Blob([encodePcmToWavBytes(composite.data, composite.sampleRate)], { type: 'audio/wav' });
+        const form = new FormData();
+        form.append('file', wavBlob, 'audio.wav');
+        if (langMode === 'id-mix' || langMode === 'id-formal') form.append('language', 'id');
+        else if (langMode === 'en-US') form.append('language', 'en');
+
+        let resp;
+        try {
+          resp = await fetchWithTimeout(endpoint, { method: 'POST', body: form }, 120000, activeAbortCtrl.signal);
+        } catch (e) {
+          if (e?.name === 'AbortError') throw e;
+          throw new Error('Server Lokal WhisperX tidak aktif. Jalankan "python veren_whisperx_server.py" dulu di laptop.');
+        }
+        if (!resp.ok) throw new Error(`WhisperX Error (${resp.status})`);
+        const data = await resp.json();
+        allWords = Array.isArray(data.words) ? data.words : [];
+      }
+
+      // Group words into Reels phrases
+      const cleaned = allWords
+        .filter(w => w.text && (!cleanFillers || !FILLER_REGEX.test(w.text.replace(/[.,!?]/g, ''))))
+        .map(w => ({
+          text: w.text,
+          start: Number(Math.max(0, w.start).toFixed(3)),
+          end: Number(Math.max(w.start + 0.045, w.end).toFixed(3)),
+          tag: 'normal'
+        }))
+        .sort((a, b) => a.start - b.start);
+
+      if (!cleaned.length) throw new Error('Tidak ada ucapan terdeteksi pada audio.');
+
+      const phrases = [];
+      let bucket = [];
+      const flush = () => {
+        if (!bucket.length) return;
+        phrases.push({ id: VEREN.core.uid('phr'), start: bucket[0].start, end: bucket[bucket.length - 1].end, callout: '', note: '', words: bucket });
+        bucket = [];
+      };
+      for (const w of cleaned) {
+        if (bucket.length) {
+          const prev = bucket[bucket.length - 1];
+          if (bucket.length >= maxWords || (w.start - prev.end) >= 0.30 || /[.!?]$/.test(prev.text) || (w.end - bucket[0].start) >= 2.6) {
+            flush();
+          }
+        }
+        bucket.push(w);
+      }
+      flush();
+
+      // Hybrid optional Gemini spelling + tag polish (keeps Groq timestamps locked 100%)
+      if (engine === 'hybrid-groq-gemini') {
+        const gKey = (document.getElementById('geminiApiKey')?.value || '').trim();
+        if (gKey) {
+          showProgressPanel(true, '✨ Hybrid: Merapikan ejaan & tag gaya via Gemini...', 82);
+          try {
+            const compact = phrases.map((p, i) => ({ i, words: p.words.map((w, j) => ({ j, text: w.text })) }));
+            const schema = {
+              type: 'OBJECT',
+              properties: {
+                items: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      i: { type: 'INTEGER' },
+                      words: {
+                        type: 'ARRAY',
+                        items: {
+                          type: 'OBJECT',
+                          properties: { j: { type: 'INTEGER' }, text: { type: 'STRING' }, tag: { type: 'STRING' } },
+                          required: ['j', 'text', 'tag']
+                        }
+                      }
+                    },
+                    required: ['i', 'words']
+                  }
+                }
+              },
+              required: ['items']
+            };
+            const { json } = await callGeminiResilient(
+              gKey,
+              {
+                contents: [{ parts: [{ text: `Rapikan ejaan ringan tanpa ubah jumlah kata. Pilih maks 1 kata kunci per frasa (hero/box/circle/strike/lime/serif/underline/arrow).\n${glossary ? 'Istilah: ' + glossary + '\n' : ''}${JSON.stringify(compact)}` }] }],
+                generationConfig: { temperature: 0.1, responseMimeType: 'application/json', responseSchema: schema }
+              },
+              activeAbortCtrl.signal,
+              (st) => showProgressPanel(true, `✨ Hybrid Gemini · ${st}`, 86)
+            );
+            const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const parsed = JSON.parse(raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim());
+            for (const it of (parsed.items || [])) {
+              const p = phrases[it.i];
+              if (!p) continue;
+              for (const rw of (it.words || [])) {
+                const orig = p.words[rw.j];
+                if (!orig) continue;
+                if (rw.text && String(rw.text).trim()) orig.text = String(rw.text).trim();
+                if (WORD_TAGS.includes(rw.tag)) orig.tag = rw.tag;
+              }
+            }
+          } catch (e) {
+            console.warn('[VEREN Hybrid refine skipped]', e);
+          }
+        }
+      }
+
+      if (acousticSnap && engine !== 'whisperx-local') {
+        showProgressPanel(true, '🎯 Mengunci onset konsonan 5ms PCM...', 93);
+        const env5 = VEREN.sync.build5msOnsetEnvelope(composite.data, composite.sampleRate);
+        VEREN.sync.snapWordsWith5msOnset(phrases, env5, 'whisper');
+      }
+
+      commitLivePhrasesToState(phrases, true);
+      showProgressPanel(false);
+      const totalWords = phrases.reduce((acc, p) => acc + (p.words?.length || 0), 0);
+      VEREN.core.showToast(`🎯 Selesai! ${totalWords} kata (${phrases.length} frasa) presisi tinggi!`, 'success');
+    } catch (err) {
+      showProgressPanel(false);
+      if (err?.name === 'AbortError') {
+        VEREN.core.showToast('Proses AI Subtitle dihentikan', 'warn');
+      } else {
+        showErrorBox(err.message || 'Gagal menjalankan AI Subtitle', false);
+        VEREN.core.showToast(err.message || 'Gagal membuat AI Subtitle', 'error');
+      }
+    } finally {
+      isRunning = false;
+      activeAbortCtrl = null;
+      btn.disabled = false;
+      btn.innerHTML = origLabel;
+    }
+  }
+
+  /* ==================== 8. WIRE GEMINI MODEL SELECTOR & UNIFIED CLICK HANDLER ==================== */
+  function initV205() {
+    if (!window.VEREN || window.VEREN._v205Loaded) return;
+    window.VEREN._v205Loaded = true;
+
+    const geminiInp = document.getElementById('geminiApiKey');
+    if (geminiInp && !document.getElementById('geminiModelSelect')) {
+      const wrap = document.createElement('div');
+      wrap.id = 'geminiConfigRow';
+      wrap.className = 'grid grid-cols-[1fr_auto] gap-1.5';
+      geminiInp.parentNode.insertBefore(wrap, geminiInp);
+      wrap.appendChild(geminiInp);
+
+      const selMod = document.createElement('select');
+      selMod.id = 'geminiModelSelect';
+      selMod.title = 'Model Gemini (Auto otomatis pindah jika sibuk/429)';
+      selMod.className = 'text-[10px] font-semibold px-1.5 py-1 rounded-xl border border-vborder bg-vbg outline-none';
+      selMod.innerHTML = `
+        <option value="auto" selected>Auto (Stabil)</option>
+        <option value="gemini-2.5-flash">2.5-flash</option>
+        <option value="gemini-2.0-flash">2.0-flash</option>
+        <option value="gemini-2.5-flash-lite">2.5-lite</option>
+      `;
+      try {
+        const savedMod = localStorage.getItem(GEMINI_MODEL_PREF_KEY);
+        if (savedMod) selMod.value = savedMod;
+      } catch (e) {}
+      selMod.addEventListener('change', () => {
+        try { localStorage.setItem(GEMINI_MODEL_PREF_KEY, selMod.value); } catch (e) {}
+      });
+      wrap.appendChild(selMod);
+
+      // Keep wrapper visibility synced with engine dropdown
+      const selEng = document.getElementById('subEngineSelect');
+      const syncGeminiRow = () => {
+        const eng = selEng?.value || 'gemini';
+        const showGem = eng === 'gemini' || eng === 'hybrid-groq-gemini';
+        wrap.classList.toggle('hidden', !showGem);
+        geminiInp.classList.remove('hidden');
+      };
+      selEng?.addEventListener('change', syncGeminiRow);
+      syncGeminiRow();
+    }
+
+    ensureStatusUiElements();
+
+    const aiBtn = document.getElementById('btnAiSubtitle');
+    if (aiBtn) {
+      const freshBtn = aiBtn.cloneNode(true);
+      aiBtn.parentNode.replaceChild(freshBtn, aiBtn);
+      freshBtn.addEventListener('click', () => {
+        const eng = document.getElementById('subEngineSelect')?.value || 'gemini';
+        if (eng === 'gemini') runStableGeminiSubtitle(false);
+        else runHardenedNonGeminiEngine(eng);
+      });
+    }
+
+    if (VEREN.subtitles) {
+      VEREN.subtitles.runAiAutoSubtitle = () => {
+        const eng = document.getElementById('subEngineSelect')?.value || 'gemini';
+        if (eng === 'gemini') return runStableGeminiSubtitle(false);
+        return runHardenedNonGeminiEngine(eng);
+      };
+    }
+
+    VEREN.version = '2.0.5';
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV205);
+  } else {
+    initV205();
   }
 })();
 </script>
