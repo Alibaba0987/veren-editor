@@ -1,5 +1,5 @@
 {
-  "version": "2.0.10",
+  "version": "2.20.1",
   "entry": "index.html",
-  "notes": "Tambah 2 Mode AI Auto-Caption: Verbatim (transkrip lengkap setiap kata per kalimat utuh) & Kontekstual (ringkas poin-poin pentingnya saja dengan segmen waktu tepat sesuai ucapan pembicara)."
+  "notes": "Asset Pack Realtime (Sound Effects dropdown klik=bunyi + tombol plus/drag&drop ke SFX Track + Font Pack dropdown dengan live preview kata tertulis, tanpa restart), Logo baru sesuai Veren.png, dan Hidden Quantitative Self-Test (Ctrl+Shift+S+T)."
 }
