@@ -1,5 +1,5 @@
 {
-  "version": "2.0.7",
+  "version": "2.0.8",
   "entry": "index.html",
-  "notes": "Kembali bersih pakai Gemini (stabil auto-fallback, 3 segmen anti-stuck), pemisahan group caption per kalimat utuh (tidak acak), plus tombol cepat Mundurkan -200ms setelah generate agar caption tidak telat."
+  "notes": "Model Gemini utama diubah ke gemini-3.5-flash-lite (dengan auto-fallback stabil), plus Teks Manual kini mendukung penuh pengaturan & ganti-ganti 5 Template Gaya Auto-Subtitle, animasi per kata, Blur FX, warna/glow, dan gaya per kata."
 }

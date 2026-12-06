@@ -5454,7 +5454,7 @@
           required: ['phrases']
         };
 
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
         const allNormalized = [];
         let prevContextTail = '';
 
@@ -7667,31 +7667,25 @@
       return { items, decorations, minX, minY, maxX, maxY };
     }
 
-    function drawSubtitlePhrase(ctx, cw, ch, rawTime) {
-      const phrases = VEREN.state.phrases || [];
-      if (!phrases.length) return;
-
-      // Perceptual Lead-in Sync Offset (negative ms = word pops slightly earlier to hit eye & ear together)
-      const offsetMs = Number(VEREN.state.style?.captionOffsetMs ?? 0);
-      const time = Math.max(0, rawTime - (offsetMs / 1000));
-
-      const pIdx = phrases.findIndex(p => time >= p.start && time <= p.end);
-      if (pIdx === -1) return;
-      const phrase = phrases[pIdx];
+    function renderStyledPhraseInBox(ctx, cw, ch, phrase, styleObj, boxObj, time, pIdx = 0, options = {}) {
+      if (!phrase) return null;
       const allWords = phrase.words || [];
-      if (!allWords.length) return;
+      if (!allWords.length) return null;
 
-      // Active words up to current playhead (always show at least first word at exact start)
-      let activeWords = allWords.filter(w => time >= w.start);
-      if (!activeWords.length) activeWords = [allWords[0]];
+      let activeWords;
+      if (options.revealAll) {
+        activeWords = allWords;
+      } else {
+        activeWords = allWords.filter(w => time >= w.start);
+        if (!activeWords.length) activeWords = [allWords[0]];
+      }
 
-      const style = VEREN.state.style;
+      const style = styleObj || VEREN.state.style;
       const effectiveTpl = style.template === 'veren-hybrid'
         ? HYBRID_ROTATION[pIdx % HYBRID_ROTATION.length]
         : (style.template || 'helvetica');
 
-      // Coverage Box Pixel Rect
-      const box = VEREN.state.coverageBox || { x: 0.08, y: 0.22, w: 0.84, h: 0.52 };
+      const box = boxObj || VEREN.state.coverageBox || { x: 0.08, y: 0.22, w: 0.84, h: 0.52 };
       const bx = box.x * cw;
       const by = box.y * ch;
       const bw = Math.max(24, box.w * cw);
@@ -7789,8 +7783,9 @@
         ? easeOutCubic(clamp(timeLeft / exitFadeDur, 0, 1))
         : 1;
 
+      const extraAlpha = options.opacity !== undefined ? clamp(Number(options.opacity), 0, 1) : 1;
       ctx.save();
-      ctx.globalAlpha *= phraseAlpha;
+      ctx.globalAlpha *= phraseAlpha * extraAlpha;
       // Hard guarantee nothing ever escapes Coverage Box bounds
       ctx.beginPath();
       ctx.rect(bx, by, bw, bh);
@@ -7802,7 +7797,7 @@
 
       // Draw Words (in 'fixed' mode, only draw words whose start time has arrived)
       for (const item of layout.items) {
-        if (glideMode === 'fixed' && !activeSet.has(item.word)) continue;
+        if (!options.revealAll && glideMode === 'fixed' && !activeSet.has(item.word)) continue;
         drawAnimatedWord(ctx, item, time, style);
       }
 
@@ -7822,6 +7817,30 @@
       }
 
       ctx.restore();
+
+      const drawW = Math.max(24, (layout.maxX - layout.minX) * finalScale + innerPadX * 1.4);
+      const drawH = Math.max(24, (layout.maxY - layout.minY) * finalScale + innerPadY * 1.4);
+      const normW = clamp(Math.min(bw, drawW) / Math.max(1, cw), 0.12, 0.96);
+      const normH = clamp(Math.min(bh, drawH) / Math.max(1, ch), 0.08, 0.94);
+      return {
+        x: clamp(boxCx / Math.max(1, cw) - normW / 2, 0.01, 1 - normW),
+        y: clamp(boxCy / Math.max(1, ch) - normH / 2, 0.01, 1 - normH),
+        w: normW,
+        h: normH
+      };
+    }
+
+    function drawSubtitlePhrase(ctx, cw, ch, rawTime) {
+      const phrases = VEREN.state.phrases || [];
+      if (!phrases.length) return;
+
+      // Perceptual Lead-in Sync Offset (negative ms = word pops slightly earlier to hit eye & ear together)
+      const offsetMs = Number(VEREN.state.style?.captionOffsetMs ?? 0);
+      const time = Math.max(0, rawTime - (offsetMs / 1000));
+
+      const pIdx = phrases.findIndex(p => time >= p.start && time <= p.end);
+      if (pIdx === -1) return;
+      renderStyledPhraseInBox(ctx, cw, ch, phrases[pIdx], VEREN.state.style, VEREN.state.coverageBox, time, pIdx);
     }
 
     /* ==================== 5. MAIN COMPOSITE RENDER ENTRY (PREVIEW + EXPORT) ==================== */
@@ -8087,6 +8106,7 @@
       isFullEngine: true,
       renderFrame,
       renderToContext,
+      renderStyledPhraseInBox,
       syncBoxOverlay
     };
 
@@ -16658,6 +16678,15 @@
       if (mt) {
         VEREN.core.pushUndo('Ganti Font Teks Manual');
         mt.fontFamily = cssVal;
+        if (mt.subStyle) mt.subStyle.fontFamily = cssVal;
+        VEREN.manualSub?.syncUI?.();
+      }
+    } else if (activePickerTarget === 'manual-accent') {
+      const mt = (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId);
+      if (mt && mt.subStyle) {
+        VEREN.core.pushUndo('Ganti Font Aksen Teks Manual');
+        mt.subStyle.accentFont = cssVal;
+        VEREN.manualSub?.syncUI?.();
       }
     } else {
       VEREN.core.pushUndo('Ganti Font Utama Lokal');
@@ -16879,7 +16908,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.0.7';
+  const CURRENT_VER = '2.0.8';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -18063,7 +18092,9 @@
     if (activeSelection.type === 'text') {
       targetObj = (VEREN.state.textLayers || []).find(t => t.id === activeSelection.id);
       if (!targetObj) return;
-      origVal = Number(targetObj.fontSize) || 64;
+      origVal = (targetObj.styleMode === 'subtitle' && targetObj.subStyle)
+        ? (Number(targetObj.subStyle.fontScale) || 1.0)
+        : (Number(targetObj.fontSize) || 64);
     } else if (activeSelection.type === 'overlay') {
       targetObj = (VEREN.state.overlayClips || []).find(c => c.id === activeSelection.id);
       if (!targetObj) return;
@@ -18089,7 +18120,12 @@
       }
       const normDelta = deltaPx / Math.max(120, Math.min(rect.width, rect.height));
       if (activeSelection.type === 'text') {
-        targetObj.fontSize = Math.round(clamp(origVal * (1 + normDelta * 1.4), 18, 180));
+        if (targetObj.styleMode === 'subtitle' && targetObj.subStyle) {
+          targetObj.subStyle.fontScale = Number(clamp(origVal * (1 + normDelta * 1.4), 0.55, 1.80).toFixed(2));
+          VEREN.manualSub?.syncUI?.();
+        } else {
+          targetObj.fontSize = Math.round(clamp(origVal * (1 + normDelta * 1.4), 18, 180));
+        }
         VEREN.v2?.syncManualTextEditorUI?.();
       } else if (activeSelection.type === 'overlay') {
         targetObj.scale = Math.round(clamp(origVal * (1 + normDelta * 1.5), 15, 220));
@@ -19268,9 +19304,11 @@
   const ABBREV_REGEX = /^(rp|no|dr|mr|mrs|ms|prof|dll|dsb|dkk|st|jl|a\.n|u\.p|s\.d)\.$/i;
 
   const GEMINI_FALLBACK_CHAIN = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.5-flash-lite-preview',
+    'gemini-2.5-flash-lite',
     'gemini-2.5-flash',
     'gemini-2.0-flash',
-    'gemini-2.5-flash-lite',
     'gemini-3-flash-preview'
   ];
 
@@ -19973,7 +20011,7 @@
       };
 
       const totalChunks = job.chunks.length;
-      let lastModel = 'gemini-2.5-flash';
+      let lastModel = 'gemini-3.5-flash-lite';
 
       for (let cIdx = job.nextIdx; cIdx < totalChunks; cIdx++) {
         if (activeAbortCtrl.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
@@ -19982,7 +20020,7 @@
         const basePct = 10 + (cIdx / totalChunks) * 84;
         showProgressPanel(
           true,
-          `Segmen ${cIdx + 1}/${totalChunks} (${VEREN.core.formatTimecode(ch.start)}–${VEREN.core.formatTimecode(ch.end)}) · Mengirim ke Gemini...`,
+          `Segmen ${cIdx + 1}/${totalChunks} (${VEREN.core.formatTimecode(ch.start)}–${VEREN.core.formatTimecode(ch.end)}) · Mengirim ke gemini-3.5-flash-lite...`,
           basePct
         );
 
@@ -20246,7 +20284,7 @@
     // Update badge cleanly to "Per Kalimat"
     const aiCard = gemInp?.parentElement;
     const badge = aiCard?.querySelector('h3 span');
-    if (badge) badge.textContent = 'Per Kalimat';
+    if (badge) badge.textContent = '3.5-Lite · Per Kalimat';
 
     ensureGeminiAuxUI();
     installWordTimelineZoomDrag();
@@ -20285,6 +20323,899 @@
     document.addEventListener('DOMContentLoaded', initV207);
   } else {
     initV207();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.0.8: MANUAL TEXT WITH FULL AUTO-SUBTITLE STYLES, TEMPLATES, TRANSITIONS & PER-WORD TAGS ==================== -->
+<script data-module="v2.0.8-manual-text-subtitle-styles">
+(function () {
+  'use strict';
+
+  const WORD_TAGS = ['normal', 'hero', 'box', 'circle', 'strike', 'lime', 'serif', 'underline', 'arrow'];
+  const TAG_META = {
+    normal:    { label: 'Normal',        short: '',        icon: 'Aa', cls: 'bg-white text-vink border-vborder' },
+    hero:      { label: 'Hero Besar',    short: 'HERO',    icon: '⭐', cls: 'bg-vaccent text-white border-vaccent' },
+    box:       { label: 'Stabilo',       short: 'STABILO', icon: '🖍', cls: 'bg-pink-200 text-pink-950 border-pink-400' },
+    circle:    { label: 'Lingkar Merah', short: 'LINGKAR', icon: '⭕', cls: 'bg-rose-50 text-rose-700 border-rose-400' },
+    strike:    { label: 'Coret Merah',   short: 'CORET',   icon: '✂',  cls: 'bg-rose-100 text-rose-700 border-rose-300 line-through' },
+    lime:      { label: 'Aksen Glow',    short: 'AKSEN',   icon: '⚡', cls: 'bg-lime-200 text-lime-950 border-lime-400' },
+    serif:     { label: 'Serif Italic',  short: 'SERIF',   icon: '✍️', cls: 'bg-purple-100 text-purple-800 border-purple-300 italic' },
+    underline: { label: 'Garis Bawah',   short: 'GARIS',   icon: '＿', cls: 'bg-amber-100 text-amber-900 border-amber-300 underline' },
+    arrow:     { label: 'Ikon Panah',    short: 'PANAH',   icon: '➤',  cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+  };
+
+  const STOPWORDS = new Set([
+    'yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'untuk', 'dengan', 'pada', 'adalah',
+    'tidak', 'tak', 'bisa', 'akan', 'juga', 'atau', 'karena', 'kalau', 'jika', 'tapi',
+    'kita', 'kami', 'anda', 'kamu', 'saya', 'aku', 'dia', 'mereka', 'nya', 'ada', 'jadi',
+    'the', 'a', 'an', 'is', 'are', 'was', 'were', 'to', 'of', 'in', 'on', 'at', 'by', 'for',
+    'with', 'and', 'or', 'but', 'if', 'it', 'this', 'that', 'you', 'your', 'we', 'my', 'be'
+  ]);
+
+  let selectedManualWordIdx = 0;
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function cloneGlobalSubtitleStyle() {
+    const s = VEREN.state.style || {};
+    return {
+      template: s.template || 'helvetica',
+      fontFamily: s.fontFamily || '"Helvetica Neue", Helvetica, Arial, sans-serif',
+      accentFont: s.accentFont || '"Playfair Display", serif',
+      tracking: s.tracking !== undefined ? Number(s.tracking) : -0.045,
+      wordSpacing: s.wordSpacing !== undefined ? Number(s.wordSpacing) : 0.18,
+      lineHeight: s.lineHeight !== undefined ? Number(s.lineHeight) : 0.80,
+      dynamicSize: s.dynamicSize !== undefined ? Number(s.dynamicSize) : 55,
+      fontScale: s.fontScale !== undefined ? Number(s.fontScale) : 1.0,
+      transition: s.transition || 'popup',
+      transitionDuration: s.transitionDuration !== undefined ? Number(s.transitionDuration) : 0.38,
+      layoutGlide: s.layoutGlide || 'smooth',
+      blurFx: s.blurFx || 'partial',
+      blurIntensity: s.blurIntensity !== undefined ? Number(s.blurIntensity) : 55,
+      textColor: s.textColor || '#FFFFFF',
+      heroColor: s.heroColor || '#C2F83E',
+      boxColor: s.boxColor || '#F9C6DE',
+      glowColor: s.glowColor || '#C2F83E',
+      glowRadius: s.glowRadius !== undefined ? Number(s.glowRadius) : 14,
+      snappyAttack: s.snappyAttack !== false
+    };
+  }
+
+  function ensureManualSubtitleFields(item, defaultToSubtitle = false) {
+    if (!item) return null;
+    if (!item.styleMode) {
+      item.styleMode = defaultToSubtitle ? 'subtitle' : 'classic';
+    }
+    if (!item.subStyle || typeof item.subStyle !== 'object') {
+      item.subStyle = cloneGlobalSubtitleStyle();
+    }
+    if (item.useGlobalStyle === undefined) item.useGlobalStyle = false;
+    if (!item.revealMode) item.revealMode = 'word'; // 'word' | 'all'
+    if (!item.boxW) item.boxW = 0.84;
+    if (!item.boxH) item.boxH = 0.34;
+    if (item.callout === undefined) item.callout = '';
+    if (item.note === undefined) item.note = '';
+    syncManualWordsFromText(item);
+    return item;
+  }
+
+  function syncManualWordsFromText(item) {
+    if (!item) return;
+    const rawTokens = String(item.text || '').replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!rawTokens.length) {
+      item.words = [];
+      return;
+    }
+
+    const oldWords = Array.isArray(item.words) ? item.words : [];
+    const oldTagsByIdx = oldWords.map(w => (WORD_TAGS.includes(w?.tag) ? w.tag : 'normal'));
+    const oldTagsByText = new Map();
+    oldWords.forEach(w => {
+      const k = String(w?.text || '').trim().toLowerCase();
+      if (k && w.tag && w.tag !== 'normal' && !oldTagsByText.has(k)) {
+        oldTagsByText.set(k, w.tag);
+      }
+    });
+
+    const start = Number(item.start) || 0;
+    const end = Math.max(start + 0.2, Number(item.end) || (start + 3.0));
+    const dur = end - start;
+    const totalWeight = Math.max(1, rawTokens.reduce((a, t) => a + Math.max(2, t.length), 0));
+    let cursor = start;
+
+    item.words = rawTokens.map((tok, idx) => {
+      const wDur = Math.max(0.06, dur * (Math.max(2, tok.length) / totalWeight));
+      const ws = cursor;
+      const we = idx === rawTokens.length - 1 ? end : Math.min(end, cursor + wDur);
+      cursor = we;
+
+      let tag = 'normal';
+      if (oldWords[idx] && String(oldWords[idx].text || '').trim().toLowerCase() === tok.toLowerCase()) {
+        tag = oldTagsByIdx[idx];
+      } else if (oldTagsByText.has(tok.toLowerCase())) {
+        tag = oldTagsByText.get(tok.toLowerCase());
+      } else if (oldTagsByIdx[idx] && rawTokens.length === oldWords.length) {
+        tag = oldTagsByIdx[idx];
+      }
+
+      return {
+        text: tok,
+        start: Number(ws.toFixed(3)),
+        end: Number(Math.max(ws + 0.05, we).toFixed(3)),
+        tag
+      };
+    });
+  }
+
+  function applyMagicStyleToManualText(item) {
+    if (!item) return;
+    ensureManualSubtitleFields(item, true);
+    if (!item.words?.length) return;
+    VEREN.core.pushUndo('Magic Style Teks Manual');
+
+    item.words.forEach(w => { w.tag = 'normal'; });
+    let bestIdx = -1;
+    let bestScore = -1;
+    item.words.forEach((w, i) => {
+      const clean = String(w.text || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!clean) return;
+      const isStop = STOPWORDS.has(clean);
+      const score = (isStop ? 0.5 : 4) + clean.length + (i > 0 ? 0.6 : 0);
+      if (score > bestScore) { bestScore = score; bestIdx = i; }
+    });
+    if (bestIdx === -1) bestIdx = Math.floor(item.words.length / 2);
+
+    const tpl = (item.useGlobalStyle ? VEREN.state.style?.template : item.subStyle?.template) || 'helvetica';
+    item.words[bestIdx].tag = tpl === 'clarity-pink' ? 'box' : (tpl === 'editorial-sketch' ? 'circle' : 'hero');
+    if (item.words.length >= 3) {
+      if (bestIdx + 1 < item.words.length) item.words[bestIdx + 1].tag = 'lime';
+      else if (bestIdx > 0) item.words[bestIdx - 1].tag = 'serif';
+    }
+    syncManualSubtitleUI();
+    VEREN.renderer?.renderFrame?.();
+    VEREN.core.showToast('✨ Magic Style diterapkan ke teks manual!', 'success');
+  }
+
+  /* ==================== 1. UPGRADE MANUAL TEXT RENDERER (SUPPORTS BOTH SUBTITLE-STYLE & CLASSIC) ==================== */
+  function installManualTextSubtitleRenderer() {
+    if (!VEREN.v2 || !VEREN.v2.drawManualTextLayers) return;
+    const origDrawClassic = VEREN.v2.drawManualTextLayers;
+
+    VEREN.v2.drawManualTextLayers = function (ctx, cw, ch, time) {
+      const allLayers = VEREN.state.textLayers || [];
+      if (!allLayers.length) return;
+
+      const isPrev = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas');
+      const activeLayers = allLayers.filter(t => time >= t.start && time <= t.end);
+      if (!activeLayers.length) {
+        if (isPrev) VEREN.runtime.lastTextBounds = [];
+        return;
+      }
+
+      const classicLayers = activeLayers.filter(t => t.styleMode !== 'subtitle');
+      const styledLayers = activeLayers.filter(t => t.styleMode === 'subtitle');
+
+      // 1. Render classic plain layers using original engine
+      if (classicLayers.length) {
+        const savedAll = VEREN.state.textLayers;
+        VEREN.state.textLayers = classicLayers;
+        try {
+          origDrawClassic(ctx, cw, ch, time);
+        } finally {
+          VEREN.state.textLayers = savedAll;
+        }
+      } else if (isPrev) {
+        VEREN.runtime.lastTextBounds = [];
+      }
+
+      // 2. Render Auto-Subtitle styled manual text layers via Fase 4 renderStyledPhraseInBox
+      if (styledLayers.length && VEREN.renderer?.renderStyledPhraseInBox) {
+        if (isPrev && !Array.isArray(VEREN.runtime.lastTextBounds)) {
+          VEREN.runtime.lastTextBounds = [];
+        }
+
+        styledLayers.forEach((item) => {
+          ensureManualSubtitleFields(item, true);
+          if (!item.words?.length) return;
+
+          const effStyle = item.useGlobalStyle
+            ? { ...VEREN.state.style }
+            : { ...VEREN.state.style, ...(item.subStyle || {}) };
+
+          const bw = clamp(Number(item.boxW) || 0.84, 0.20, 0.96);
+          const bh = clamp(Number(item.boxH) || 0.34, 0.12, 0.90);
+          const cx = clamp(Number(item.x ?? 0.5), 0.04, 0.96);
+          const cy = clamp(Number(item.y ?? 0.5), 0.04, 0.96);
+          const box = {
+            x: clamp(cx - bw / 2, 0.01, 1 - bw),
+            y: clamp(cy - bh / 2, 0.01, 1 - bh),
+            w: bw,
+            h: bh
+          };
+
+          const revealAll = item.revealMode === 'all';
+          const phraseObj = {
+            id: item.id,
+            start: item.start,
+            end: item.end,
+            callout: item.callout || '',
+            note: item.note || '',
+            words: revealAll
+              ? item.words.map(w => ({ ...w, start: item.start, end: item.end }))
+              : item.words
+          };
+
+          const layerIdx = Math.max(0, allLayers.indexOf(item));
+          const drawnRect = VEREN.renderer.renderStyledPhraseInBox(
+            ctx, cw, ch, phraseObj, effStyle, box, time, layerIdx,
+            { revealAll, opacity: clamp((Number(item.opacity ?? 100)) / 100, 0, 1) }
+          );
+
+          if (isPrev && drawnRect) {
+            VEREN.runtime.lastTextBounds.push({
+              id: item.id,
+              x: drawnRect.x,
+              y: drawnRect.y,
+              w: drawnRect.w,
+              h: drawnRect.h
+            });
+          }
+        });
+      }
+    };
+
+    // Upgrade newly created manual texts to default to 'subtitle' mode with full Auto-Subtitle styles!
+    if (VEREN.v2.addManualTextAtPlayhead) {
+      const origAdd = VEREN.v2.addManualTextAtPlayhead;
+      VEREN.v2.addManualTextAtPlayhead = function () {
+        const item = origAdd();
+        if (item) {
+          ensureManualSubtitleFields(item, true);
+          item.styleMode = 'subtitle';
+          item.subStyle = cloneGlobalSubtitleStyle();
+          item.revealMode = 'word';
+          item.boxW = 0.84;
+          item.boxH = 0.34;
+          syncManualWordsFromText(item);
+          // Highlight a default keyword on fresh sample text so template immediately looks alive
+          if (item.words.length >= 2) {
+            item.words[1].tag = item.subStyle.template === 'clarity-pink' ? 'box' : (item.subStyle.template === 'editorial-sketch' ? 'circle' : 'hero');
+          }
+          selectedManualWordIdx = 0;
+          syncManualSubtitleUI();
+          VEREN.renderer?.renderFrame?.();
+        }
+        return item;
+      };
+
+      // Rebind both "+ Teks" buttons so they call the upgraded creator
+      ['btnToolAddText', 'btnSidebarAddManualText'].forEach((btnId) => {
+        const b = document.getElementById(btnId);
+        if (!b) return;
+        const nb = b.cloneNode(true);
+        b.parentNode.replaceChild(nb, b);
+        nb.addEventListener('click', () => VEREN.v2.addManualTextAtPlayhead());
+      });
+    }
+  }
+
+  /* ==================== 2. INJECT FULL SUBTITLE-STYLE CONTROLS INTO MANUAL TEXT CARD ==================== */
+  function getSelectedManualText() {
+    return (VEREN.state.textLayers || []).find(t => t.id === VEREN.ui.selectedTextId) || null;
+  }
+
+  function populateFontSelectOptions(selectEl, includeAccentSet = false) {
+    if (!selectEl) return;
+    const srcId = includeAccentSet ? 'selAccentFont' : 'selFontFamily';
+    const src = document.getElementById(srcId);
+    const curVal = selectEl.value;
+    selectEl.innerHTML = '';
+
+    if (src && src.options.length > 0) {
+      Array.from(src.options).forEach(opt => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.textContent;
+        selectEl.appendChild(o);
+      });
+    } else {
+      const defaults = includeAccentSet
+        ? [
+            ['"Playfair Display", serif', 'Playfair Display Italic'],
+            ['"Lora", serif', 'Lora Italic'],
+            ['"Libre Baskerville", serif', 'Libre Baskerville'],
+            ['"Bodoni Moda", serif', 'Bodoni Moda'],
+            ['"Permanent Marker", cursive', 'Permanent Marker']
+          ]
+        : [
+            ['"Helvetica Neue", Helvetica, Arial, sans-serif', 'Helvetica Neue (Lokal)'],
+            ['"Montserrat", sans-serif', 'Montserrat'],
+            ['"Poppins", sans-serif', 'Poppins'],
+            ['"Roboto", sans-serif', 'Roboto'],
+            ['"Oswald", sans-serif', 'Oswald'],
+            ['"Playfair Display", serif', 'Playfair Display']
+          ];
+      defaults.forEach(([val, lbl]) => {
+        const o = document.createElement('option');
+        o.value = val;
+        o.textContent = lbl;
+        selectEl.appendChild(o);
+      });
+    }
+
+    if (curVal && !Array.from(selectEl.options).some(o => o.value === curVal)) {
+      const o = document.createElement('option');
+      o.value = curVal;
+      o.textContent = curVal.split(',')[0].replace(/["']/g, '').trim() || curVal;
+      selectEl.prepend(o);
+    }
+    if (curVal) selectEl.value = curVal;
+  }
+
+  function injectManualTextSubtitleUI() {
+    const body = document.getElementById('manualTextEditorBody');
+    const txtArea = document.getElementById('inpManualTextContent');
+    if (!body || !txtArea || document.getElementById('mtStyleModeBar')) return;
+
+    // Identify classic-only rows (Font/Align row, Size/Stroke row, Colors/BG row) to toggle cleanly
+    const timingRow = document.getElementById('inpManualTextStart')?.closest('.grid');
+    const classicFontRow = document.getElementById('selManualTextFont')?.closest('.grid');
+    const classicSizeRow = document.getElementById('rngManualTextSize')?.closest('.grid');
+    const classicColorRow = document.getElementById('clrManualTextColor')?.closest('.grid');
+
+    [classicFontRow, classicSizeRow, classicColorRow].forEach(el => {
+      if (el) el.classList.add('mt-classic-only');
+    });
+
+    // Mode Switcher Bar right after timingRow
+    const modeBar = document.createElement('div');
+    modeBar.id = 'mtStyleModeBar';
+    modeBar.className = 'grid grid-cols-2 gap-1 p-1 rounded-xl bg-white border border-sky-200';
+    modeBar.innerHTML = `
+      <button type="button" id="btnMtModeSubtitle" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">✨ Gaya Auto-Subtitle</button>
+      <button type="button" id="btnMtModeClassic" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">Aa Teks Polos</button>
+    `;
+
+    // Full Subtitle-Style Panel for Manual Text
+    const subPanel = document.createElement('div');
+    subPanel.id = 'mtSubtitleStylePanel';
+    subPanel.className = 'hidden space-y-2.5 pt-1';
+    subPanel.innerHTML = `
+      <!-- Sync / Copy Global Style Row -->
+      <div class="flex items-center justify-between gap-1.5 bg-white border border-pink-200 rounded-xl px-2.5 py-1.5">
+        <label class="flex items-center gap-1.5 text-[10px] font-bold text-vink cursor-pointer" title="Jika dicentang, style teks manual ini selalu mengikuti pengaturan Tab Style & Box">
+          <input id="chkMtUseGlobalStyle" type="checkbox" class="accent-pink-500 w-3.5 h-3.5" />
+          <span>Ikuti Style Tab 4</span>
+        </label>
+        <button id="btnMtCopyGlobalStyle" type="button" class="px-2 py-0.5 rounded-lg bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[9.5px] font-bold transition">
+          📋 Salin Style Auto
+        </button>
+      </div>
+
+      <!-- Per-Word Tag Selector (Same as Auto-Subtitle!) -->
+      <div class="bg-white border border-pink-200 rounded-xl p-2 space-y-1.5">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-bold text-vink">Gaya Per Kata <span id="lblMtActiveWord" class="text-vaccent"></span></span>
+          <div class="flex items-center gap-1">
+            <button id="btnMtMagicStyle" type="button" class="px-1.5 py-0.5 rounded-md bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[9.5px] font-bold">✨ Magic</button>
+            <button id="btnMtResetWordsNormal" type="button" class="text-[9.5px] text-vmuted hover:text-vaccent underline decoration-dotted">Normal</button>
+          </div>
+        </div>
+        <div id="mtWordPillsWrap" class="flex flex-wrap gap-1"></div>
+        <div id="mtWordTagPicker" class="flex flex-wrap gap-1 pt-1 border-t border-vborder"></div>
+      </div>
+
+      <!-- Independent Style Controls Container (dimmed when Ikuti Style Tab 4 is checked) -->
+      <div id="mtOwnStyleControls" class="space-y-2.5">
+        <!-- 5 Subtitle Templates + Reveal Mode -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <div>
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Template Gaya (5)</label>
+            <select id="selMtTemplate" class="w-full text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-pink-200 bg-white outline-none">
+              <option value="helvetica">#1 Helvetica Modern</option>
+              <option value="dynamic-glow">#2 Dynamic Glow</option>
+              <option value="clarity-pink">#3 Clarity Pink</option>
+              <option value="editorial-sketch">#4 Editorial Sketch</option>
+              <option value="veren-hybrid">#5 VEREN Hybrid</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Cara Muncul</label>
+            <select id="selMtRevealMode" class="w-full text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-vborder bg-white outline-none">
+              <option value="word">Per Kata (Subtitle)</option>
+              <option value="all">Sekaligus (Judul)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Font Utama & Font Aksen -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <div>
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Font Utama</label>
+            <select id="selMtSubFont" class="w-full text-[11px] px-2 py-1 rounded-lg border border-vborder bg-white outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Font Aksen / Serif</label>
+            <select id="selMtSubAccentFont" class="w-full text-[11px] px-2 py-1 rounded-lg border border-vborder bg-white outline-none"></select>
+          </div>
+        </div>
+
+        <!-- Transition & Blur FX -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <div>
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Transisi Masuk</label>
+            <select id="selMtTransition" class="w-full text-[11px] px-2 py-1 rounded-lg border border-vborder bg-white outline-none">
+              <option value="popup">Pop Up</option>
+              <option value="typewriter">Typewriter</option>
+              <option value="swipe-left">Swipe Left</option>
+              <option value="swipe-right">Swipe Right</option>
+              <option value="swipe-up">Swipe Up</option>
+              <option value="swipe-down">Swipe Down</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[9.5px] font-semibold text-vmuted mb-0.5">Blur FX</label>
+            <select id="selMtBlurFx" class="w-full text-[11px] px-2 py-1 rounded-lg border border-vborder bg-white outline-none">
+              <option value="none">None (Clean)</option>
+              <option value="partial">Partial Blur</option>
+              <option value="motion">Motion Blur</option>
+              <option value="grain">Grain Blur</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Skala Teks</span><span id="valMtFontScale" class="tabular-nums font-semibold">100%</span></div>
+            <input id="rngMtFontScale" type="range" min="60" max="170" step="5" value="100" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Dinamis Size</span><span id="valMtDynamicSize" class="tabular-nums font-semibold">55%</span></div>
+            <input id="rngMtDynamicSize" type="range" min="0" max="100" step="5" value="55" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Tracking</span><span id="valMtTracking" class="tabular-nums font-semibold">-0.045em</span></div>
+            <input id="rngMtTracking" type="range" min="-0.08" max="0.10" step="0.005" value="-0.045" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Spasi Kata</span><span id="valMtWordSpacing" class="tabular-nums font-semibold">0.18em</span></div>
+            <input id="rngMtWordSpacing" type="range" min="0.04" max="0.65" step="0.01" value="0.18" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Spasi Baris</span><span id="valMtLineHeight" class="tabular-nums font-semibold">0.80</span></div>
+            <input id="rngMtLineHeight" type="range" min="0.65" max="1.50" step="0.02" value="0.80" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Kecepatan</span><span id="valMtTransDur" class="tabular-nums font-semibold">0.38s</span></div>
+            <input id="rngMtTransDur" type="range" min="0.10" max="0.85" step="0.02" value="0.38" class="v-slider" />
+          </div>
+        </div>
+
+        <!-- Colors & Glow -->
+        <div class="grid grid-cols-4 gap-1.5 text-center">
+          <label class="block cursor-pointer">
+            <span class="block text-[9.5px] text-vmuted mb-0.5">Teks</span>
+            <input id="clrMtText" type="color" value="#FFFFFF" class="w-full h-6 rounded border border-vborder bg-white p-0.5 cursor-pointer" />
+          </label>
+          <label class="block cursor-pointer">
+            <span class="block text-[9.5px] text-vmuted mb-0.5">Hero</span>
+            <input id="clrMtHero" type="color" value="#C2F83E" class="w-full h-6 rounded border border-vborder bg-white p-0.5 cursor-pointer" />
+          </label>
+          <label class="block cursor-pointer">
+            <span class="block text-[9.5px] text-vmuted mb-0.5">Highlight</span>
+            <input id="clrMtBox" type="color" value="#F9C6DE" class="w-full h-6 rounded border border-vborder bg-white p-0.5 cursor-pointer" />
+          </label>
+          <label class="block cursor-pointer">
+            <span class="block text-[9.5px] text-vmuted mb-0.5">Glow</span>
+            <input id="clrMtGlow" type="color" value="#C2F83E" class="w-full h-6 rounded border border-vborder bg-white p-0.5 cursor-pointer" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Outer Glow</span><span id="valMtGlow" class="tabular-nums font-semibold">14px</span></div>
+            <input id="rngMtGlow" type="range" min="0" max="42" step="1" value="14" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Blur Intensity</span><span id="valMtBlurInt" class="tabular-nums font-semibold">55%</span></div>
+            <input id="rngMtBlurInt" type="range" min="10" max="100" step="5" value="55" class="v-slider" />
+          </div>
+        </div>
+
+        <!-- Area Box Width & Height + Optional Callout/Note -->
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Lebar Area</span><span id="valMtBoxW" class="tabular-nums font-semibold">84%</span></div>
+            <input id="rngMtBoxW" type="range" min="25" max="96" step="1" value="84" class="v-slider" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[9.5px]"><span class="text-vmuted">Tinggi Area</span><span id="valMtBoxH" class="tabular-nums font-semibold">34%</span></div>
+            <input id="rngMtBoxH" type="range" min="14" max="86" step="1" value="34" class="v-slider" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <input id="inpMtCallout" type="text" placeholder="Callout Pill (opsional)" class="text-[10.5px] px-2 py-1 rounded-lg border border-vborder bg-white outline-none focus:border-vaccent" />
+          <input id="inpMtNote" type="text" placeholder="Note Marker (opsional)" class="text-[10.5px] px-2 py-1 rounded-lg border border-vborder bg-white outline-none focus:border-vaccent" />
+        </div>
+      </div>
+    `;
+
+    if (timingRow) {
+      timingRow.insertAdjacentElement('afterend', modeBar);
+      modeBar.insertAdjacentElement('afterend', subPanel);
+    } else {
+      body.appendChild(modeBar);
+      body.appendChild(subPanel);
+    }
+
+    // Bind text/timing inputs to keep item.words synced automatically
+    txtArea.addEventListener('input', () => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      syncManualWordsFromText(cur);
+      renderManualWordPills(cur);
+      VEREN.renderer?.renderFrame?.();
+    });
+    ['inpManualTextStart', 'inpManualTextEnd'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', () => {
+        const cur = getSelectedManualText();
+        if (!cur) return;
+        syncManualWordsFromText(cur);
+        VEREN.renderer?.renderFrame?.();
+      });
+    });
+
+    // Mode toggle buttons
+    document.getElementById('btnMtModeSubtitle').addEventListener('click', () => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      VEREN.core.pushUndo('Ubah Teks Manual ke Gaya Auto-Subtitle');
+      ensureManualSubtitleFields(cur, true);
+      cur.styleMode = 'subtitle';
+      syncManualWordsFromText(cur);
+      syncManualSubtitleUI();
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('btnMtModeClassic').addEventListener('click', () => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      VEREN.core.pushUndo('Ubah Teks Manual ke Teks Polos');
+      cur.styleMode = 'classic';
+      syncManualSubtitleUI();
+      VEREN.renderer?.renderFrame?.();
+    });
+
+    // Sync Global & Copy Global
+    document.getElementById('chkMtUseGlobalStyle').addEventListener('change', (e) => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      VEREN.core.pushUndo('Toggle Sync Style Teks Manual');
+      cur.useGlobalStyle = e.target.checked;
+      syncManualSubtitleUI();
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('btnMtCopyGlobalStyle').addEventListener('click', () => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      VEREN.core.pushUndo('Salin Style Auto-Subtitle ke Teks Manual');
+      ensureManualSubtitleFields(cur, true);
+      cur.subStyle = cloneGlobalSubtitleStyle();
+      cur.useGlobalStyle = false;
+      syncManualSubtitleUI();
+      VEREN.renderer?.renderFrame?.();
+      VEREN.core.showToast('Style Auto-Subtitle disalin ke teks manual ini!', 'success');
+    });
+
+    // Magic Style & Reset Normal
+    document.getElementById('btnMtMagicStyle').addEventListener('click', () => {
+      const cur = getSelectedManualText();
+      if (cur) applyMagicStyleToManualText(cur);
+    });
+    document.getElementById('btnMtResetWordsNormal').addEventListener('click', () => {
+      const cur = getSelectedManualText();
+      if (!cur?.words?.length) return;
+      VEREN.core.pushUndo('Reset Gaya Kata Teks Manual');
+      cur.words.forEach(w => { w.tag = 'normal'; });
+      renderManualWordPills(cur);
+      VEREN.renderer?.renderFrame?.();
+    });
+
+    // Template Selector (with smart signature color defaults)
+    document.getElementById('selMtTemplate').addEventListener('change', (e) => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      ensureManualSubtitleFields(cur, true);
+      VEREN.core.pushUndo('Ganti Template Teks Manual');
+      const tpl = e.target.value;
+      cur.subStyle.template = tpl;
+      if (tpl === 'helvetica') {
+        cur.subStyle.heroColor = '#C2F83E';
+        cur.subStyle.glowColor = '#C2F83E';
+        cur.subStyle.glowRadius = 14;
+      } else if (tpl === 'clarity-pink') {
+        cur.subStyle.boxColor = '#F9C6DE';
+      } else if (tpl === 'editorial-sketch') {
+        cur.subStyle.boxColor = '#BFDBFE';
+      }
+      syncManualSubtitleUI();
+      VEREN.renderer?.renderFrame?.();
+    });
+
+    document.getElementById('selMtRevealMode').addEventListener('change', (e) => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      cur.revealMode = e.target.value;
+      VEREN.renderer?.renderFrame?.();
+    });
+
+    const bindSubSelect = (id, key, isFont = false) => {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        const cur = getSelectedManualText();
+        if (!cur) return;
+        ensureManualSubtitleFields(cur, true);
+        cur.subStyle[key] = e.target.value;
+        if (key === 'fontFamily') cur.fontFamily = e.target.value;
+        if (isFont) {
+          VEREN.fonts?.ensureFontLoaded?.(e.target.value).then(() => VEREN.renderer?.renderFrame?.());
+        }
+        VEREN.renderer?.renderFrame?.();
+      });
+    };
+    bindSubSelect('selMtSubFont', 'fontFamily', true);
+    bindSubSelect('selMtSubAccentFont', 'accentFont', true);
+    bindSubSelect('selMtTransition', 'transition');
+    bindSubSelect('selMtBlurFx', 'blurFx');
+
+    const bindSubSlider = (id, valId, key, transform, fmt) => {
+      document.getElementById(id)?.addEventListener('input', (e) => {
+        const cur = getSelectedManualText();
+        if (!cur) return;
+        ensureManualSubtitleFields(cur, true);
+        const val = transform(e.target.value);
+        cur.subStyle[key] = val;
+        const lbl = document.getElementById(valId);
+        if (lbl) lbl.textContent = fmt(val);
+        VEREN.renderer?.renderFrame?.();
+      });
+    };
+    bindSubSlider('rngMtFontScale', 'valMtFontScale', 'fontScale', v => parseInt(v, 10) / 100, v => Math.round(v * 100) + '%');
+    bindSubSlider('rngMtDynamicSize', 'valMtDynamicSize', 'dynamicSize', v => parseInt(v, 10), v => v + '%');
+    bindSubSlider('rngMtTracking', 'valMtTracking', 'tracking', v => parseFloat(v), v => (v > 0 ? '+' : '') + v.toFixed(3) + 'em');
+    bindSubSlider('rngMtWordSpacing', 'valMtWordSpacing', 'wordSpacing', v => parseFloat(v), v => v.toFixed(2) + 'em');
+    bindSubSlider('rngMtLineHeight', 'valMtLineHeight', 'lineHeight', v => parseFloat(v), v => v.toFixed(2));
+    bindSubSlider('rngMtTransDur', 'valMtTransDur', 'transitionDuration', v => parseFloat(v), v => v.toFixed(2) + 's');
+    bindSubSlider('rngMtGlow', 'valMtGlow', 'glowRadius', v => parseInt(v, 10), v => v + 'px');
+    bindSubSlider('rngMtBlurInt', 'valMtBlurInt', 'blurIntensity', v => parseInt(v, 10), v => v + '%');
+
+    const bindSubColor = (id, key) => {
+      document.getElementById(id)?.addEventListener('input', (e) => {
+        const cur = getSelectedManualText();
+        if (!cur) return;
+        ensureManualSubtitleFields(cur, true);
+        cur.subStyle[key] = e.target.value;
+        VEREN.renderer?.renderFrame?.();
+      });
+    };
+    bindSubColor('clrMtText', 'textColor');
+    bindSubColor('clrMtHero', 'heroColor');
+    bindSubColor('clrMtBox', 'boxColor');
+    bindSubColor('clrMtGlow', 'glowColor');
+
+    document.getElementById('rngMtBoxW').addEventListener('input', (e) => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      const pct = parseInt(e.target.value, 10);
+      cur.boxW = pct / 100;
+      document.getElementById('valMtBoxW').textContent = pct + '%';
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('rngMtBoxH').addEventListener('input', (e) => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      const pct = parseInt(e.target.value, 10);
+      cur.boxH = pct / 100;
+      document.getElementById('valMtBoxH').textContent = pct + '%';
+      VEREN.renderer?.renderFrame?.();
+    });
+
+    document.getElementById('inpMtCallout').addEventListener('input', (e) => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      cur.callout = e.target.value;
+      VEREN.renderer?.renderFrame?.();
+    });
+    document.getElementById('inpMtNote').addEventListener('input', (e) => {
+      const cur = getSelectedManualText();
+      if (!cur) return;
+      cur.note = e.target.value;
+      VEREN.renderer?.renderFrame?.();
+    });
+  }
+
+  function renderManualWordPills(item) {
+    const pillsWrap = document.getElementById('mtWordPillsWrap');
+    const pickerWrap = document.getElementById('mtWordTagPicker');
+    const activeLbl = document.getElementById('lblMtActiveWord');
+    if (!pillsWrap || !pickerWrap) return;
+
+    const words = item?.words || [];
+    pillsWrap.innerHTML = '';
+    pickerWrap.innerHTML = '';
+
+    if (!words.length) {
+      if (activeLbl) activeLbl.textContent = '';
+      pillsWrap.innerHTML = '<span class="text-[9.5px] text-vmuted">Ketik kata di atas untuk mengatur gaya per kata.</span>';
+      return;
+    }
+
+    if (selectedManualWordIdx < 0 || selectedManualWordIdx >= words.length) {
+      selectedManualWordIdx = 0;
+    }
+
+    words.forEach((w, idx) => {
+      const tag = WORD_TAGS.includes(w.tag) ? w.tag : 'normal';
+      const meta = TAG_META[tag] || TAG_META.normal;
+      const isSel = idx === selectedManualWordIdx;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `px-2 py-0.5 rounded-lg border text-[10.5px] font-semibold transition flex items-center gap-1 ${meta.cls} ${
+        isSel ? 'ring-2 ring-vaccent ring-offset-1 shadow-xs' : 'hover:border-pink-400'
+      }`;
+      btn.innerHTML = `${tag !== 'normal' ? `<span class="text-[9.5px]">${meta.icon}</span>` : ''}<span></span>`;
+      btn.querySelectorAll('span')[tag !== 'normal' ? 1 : 0].textContent = w.text;
+      btn.addEventListener('click', () => {
+        selectedManualWordIdx = idx;
+        renderManualWordPills(item);
+      });
+      pillsWrap.appendChild(btn);
+    });
+
+    const activeWord = words[selectedManualWordIdx];
+    if (activeLbl) activeLbl.textContent = activeWord ? `("${activeWord.text}")` : '';
+    const activeTag = WORD_TAGS.includes(activeWord?.tag) ? activeWord.tag : 'normal';
+
+    WORD_TAGS.forEach((tKey) => {
+      const m = TAG_META[tKey];
+      const isCur = activeTag === tKey;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `px-1.5 py-0.5 rounded-md border text-[9.5px] font-semibold transition flex items-center gap-0.5 ${
+        isCur ? 'bg-vaccent text-white border-vaccent shadow-xs' : 'bg-vbg hover:bg-vblushsoft text-vink border-vborder'
+      }`;
+      btn.innerHTML = `<span>${m.icon}</span><span>${m.label}</span>`;
+      btn.addEventListener('click', () => {
+        if (!activeWord || activeWord.tag === tKey) return;
+        VEREN.core.pushUndo(`Gaya Kata Teks Manual: ${m.label}`);
+        activeWord.tag = tKey;
+        renderManualWordPills(item);
+        VEREN.renderer?.renderFrame?.();
+      });
+      pickerWrap.appendChild(btn);
+    });
+  }
+
+  function syncManualSubtitleUI() {
+    injectManualTextSubtitleUI();
+    const cur = getSelectedManualText();
+    const subPanel = document.getElementById('mtSubtitleStylePanel');
+    const btnSub = document.getElementById('btnMtModeSubtitle');
+    const btnCls = document.getElementById('btnMtModeClassic');
+    const classicEls = document.querySelectorAll('#manualTextEditorBody .mt-classic-only');
+    if (!cur || !subPanel) return;
+
+    const isSubMode = cur.styleMode === 'subtitle';
+    if (btnSub) {
+      btnSub.className = `py-1 px-2 rounded-lg text-[10.5px] font-bold transition ${
+        isSubMode ? 'bg-vaccent text-white shadow-xs' : 'text-vmuted hover:text-vink'
+      }`;
+    }
+    if (btnCls) {
+      btnCls.className = `py-1 px-2 rounded-lg text-[10.5px] font-bold transition ${
+        !isSubMode ? 'bg-sky-600 text-white shadow-xs' : 'text-vmuted hover:text-vink'
+      }`;
+    }
+
+    subPanel.classList.toggle('hidden', !isSubMode);
+    classicEls.forEach(el => el.classList.toggle('hidden', isSubMode));
+    if (!isSubMode) return;
+
+    ensureManualSubtitleFields(cur, true);
+    const st = cur.useGlobalStyle ? (VEREN.state.style || {}) : (cur.subStyle || cloneGlobalSubtitleStyle());
+
+    const chkGlobal = document.getElementById('chkMtUseGlobalStyle');
+    if (chkGlobal) chkGlobal.checked = !!cur.useGlobalStyle;
+
+    const ownWrap = document.getElementById('mtOwnStyleControls');
+    if (ownWrap) {
+      ownWrap.classList.toggle('opacity-50', !!cur.useGlobalStyle);
+      ownWrap.classList.toggle('pointer-events-none', !!cur.useGlobalStyle);
+    }
+
+    populateFontSelectOptions(document.getElementById('selMtSubFont'), false);
+    populateFontSelectOptions(document.getElementById('selMtSubAccentFont'), true);
+
+    const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+
+    setV('selMtTemplate', st.template || 'helvetica');
+    setV('selMtRevealMode', cur.revealMode || 'word');
+    setV('selMtSubFont', st.fontFamily || '"Helvetica Neue", Helvetica, Arial, sans-serif');
+    setV('selMtSubAccentFont', st.accentFont || '"Playfair Display", serif');
+    setV('selMtTransition', st.transition || 'popup');
+    setV('selMtBlurFx', st.blurFx || 'partial');
+
+    const fsPct = Math.round((Number(st.fontScale) || 1.0) * 100);
+    setV('rngMtFontScale', fsPct); setT('valMtFontScale', fsPct + '%');
+    const dyn = Math.round(Number(st.dynamicSize ?? 55));
+    setV('rngMtDynamicSize', dyn); setT('valMtDynamicSize', dyn + '%');
+    const trk = Number(st.tracking ?? -0.045);
+    setV('rngMtTracking', trk); setT('valMtTracking', (trk > 0 ? '+' : '') + trk.toFixed(3) + 'em');
+    const wsp = Number(st.wordSpacing ?? 0.18);
+    setV('rngMtWordSpacing', wsp); setT('valMtWordSpacing', wsp.toFixed(2) + 'em');
+    const lh = Number(st.lineHeight ?? 0.80);
+    setV('rngMtLineHeight', lh); setT('valMtLineHeight', lh.toFixed(2));
+    const td = Number(st.transitionDuration ?? 0.38);
+    setV('rngMtTransDur', td); setT('valMtTransDur', td.toFixed(2) + 's');
+
+    setV('clrMtText', st.textColor || '#FFFFFF');
+    setV('clrMtHero', st.heroColor || '#C2F83E');
+    setV('clrMtBox', st.boxColor || '#F9C6DE');
+    setV('clrMtGlow', st.glowColor || '#C2F83E');
+
+    const gl = Math.round(Number(st.glowRadius ?? 14));
+    setV('rngMtGlow', gl); setT('valMtGlow', gl + 'px');
+    const bi = Math.round(Number(st.blurIntensity ?? 55));
+    setV('rngMtBlurInt', bi); setT('valMtBlurInt', bi + '%');
+
+    const bwPct = Math.round((Number(cur.boxW) || 0.84) * 100);
+    const bhPct = Math.round((Number(cur.boxH) || 0.34) * 100);
+    setV('rngMtBoxW', bwPct); setT('valMtBoxW', bwPct + '%');
+    setV('rngMtBoxH', bhPct); setT('valMtBoxH', bhPct + '%');
+
+    setV('inpMtCallout', cur.callout || '');
+    setV('inpMtNote', cur.note || '');
+
+    renderManualWordPills(cur);
+  }
+
+  /* ==================== 3. HOOK INTO VEREN.v2.syncManualTextEditorUI ==================== */
+  function initV208() {
+    if (!window.VEREN || window.VEREN._v208Loaded) return;
+    window.VEREN._v208Loaded = true;
+
+    installManualTextSubtitleRenderer();
+    injectManualTextSubtitleUI();
+
+    if (VEREN.v2?.syncManualTextEditorUI) {
+      const origSync = VEREN.v2.syncManualTextEditorUI;
+      VEREN.v2.syncManualTextEditorUI = function () {
+        origSync();
+        syncManualSubtitleUI();
+      };
+    }
+
+    VEREN.core.on('state:restored', () => syncManualSubtitleUI());
+
+    VEREN.manualSub = {
+      ensureFields: ensureManualSubtitleFields,
+      syncWords: syncManualWordsFromText,
+      syncUI: syncManualSubtitleUI,
+      applyMagicStyle: applyMagicStyleToManualText
+    };
+
+    syncManualSubtitleUI();
+    VEREN.version = '2.0.8';
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV208);
+  } else {
+    initV208();
   }
 })();
 </script>
