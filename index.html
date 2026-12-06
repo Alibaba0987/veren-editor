@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VEREN — Fast Template Video Editor</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%231D1820'/%3E%3Cdefs%3E%3Cfilter id='s' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeDropShadow dx='-5' dy='2' stdDeviation='5' flood-color='%23EC4899' flood-opacity='0.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M18 28H46L64 81L82 28H110L82 110H46L18 28Z' fill='%23FFFFFF'/%3E%3Ccircle cx='98' cy='90' r='22' fill='%23EC4899' filter='url(%23s)'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3Cfilter id='s' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeDropShadow dx='-5' dy='2' stdDeviation='5' flood-color='%23EC4899' flood-opacity='0.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M10 18H44L64 82L84 18H118L84 114H44L10 18Z' fill='%23FFFFFF'/%3E%3Ccircle cx='100' cy='92' r='24' fill='%23EC4899' filter='url(%23s)'/%3E%3C/svg%3E" />
 
   <!-- Google Fonts: UI/UX (Poppins, Work Sans) + Subtitle Collection -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -295,29 +295,21 @@
   <header class="h-14 bg-vpanel border-b border-vborder px-3.5 flex items-center justify-between gap-3 flex-shrink-0 z-40">
     <!-- Left: Custom Geometric SVG Wordmark + Project Name -->
     <div class="flex items-center gap-3 min-w-0">
-      <div class="flex items-center gap-2 select-none flex-shrink-0" title="VEREN — Fast Template Video Editor">
-        <!-- Exact Veren.png Iconic Mark: Bold Geometric White V + Soft Rosy Shadow + Overlapping Pink Circle (#EC4899) -->
-        <svg id="verenBrandMarkSvg" width="32" height="32" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="VEREN Icon" class="rounded-xl shadow-sm flex-shrink-0">
-          <defs>
-            <linearGradient id="verenMarkBg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#261E29"/>
-              <stop offset="100%" stop-color="#17121A"/>
-            </linearGradient>
-            <filter id="verenDotShadow" x="-40%" y="-40%" width="180%" height="180%">
-              <feDropShadow dx="-6" dy="2" stdDeviation="6" flood-color="#EC4899" flood-opacity="0.34"/>
-            </filter>
-          </defs>
-          <rect width="128" height="128" rx="28" fill="url(#verenMarkBg)"/>
-          <path d="M18 28H46.5L64 81.5L81.5 28H110L81.5 110H46.5L18 28Z" fill="#FFFFFF"/>
-          <circle cx="97.5" cy="90.5" r="21.5" fill="#EC4899" filter="url(#verenDotShadow)"/>
-        </svg>
-        <svg width="86" height="22" viewBox="0 0 186 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="veren logo" class="hidden sm:block">
+      <div class="flex items-center select-none flex-shrink-0" title="VEREN — Fast Template Video Editor">
+        <!-- Custom Ultra-Bold Geometric Lowercase Wordmark: veren -->
+        <svg id="verenWordmarkSvg" width="108" height="28" viewBox="0 0 186 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="veren logo">
+          <!-- v -->
           <path d="M2 10H13.6L21.2 31.8L28.8 10H40.2L26.9 43H15.5L2 10Z" fill="#1D1820"/>
+          <!-- e -->
           <path fill-rule="evenodd" clip-rule="evenodd" d="M40.8 26.5C40.8 16.4 48.1 9.5 58.6 9.5C69.1 9.5 76.2 16.2 76.2 26.3V29.6H51.8C52.5 33.4 55.2 35.4 59.4 35.4C62.5 35.4 64.9 34.4 66.5 32.6H75.5C73.1 39.4 67.2 43.5 59.1 43.5C48.1 43.5 40.8 36.7 40.8 26.5ZM51.9 22.8H65.4C64.8 19.3 62.3 17.2 58.6 17.2C54.9 17.2 52.5 19.3 51.9 22.8Z" fill="#1D1820"/>
+          <!-- r -->
           <path d="M80.5 10H91.3V15.3C93.2 11.4 96.7 9.5 101.6 9.5H104.2V19.6H100.3C94.7 19.6 91.6 22.2 91.6 27.6V43H80.5V10Z" fill="#1D1820"/>
+          <!-- e -->
           <path fill-rule="evenodd" clip-rule="evenodd" d="M104.8 26.5C104.8 16.4 112.1 9.5 122.6 9.5C133.1 9.5 140.2 16.2 140.2 26.3V29.6H115.8C116.5 33.4 119.2 35.4 123.4 35.4C126.5 35.4 128.9 34.4 130.5 32.6H139.5C137.1 39.4 131.2 43.5 123.1 43.5C112.1 43.5 104.8 36.7 104.8 26.5ZM115.9 22.8H129.4C128.8 19.3 126.3 17.2 122.6 17.2C118.9 17.2 116.5 19.3 115.9 22.8Z" fill="#1D1820"/>
+          <!-- n -->
           <path d="M144.4 10H155.1V14.6C157.3 11.2 161 9.5 165.8 9.5C173.3 9.5 178.4 14.3 178.4 22.8V43H167.3V24.9C167.3 20.6 165 18.4 161.4 18.4C157.6 18.4 155.5 20.8 155.5 25.1V43H144.4V10Z" fill="#1D1820"/>
-          <circle cx="182" cy="39" r="4.2" fill="#EC4899"/>
+          <!-- Subtle Rose Pink Accent Dot -->
+          <circle cx="182" cy="39" r="4" fill="#EC4899"/>
         </svg>
       </div>
 
@@ -16960,7 +16952,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.1.0';
+  const CURRENT_VER = '2.1.1';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -21521,7 +21513,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.1.0';
+    VEREN.version = '2.1.1';
   }
 
   if (document.readyState === 'loading') {
@@ -22881,7 +22873,7 @@
     const criticalDomIds = [
       'previewCanvas', 'previewCanvasWrap', 'coverageBoxOverlay', 'timelinePanel',
       'timelineScrollContainer', 'trackLanesWrap', 'sidebarPanel', 'btnPlayPause',
-      'btnAiSubtitle', 'btnApplyCut', 'btnOpenExport', 'verenBrandMarkSvg', 'verenPackCard'
+      'btnAiSubtitle', 'btnApplyCut', 'btnOpenExport', 'verenWordmarkSvg', 'verenPackCard'
     ];
     const domPresent = criticalDomIds.filter(id => !!document.getElementById(id)).length;
     criticalDomIds.filter(id => !document.getElementById(id)).forEach(id => {
@@ -23092,7 +23084,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.1.0',
+      version: VEREN.version || '2.1.1',
       score,
       grade,
       auditDurationMs,

@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.1.1",
   "entry": "index.html",
-  "notes": "Asset Pack Realtime (folder Sound Effects & Fonts tanpa restart: dropdown SFX klik nama = bunyi + tombol + / drag & drop ke Timeline, dropdown Font Pack dengan Nama Font & Live Preview sesuai kata tertulis), Logo baru sesuai Veren.png, dan Hidden Quantitative Self-Test (Ctrl+Shift+S+T)."
+  "notes": "Kembalikan logo di dalam aplikasi ke wordmark veren. asli, pindahkan logo Veren.png khusus menjadi icon aplikasi Windows (veren.ico + Program.cs), pertahankan Asset Pack Realtime & Hidden Self-Test (Ctrl+Shift+S+T)."
 }
