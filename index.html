@@ -16908,7 +16908,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.0.9';
+  const CURRENT_VER = '2.0.10';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -19305,6 +19305,47 @@
 
   const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
   const GEMINI_MODEL_KEY = 'veren_gemini_locked_model_v209';
+  const CAPTION_MODE_KEY = 'veren_caption_mode_v210';
+
+  function getCaptionMode() {
+    try {
+      const saved = localStorage.getItem(CAPTION_MODE_KEY);
+      if (saved === 'contextual' || saved === 'verbatim') return saved;
+    } catch (e) {}
+    return 'verbatim';
+  }
+
+  function setCaptionMode(mode) {
+    const clean = mode === 'contextual' ? 'contextual' : 'verbatim';
+    try { localStorage.setItem(CAPTION_MODE_KEY, clean); } catch (e) {}
+    syncCaptionModeUI(clean);
+    return clean;
+  }
+
+  function syncCaptionModeUI(mode = getCaptionMode()) {
+    const btnV = document.getElementById('btnSubModeVerbatim');
+    const btnC = document.getElementById('btnSubModeContextual');
+    const hint = document.getElementById('v210CaptionModeHint');
+    if (btnV) {
+      btnV.className = `py-1 px-2 rounded-lg text-[10.5px] font-bold transition ${
+        mode === 'verbatim'
+          ? 'bg-vaccent text-white shadow-xs'
+          : 'text-vmuted hover:text-vink'
+      }`;
+    }
+    if (btnC) {
+      btnC.className = `py-1 px-2 rounded-lg text-[10.5px] font-bold transition ${
+        mode === 'contextual'
+          ? 'bg-vaccent text-white shadow-xs'
+          : 'text-vmuted hover:text-vink'
+      }`;
+    }
+    if (hint) {
+      hint.textContent = mode === 'contextual'
+        ? 'Cukup poin-poin pentingnya saja — muncul tepat sesuai segmen waktu pembicara.'
+        : 'Transkrip setiap kata per kalimat utuh sesuai ucapan pembicara.';
+    }
+  }
 
   function getActiveGeminiModel() {
     try {
@@ -19555,6 +19596,95 @@
     flush();
 
     return sentences;
+  }
+
+  function normalizeContextualPhrases(rawPhrases, env5, doAcousticSnap = true) {
+    const cleaned = [];
+    for (const p of (rawPhrases || [])) {
+      const ws = Array.isArray(p?.words) ? p.words : [];
+      const words = [];
+      for (const w of ws) {
+        const txt = String(w?.text || '').trim();
+        if (!txt) continue;
+        words.push({
+          text: txt,
+          start: Number(Math.max(0, Number(w.start) || 0).toFixed(3)),
+          end: Number(Math.max((Number(w.start) || 0) + 0.05, Number(w.end) || 0).toFixed(3)),
+          tag: WORD_TAGS.includes(w.tag) ? w.tag : 'normal'
+        });
+      }
+      if (!words.length) continue;
+
+      const pStart = Number(Math.max(0, (p.start !== undefined ? Number(p.start) : words[0].start) || 0).toFixed(3));
+      const pEnd = Number(Math.max(pStart + 0.35, (p.end !== undefined ? Number(p.end) : words[words.length - 1].end) || (pStart + 1.2)).toFixed(3));
+      cleaned.push({
+        id: VEREN.core.uid('phr'),
+        start: pStart,
+        end: pEnd,
+        callout: '',
+        note: '',
+        words
+      });
+    }
+
+    if (!cleaned.length) return [];
+    cleaned.sort((a, b) => a.start - b.start);
+
+    // Optional segment-level onset snap (locks start of each key-point to true speech onset without warping summary words)
+    if (doAcousticSnap && env5 && env5.numF) {
+      const step = env5.stepSec;
+      const nF = env5.numF;
+      const t2f = (t) => clamp(Math.round(t / step), 0, nF - 1);
+
+      for (let i = 0; i < cleaned.length; i++) {
+        const cur = cleaned[i];
+        const prevEnd = i > 0 ? cleaned[i - 1].end : 0;
+        const maxT = env5.duration || cur.end;
+        const origS = cur.start;
+        const fLo = t2f(Math.max(prevEnd, origS - 0.22));
+        const fHi = t2f(Math.min(cur.end - 0.15, origS + 0.22));
+        if (fHi > fLo + 1) {
+          let bestF = t2f(origS);
+          let bestScore = -1;
+          for (let f = fLo; f <= fHi; f++) {
+            const postE = Math.max(env5.rms[Math.min(nF - 1, f + 1)] || 0, env5.rms[Math.min(nF - 1, f + 3)] || 0);
+            if (postE < env5.speechThresh * 0.72) continue;
+            const dist = Math.abs(f * step - origS);
+            const prox = Math.exp(-Math.pow(dist / 0.12, 2));
+            const sc = (env5.onset[f] + 0.35 * env5.onset[Math.min(nF - 1, f + 1)]) * (0.45 + 0.55 * prox);
+            if (sc > bestScore) { bestScore = sc; bestF = f; }
+          }
+          if (bestScore > 0.06) {
+            cur.start = Number(clamp(bestF * step - 0.015, prevEnd, Math.max(prevEnd, cur.end - 0.25)).toFixed(3));
+          }
+        }
+        cur.end = Number(clamp(cur.end, cur.start + 0.30, maxT).toFixed(3));
+      }
+    }
+
+    // Prevent overlaps & distribute punchy word entrances cleanly inside each exact [start, end] segment
+    for (let i = 0; i < cleaned.length; i++) {
+      const cur = cleaned[i];
+      if (i > 0 && cur.start < cleaned[i - 1].end) {
+        cleaned[i - 1].end = Number(Math.max(cleaned[i - 1].start + 0.20, cur.start - 0.02).toFixed(3));
+      }
+      const dur = Math.max(0.28, cur.end - cur.start);
+      const n = cur.words.length;
+      // Snappy editorial reveal across the opening ~45% of the segment (max 0.22s/word), holding visible until cur.end
+      const revealSpan = n <= 1 ? 0 : Math.min(dur * 0.48, Math.max(0.18, (n - 1) * 0.20));
+      const stepW = n > 1 ? revealSpan / (n - 1) : 0;
+
+      for (let wIdx = 0; wIdx < n; wIdx++) {
+        const ws = cur.start + wIdx * stepW;
+        const we = wIdx === n - 1 ? cur.end : Math.min(cur.end, cur.start + (wIdx + 1) * stepW);
+        cur.words[wIdx].start = Number(ws.toFixed(3));
+        cur.words[wIdx].end = Number(Math.max(ws + 0.05, we).toFixed(3));
+      }
+      cur.start = cur.words[0].start;
+      cur.end = cur.words[n - 1].end;
+    }
+
+    return cleaned;
   }
 
   /* ==================== 3. FAST 8KHZ WAV + SMART ~34S CHUNKER + RESILIENT GEMINI ==================== */
@@ -19827,7 +19957,30 @@
   /* ==================== 5. CLEAN UI ELEMENTS INSIDE ORIGINAL GEMINI CARD ==================== */
   function ensureGeminiAuxUI() {
     const progEl = document.getElementById('aiSubProgressText');
-    if (!progEl || document.getElementById('v207ProgressPanel')) return;
+    if (!progEl) return;
+
+    // 0. Clean 2-Mode Toggle (Verbatim vs Kontekstual) right above the Generate button
+    if (!document.getElementById('v210CaptionModeWrap')) {
+      const btnRow = document.getElementById('btnAiSubtitle')?.parentElement;
+      if (btnRow) {
+        const wrap = document.createElement('div');
+        wrap.id = 'v210CaptionModeWrap';
+        wrap.className = 'space-y-1 pt-0.5';
+        wrap.innerHTML = `
+          <div class="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-vblushsoft border border-pink-200">
+            <button type="button" id="btnSubModeVerbatim" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">📝 Verbatim</button>
+            <button type="button" id="btnSubModeContextual" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">💡 Kontekstual</button>
+          </div>
+          <div id="v210CaptionModeHint" class="text-[9.5px] font-data text-vmuted px-0.5 leading-snug"></div>
+        `;
+        btnRow.insertAdjacentElement('beforebegin', wrap);
+        document.getElementById('btnSubModeVerbatim').addEventListener('click', () => setCaptionMode('verbatim'));
+        document.getElementById('btnSubModeContextual').addEventListener('click', () => setCaptionMode('contextual'));
+        syncCaptionModeUI();
+      }
+    }
+
+    if (document.getElementById('v207ProgressPanel')) return;
 
     // 1. Clean Progress + Stop bar
     const prog = document.createElement('div');
@@ -19962,7 +20115,7 @@
 
   function commitLivePhrases(phrases, isFirstCommit) {
     if (!phrases.length) return;
-    if (isFirstCommit) VEREN.core.pushUndo('AI Subtitle Gemini (Per Kalimat)');
+    if (isFirstCommit) VEREN.core.pushUndo(getCaptionMode() === 'contextual' ? 'AI Subtitle Kontekstual' : 'AI Subtitle Verbatim');
     VEREN.state.phrases = phrases;
     if (!VEREN.ui.selectedPhraseId) VEREN.ui.selectedPhraseId = phrases[0].id;
     VEREN.core.updateEmptyStates();
@@ -20021,6 +20174,7 @@
           composite,
           prevTail: '',
           opts: {
+            captionMode: getCaptionMode(),
             langMode: document.getElementById('subLangSelect')?.value || 'id-mix',
             glossary: (document.getElementById('subContextGlossary')?.value || '').trim(),
             cleanFillers: !!document.getElementById('chkCleanFillers')?.checked,
@@ -20087,23 +20241,47 @@
         const ds = downsampleFloat32(job.composite.data.subarray(s0, s1), job.composite.sampleRate, 8000);
         const wavBase64 = encodePcmToWavBase64(ds.data, ds.sampleRate);
 
-        const systemText = [
-          'Anda adalah transkriber audio & timing engineer presisi tinggi untuk video pendek.',
-          'Aturan bahasa: ' + langRules,
-          job.opts.cleanFillers ? 'Buang suara filler tak bermakna seperti "eee", "emm", "hmm", "anu", "uhh".' : '',
-          job.opts.glossary ? `Istilah khusus wajib (utamakan ejaan ini): ${job.opts.glossary}.` : '',
-          'ATURAN PEMISAHAN GROUP KALIMAT (WAJIB DIPATUHI):',
-          '- Setiap item di array "phrases" WAJIB berisi SATU KALIMAT UTUH (dipisah berdasarkan akhir kalimat yang ditandai titik ".", tanda tanya "?", tanda seru "!", atau intonasi berhenti penuh antar kalimat).',
-          '- DILARANG memotong kalimat secara acak di tengah-tengah kalimat hanya karena jumlah kata. Jangan pisahkan subjek dari predikat atau objeknya.',
-          '- WAJIB cantumkan tanda baca akhir kalimat (".", "?", "!") pada kata terakhir setiap kalimat agar batas kalimat jelas dan rapi.',
-          'ATURAN TIMING: Timestamp start & end WAJIB dalam detik desimal relatif terhadap awal potongan audio ini (0.00 sampai durasi potongan). Jangan mengarang ucapan saat hening.',
-          'Tag tiap kata: mayoritas "normal", pilih maksimal 1 kata kunci terpenting per kalimat memakai salah satu: "hero","box","circle","strike","lime","serif","underline","arrow".'
-        ].filter(Boolean).join('\n');
+        const isContextual = job.opts.captionMode === 'contextual';
+        const systemText = isContextual
+          ? [
+              'Anda adalah editor caption editorial & timing engineer presisi tinggi untuk video pendek (Reels/TikTok/Shorts).',
+              'MODE: KONTEKSTUAL (POIN-POIN PENTING SAJA — BUKAN VERBATIM).',
+              'Aturan bahasa: ' + langRules,
+              job.opts.glossary ? `Istilah khusus wajib (utamakan ejaan ini): ${job.opts.glossary}.` : '',
+              'ATURAN KONTEN KONTEKSTUAL (WAJIB DIPATUHI):',
+              '- JANGAN mentranskrip semua kata. Ambil HANYA poin-poin inti / gagasan penting / angka / kesimpulan yang paling bermakna dari ucapan pembicara.',
+              '- Buat setiap poin ringkas, padat, dan punchy (2–6 kata per item di array "phrases").',
+              '- Buang basa-basi, pengulangan, kata sambung bertele-tele, dan bagian yang tidak mengandung poin penting (boleh ada celah kosong tanpa caption saat pembicara hanya berbasa-basi).',
+              'ATURAN TIMING KRITIS (WAJIB TEPAT):',
+              '- Setiap item "phrases" WAJIB memiliki phrase.start tepat pada detik pembicara MULAI menyampaikan poin tersebut di audio, dan phrase.end tepat saat pembicara SELESAI menyampaikan poin tersebut (dalam detik desimal 0.00 sampai durasi potongan).',
+              '- Timestamp start & end tiap kata di dalam "words" WAJIB berurutan rapi di dalam rentang [phrase.start, phrase.end] dan tidak boleh meleset dari segmen ucapannya.',
+              '- Jangan mengarang poin pada bagian hening. Jika tidak ada poin penting, kembalikan {"phrases":[]}.',
+              'Tag tiap kata: mayoritas "normal", pilih 1 kata kunci terkuat per poin memakai salah satu: "hero","box","circle","strike","lime","serif","underline","arrow".'
+            ].filter(Boolean).join('\n')
+          : [
+              'Anda adalah transkriber audio & timing engineer presisi tinggi untuk video pendek.',
+              'MODE: VERBATIM (TRANSKRIP SETIAP KATA).',
+              'Aturan bahasa: ' + langRules,
+              job.opts.cleanFillers ? 'Buang suara filler tak bermakna seperti "eee", "emm", "hmm", "anu", "uhh".' : 'Pertahankan semua kata yang diucapkan secara verbatim.',
+              job.opts.glossary ? `Istilah khusus wajib (utamakan ejaan ini): ${job.opts.glossary}.` : '',
+              'ATURAN PEMISAHAN GROUP KALIMAT (WAJIB DIPATUHI):',
+              '- Transkrip SETIAP KATA yang diucapkan secara akurat dan lengkap.',
+              '- Setiap item di array "phrases" WAJIB berisi SATU KALIMAT UTUH (dipisah berdasarkan akhir kalimat yang ditandai titik ".", tanda tanya "?", tanda seru "!", atau intonasi berhenti penuh antar kalimat).',
+              '- DILARANG memotong kalimat secara acak di tengah-tengah kalimat hanya karena jumlah kata. Jangan pisahkan subjek dari predikat atau objeknya.',
+              '- WAJIB cantumkan tanda baca akhir kalimat (".", "?", "!") pada kata terakhir setiap kalimat agar batas kalimat jelas dan rapi.',
+              'ATURAN TIMING: Timestamp start & end WAJIB dalam detik desimal relatif terhadap awal potongan audio ini (0.00 sampai durasi potongan). Jangan mengarang ucapan saat hening.',
+              'Tag tiap kata: mayoritas "normal", pilih maksimal 1 kata kunci terpenting per kalimat memakai salah satu: "hero","box","circle","strike","lime","serif","underline","arrow".'
+            ].filter(Boolean).join('\n');
 
-        const userPrompt = [
-          `Transkrip potongan audio berdurasi ${chunkDur.toFixed(2)} detik (0.00s sampai ${chunkDur.toFixed(2)}s) ke JSON dengan pemisahan GROUP PER KALIMAT UTUH (tidak acak).`,
-          job.prevTail ? `Konteks akhir kalimat sebelumnya (hanya referensi lanjutan, JANGAN diulang): "${job.prevTail}"` : ''
-        ].filter(Boolean).join('\n');
+        const userPrompt = isContextual
+          ? [
+              `Ekstrak HANYA poin-poin penting dari potongan audio berdurasi ${chunkDur.toFixed(2)} detik (0.00s sampai ${chunkDur.toFixed(2)}s) ke JSON. Pastikan segmen waktu start & end setiap poin TEPAT dengan saat poin tersebut diucapkan.`,
+              job.prevTail ? `Poin terakhir dari segmen sebelumnya (hanya konteks, JANGAN diulang): "${job.prevTail}"` : ''
+            ].filter(Boolean).join('\n')
+          : [
+              `Transkrip VERBATIM setiap kata pada potongan audio berdurasi ${chunkDur.toFixed(2)} detik (0.00s sampai ${chunkDur.toFixed(2)}s) ke JSON dengan pemisahan GROUP PER KALIMAT UTUH (tidak acak).`,
+              job.prevTail ? `Konteks akhir kalimat sebelumnya (hanya referensi lanjutan, JANGAN diulang): "${job.prevTail}"` : ''
+            ].filter(Boolean).join('\n');
 
         const payload = {
           systemInstruction: { parts: [{ text: systemText }] },
@@ -20135,11 +20313,13 @@
 
         for (const p of parsedPhrases) {
           const words = [];
+          const pLocS = clamp(Number(p?.start) || 0, 0, Math.max(0, chunkDur - 0.06));
+          const pLocE = clamp(Number(p?.end) || (pLocS + 0.8), pLocS + 0.12, chunkDur);
           for (const w of (Array.isArray(p?.words) ? p.words : [])) {
             const txt = String(w?.text || '').trim();
             if (!txt) continue;
             if (job.opts.cleanFillers && FILLER_REGEX.test(txt.replace(/[.,!?]/g, ''))) continue;
-            const lS = clamp(Number(w.start) || 0, 0, Math.max(0, chunkDur - 0.04));
+            const lS = clamp(Number(w.start) || pLocS, 0, Math.max(0, chunkDur - 0.04));
             const lE = clamp(Number(w.end) || (lS + 0.22), lS + 0.05, chunkDur);
             words.push({
               text: txt,
@@ -20149,13 +20329,17 @@
             });
           }
           if (!words.length) continue;
-          chunkPhrases.push({ words });
+          const phraseS = isContextual ? Number((ch.start + pLocS).toFixed(3)) : words[0].start;
+          const phraseE = isContextual ? Number((ch.start + pLocE).toFixed(3)) : words[words.length - 1].end;
+          chunkPhrases.push({ start: phraseS, end: Math.max(phraseS + 0.12, phraseE), words });
         }
 
         if (chunkPhrases.length) {
           job.rawPhrases.push(...chunkPhrases);
-          const groupedLive = regroupPhrasesBySentence(job.rawPhrases);
-          if (job.opts.acousticSnap) {
+          const groupedLive = isContextual
+            ? normalizeContextualPhrases(job.rawPhrases, job.env5, job.opts.acousticSnap)
+            : regroupPhrasesBySentence(job.rawPhrases);
+          if (!isContextual && job.opts.acousticSnap) {
             snapWordsWith5msOnset(groupedLive, job.env5, 0.15);
           }
           const tail = groupedLive.flatMap(x => x.words.map(w => w.text)).slice(-8);
@@ -20177,8 +20361,11 @@
         throw new Error('Tidak ada ucapan yang terdeteksi pada audio.');
       }
 
-      const finalSentences = regroupPhrasesBySentence(job.rawPhrases);
-      if (job.opts.acousticSnap) {
+      const isFinalContextual = job.opts.captionMode === 'contextual';
+      const finalSentences = isFinalContextual
+        ? normalizeContextualPhrases(job.rawPhrases, job.env5, job.opts.acousticSnap)
+        : regroupPhrasesBySentence(job.rawPhrases);
+      if (!isFinalContextual && job.opts.acousticSnap) {
         snapWordsWith5msOnset(finalSentences, job.env5, 0.15);
       }
       commitLivePhrases(finalSentences, !committedOnce);
@@ -20188,7 +20375,8 @@
       updatePostGenShiftBar(true);
 
       const totalWords = finalSentences.reduce((a, p) => a + (p.words?.length || 0), 0);
-      VEREN.core.showToast(`✨ Selesai! ${finalSentences.length} kalimat (${totalWords} kata) via ${lastModel} — klik -200ms bila perlu`, 'success');
+      const unitLabel = isFinalContextual ? 'poin kontekstual' : 'kalimat verbatim';
+      VEREN.core.showToast(`✨ Selesai! ${finalSentences.length} ${unitLabel} (${totalWords} kata) via ${lastModel}`, 'success');
     } catch (err) {
       showProgressPanel(false);
       if (err?.name === 'AbortError') {
@@ -20372,6 +20560,8 @@
       VEREN.subtitles.snapToPcm = run5msOnsetSnapPro;
       VEREN.subtitles.shiftAll = shiftAllCaptionTimestamps;
       VEREN.subtitles.regroupBySentence = regroupPhrasesBySentence;
+      VEREN.subtitles.getCaptionMode = getCaptionMode;
+      VEREN.subtitles.setCaptionMode = setCaptionMode;
     }
 
     VEREN.version = '2.0.7';
@@ -21267,7 +21457,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.0.9';
+    VEREN.version = '2.0.10';
   }
 
   if (document.readyState === 'loading') {

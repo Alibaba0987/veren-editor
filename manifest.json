@@ -1,5 +1,5 @@
 {
-  "version": "2.0.9",
+  "version": "2.0.10",
   "entry": "index.html",
-  "notes": "Hapus total gemini-3-flash-preview — sekarang dikunci murni ke gemini-3.5-flash-lite (tanpa pindah diam-diam ke 3-flash), plus auto-cek daftar model flash-lite aktif di API key bila 404, pemisahan per kalimat, tombol -200ms, dan Teks Manual full gaya Auto-Subtitle."
+  "notes": "Tambah 2 Mode AI Auto-Caption: Verbatim (transkrip lengkap setiap kata per kalimat utuh) & Kontekstual (ringkas poin-poin pentingnya saja dengan segmen waktu tepat sesuai ucapan pembicara)."
 }
