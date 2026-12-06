@@ -209,6 +209,94 @@
       display: block;
     }
 
+    /* CapCut-Style Cascading App Menu (VEREN Blush-Pink Theme) */
+    .v-app-menu {
+      position: absolute;
+      top: calc(100% + 7px);
+      left: 0;
+      width: 224px;
+      background: #FFFFFF;
+      border: 1px solid #F3DCE6;
+      border-radius: 14px;
+      box-shadow: 0 18px 42px rgba(31, 24, 32, 0.14), 0 4px 12px rgba(236, 72, 153, 0.10);
+      padding: 6px;
+      z-index: 80;
+      display: none;
+    }
+    .v-app-menu.open {
+      display: block;
+    }
+    .v-menu-row {
+      position: relative;
+    }
+    .v-menu-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #1F1820;
+      background: transparent;
+      border: none;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .v-menu-btn:hover,
+    .v-menu-row.sub-open > .v-menu-btn {
+      background: #FDF2F8;
+      color: #DB2777;
+    }
+    .v-menu-btn .v-menu-sc {
+      font-size: 10px;
+      color: #6E5D68;
+      font-family: 'Work Sans', system-ui, sans-serif;
+      margin-left: auto;
+      white-space: nowrap;
+    }
+    .v-menu-btn .v-menu-chev {
+      font-size: 13px;
+      line-height: 1;
+      color: #9A8492;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+    .v-menu-sep {
+      height: 1px;
+      background: #F3DCE6;
+      margin: 5px 6px;
+    }
+    .v-submenu {
+      position: absolute;
+      top: -6px;
+      left: calc(100% + 4px);
+      min-width: 236px;
+      background: #FFFFFF;
+      border: 1px solid #F3DCE6;
+      border-radius: 14px;
+      box-shadow: 0 18px 42px rgba(31, 24, 32, 0.14), 0 4px 12px rgba(236, 72, 153, 0.10);
+      padding: 6px;
+      z-index: 85;
+      display: none;
+    }
+    /* Invisible hover bridge so pointer stays inside menu while crossing the 4px gap */
+    .v-submenu::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -10px;
+      width: 12px;
+    }
+    .v-menu-row:hover > .v-submenu,
+    .v-menu-row.sub-open > .v-submenu {
+      display: block;
+    }
+
     /* Coverage Box Handles (used by Fase 4) */
     .cbox-handle {
       position: absolute;
@@ -291,26 +379,271 @@
     </div>
   </div>
 
-  <!-- ==================== TOP HEADER BAR ==================== -->
-  <header class="h-14 bg-vpanel border-b border-vborder px-3.5 flex items-center justify-between gap-3 flex-shrink-0 z-40">
-    <!-- Left: Custom Geometric SVG Wordmark + Project Name -->
-    <div class="flex items-center gap-3 min-w-0">
+  <!-- ==================== TOP HEADER BAR (UNIFIED APP MENU + QUICK ACTIONS) ==================== -->
+  <header class="h-14 bg-vpanel border-b border-vborder px-3.5 flex items-center justify-between gap-2.5 flex-shrink-0 z-40">
+    <!-- Left: Brand Wordmark + Unified Cascading Menu + Project Name + Quick Ratio/Undo -->
+    <div class="flex items-center gap-2.5 min-w-0">
       <div class="flex items-center select-none flex-shrink-0" title="VEREN — Fast Template Video Editor">
         <!-- Custom Ultra-Bold Geometric Lowercase Wordmark: veren -->
-        <svg id="verenWordmarkSvg" width="108" height="28" viewBox="0 0 186 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="veren logo">
-          <!-- v -->
+        <svg id="verenWordmarkSvg" width="104" height="27" viewBox="0 0 186 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="veren logo">
           <path d="M2 10H13.6L21.2 31.8L28.8 10H40.2L26.9 43H15.5L2 10Z" fill="#1D1820"/>
-          <!-- e -->
           <path fill-rule="evenodd" clip-rule="evenodd" d="M40.8 26.5C40.8 16.4 48.1 9.5 58.6 9.5C69.1 9.5 76.2 16.2 76.2 26.3V29.6H51.8C52.5 33.4 55.2 35.4 59.4 35.4C62.5 35.4 64.9 34.4 66.5 32.6H75.5C73.1 39.4 67.2 43.5 59.1 43.5C48.1 43.5 40.8 36.7 40.8 26.5ZM51.9 22.8H65.4C64.8 19.3 62.3 17.2 58.6 17.2C54.9 17.2 52.5 19.3 51.9 22.8Z" fill="#1D1820"/>
-          <!-- r -->
           <path d="M80.5 10H91.3V15.3C93.2 11.4 96.7 9.5 101.6 9.5H104.2V19.6H100.3C94.7 19.6 91.6 22.2 91.6 27.6V43H80.5V10Z" fill="#1D1820"/>
-          <!-- e -->
           <path fill-rule="evenodd" clip-rule="evenodd" d="M104.8 26.5C104.8 16.4 112.1 9.5 122.6 9.5C133.1 9.5 140.2 16.2 140.2 26.3V29.6H115.8C116.5 33.4 119.2 35.4 123.4 35.4C126.5 35.4 128.9 34.4 130.5 32.6H139.5C137.1 39.4 131.2 43.5 123.1 43.5C112.1 43.5 104.8 36.7 104.8 26.5ZM115.9 22.8H129.4C128.8 19.3 126.3 17.2 122.6 17.2C118.9 17.2 116.5 19.3 115.9 22.8Z" fill="#1D1820"/>
-          <!-- n -->
           <path d="M144.4 10H155.1V14.6C157.3 11.2 161 9.5 165.8 9.5C173.3 9.5 178.4 14.3 178.4 22.8V43H167.3V24.9C167.3 20.6 165 18.4 161.4 18.4C157.6 18.4 155.5 20.8 155.5 25.1V43H144.4V10Z" fill="#1D1820"/>
-          <!-- Subtle Rose Pink Accent Dot -->
           <circle cx="182" cy="39" r="4" fill="#EC4899"/>
         </svg>
+      </div>
+
+      <!-- UNIFIED CAPCUT-STYLE CASCADING MENU -->
+      <div class="relative flex-shrink-0" id="verenAppMenuRoot">
+        <button id="btnMainAppMenu" type="button" aria-haspopup="true" aria-expanded="false"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-vborder bg-vblushsoft hover:bg-vblush text-xs font-bold text-vink transition">
+          <span>Menu</span>
+          <svg id="icoMainMenuChev" class="w-3.5 h-3.5 text-vmuted transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+
+        <div id="mainAppMenuDropdown" class="v-app-menu" role="menu">
+          <!-- 1. FILE -->
+          <div class="v-menu-row">
+            <button type="button" class="v-menu-btn">
+              <span>File</span>
+              <span class="v-menu-chev">›</span>
+            </button>
+            <div class="v-submenu">
+              <button id="actNewProject" type="button" class="v-menu-btn">
+                <span>New project</span>
+                <span class="v-menu-sc">Ctrl+N</span>
+              </button>
+              <button id="actNewTimeline" type="button" class="v-menu-btn">
+                <span>New timeline</span>
+              </button>
+              <button id="actImportVeren" type="button" class="v-menu-btn">
+                <span>Open project (.veren)...</span>
+                <span class="v-menu-sc">Ctrl+O</span>
+              </button>
+              <div class="v-menu-sep"></div>
+              <button id="actSaveDirect" type="button" class="v-menu-btn font-semibold text-vaccenthover">
+                <span>Save</span>
+                <span class="v-menu-sc">Ctrl+S</span>
+              </button>
+              <button id="actDownloadVeren" type="button" class="v-menu-btn">
+                <span>Save As (.veren)...</span>
+                <span class="v-menu-sc">Ctrl+Shift+S</span>
+              </button>
+              <button id="actSaveBrowser" type="button" class="v-menu-btn">
+                <span>Backup ke Browser</span>
+              </button>
+              <button id="actOpenBrowserProjects" type="button" class="v-menu-btn">
+                <span>Buka Backup Browser...</span>
+              </button>
+              <div class="v-menu-sep"></div>
+              <!-- Nested 3rd-level: Import -->
+              <div class="v-menu-row">
+                <button type="button" class="v-menu-btn">
+                  <span>Import</span>
+                  <span class="v-menu-chev">›</span>
+                </button>
+                <div class="v-submenu">
+                  <button id="actMenuImportMedia" type="button" class="v-menu-btn">
+                    <span>Media (Video / Audio)...</span>
+                  </button>
+                  <button id="actMenuImportBgm" type="button" class="v-menu-btn">
+                    <span>Musik Latar (BGM)...</span>
+                  </button>
+                  <button id="actMenuImportSrt" type="button" class="v-menu-btn">
+                    <span>Subtitle (.SRT) / Script...</span>
+                  </button>
+                  <button id="actImportPresetJson" type="button" class="v-menu-btn">
+                    <span>Client Preset (.json)...</span>
+                  </button>
+                  <div class="v-menu-sep"></div>
+                  <button id="actMenuOpenPackFolder" type="button" class="v-menu-btn">
+                    <span>Folder Asset Pack (SFX & Font)</span>
+                  </button>
+                </div>
+              </div>
+              <!-- Nested 3rd-level: Export -->
+              <div class="v-menu-row">
+                <button type="button" class="v-menu-btn">
+                  <span>Export</span>
+                  <span class="v-menu-chev">›</span>
+                </button>
+                <div class="v-submenu">
+                  <button id="actMenuExportVideo" type="button" class="v-menu-btn font-semibold text-vaccenthover">
+                    <span>Export Video (MP4 / WebM)...</span>
+                    <span class="v-menu-sc">Ctrl+E</span>
+                  </button>
+                  <button id="actExportSrt" type="button" class="v-menu-btn">
+                    <span>Export Subtitle (.SRT)</span>
+                  </button>
+                  <button id="actExportPresetJson" type="button" class="v-menu-btn">
+                    <span>Export Client Preset (.json)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. EDIT -->
+          <div class="v-menu-row">
+            <button type="button" class="v-menu-btn">
+              <span>Edit</span>
+              <span class="v-menu-chev">›</span>
+            </button>
+            <div class="v-submenu">
+              <button id="actMenuUndo" type="button" class="v-menu-btn">
+                <span>Undo</span>
+                <span class="v-menu-sc">Ctrl+Z</span>
+              </button>
+              <button id="actMenuRedo" type="button" class="v-menu-btn">
+                <span>Redo</span>
+                <span class="v-menu-sc">Ctrl+Y</span>
+              </button>
+              <div class="v-menu-sep"></div>
+              <button id="actMenuSplit" type="button" class="v-menu-btn">
+                <span>Split / Cut di Playhead</span>
+                <span class="v-menu-sc">B</span>
+              </button>
+              <button id="actMenuAddText" type="button" class="v-menu-btn">
+                <span>Tambah Teks Manual</span>
+              </button>
+              <button id="actMenuAddOverlay" type="button" class="v-menu-btn">
+                <span>Tambah Video Overlay</span>
+              </button>
+              <button id="actMenuDeleteSel" type="button" class="v-menu-btn">
+                <span>Hapus Item Terpilih</span>
+                <span class="v-menu-sc">Del</span>
+              </button>
+              <button id="actMenuRippleClose" type="button" class="v-menu-btn">
+                <span>Rapatkan Celah Kosong</span>
+              </button>
+              <div class="v-menu-sep"></div>
+              <button id="actMenuDetectSilence" type="button" class="v-menu-btn">
+                <span>Deteksi Silence (PCM)</span>
+              </button>
+              <button id="actMenuApplyCut" type="button" class="v-menu-btn">
+                <span>Apply Cut Silence</span>
+              </button>
+              <button id="actMenuAiSub" type="button" class="v-menu-btn">
+                <span>Generate AI Subtitle</span>
+              </button>
+              <button id="actMenuMagicStyle" type="button" class="v-menu-btn">
+                <span>Magic Auto-Style</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. LAYOUT -->
+          <div class="v-menu-row">
+            <button type="button" class="v-menu-btn">
+              <span>Layout</span>
+              <span class="v-menu-chev">›</span>
+            </button>
+            <div class="v-submenu">
+              <button id="actToggleSidebar" type="button" class="v-menu-btn">
+                <span id="lblToggleSidebar">Sembunyikan Panel Konfigurasi</span>
+              </button>
+              <button id="actSwapSidebar" type="button" class="v-menu-btn">
+                <span>Tukar Posisi Panel (Kiri ↔ Kanan)</span>
+              </button>
+              <button id="actExpandTimeline" type="button" class="v-menu-btn">
+                <span id="lblExpandTimeline">Perbesar Area Timeline</span>
+              </button>
+              <div class="v-menu-sep"></div>
+              <button id="actMenuToggleSafe" type="button" class="v-menu-btn">
+                <span>Safe-Zone Reels / TikTok</span>
+              </button>
+              <button id="actMenuToggleBox" type="button" class="v-menu-btn">
+                <span>Text Coverage Box</span>
+                <span class="v-menu-sc">G</span>
+              </button>
+              <button id="actMenuToggleClean" type="button" class="v-menu-btn">
+                <span>Mode Clean Preview</span>
+              </button>
+              <button id="actMenuToggleSnap" type="button" class="v-menu-btn">
+                <span>Magnetic Snap Timeline</span>
+              </button>
+              <div class="v-menu-sep"></div>
+              <button id="actResetWorkspace" type="button" class="v-menu-btn text-vaccenthover font-semibold">
+                <span>Reset Workspace ke Default</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4. MORE -->
+          <div class="v-menu-row">
+            <button type="button" class="v-menu-btn">
+              <span>More</span>
+              <span class="v-menu-chev">›</span>
+            </button>
+            <div class="v-submenu">
+              <button id="actSavePreset" type="button" class="v-menu-btn">
+                <span>Simpan Client Preset (Browser)</span>
+              </button>
+              <button id="actLoadPresetList" type="button" class="v-menu-btn">
+                <span>Muat Client Preset...</span>
+              </button>
+              <button id="actMenuLoadSample" type="button" class="v-menu-btn">
+                <span>Muat Proyek Contoh (Demo)</span>
+              </button>
+              <div class="v-menu-sep"></div>
+              <button id="actMenuCheckUpdate" type="button" class="v-menu-btn">
+                <span>Cek Update VEREN (GitHub)</span>
+                <span class="v-menu-sc">Ctrl+Shift+U</span>
+              </button>
+              <button id="actMenuRollback" type="button" class="v-menu-btn">
+                <span>Recovery ke Versi Bawaan</span>
+                <span class="v-menu-sc">Ctrl+Shift+R</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 5. HELP -->
+          <div class="v-menu-row">
+            <button type="button" class="v-menu-btn">
+              <span>Help</span>
+              <span class="v-menu-chev">›</span>
+            </button>
+            <div class="v-submenu">
+              <button id="actMenuShortcuts" type="button" class="v-menu-btn">
+                <span>Pintasan Keyboard (Shortcuts)</span>
+              </button>
+              <button id="actMenuAbout" type="button" class="v-menu-btn">
+                <span>Tentang VEREN</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="v-menu-sep"></div>
+
+          <!-- QUICK SAVE & SAVE AS -->
+          <button id="actMenuTopSave" type="button" class="v-menu-btn font-semibold text-vaccenthover">
+            <span>Save</span>
+            <span class="v-menu-sc">Ctrl+S</span>
+          </button>
+          <button id="actMenuTopSaveAs" type="button" class="v-menu-btn">
+            <span>Save As...</span>
+            <span class="v-menu-sc">Ctrl+Shift+S</span>
+          </button>
+
+          <div class="v-menu-sep"></div>
+
+          <!-- 6. SETTINGS -->
+          <button id="actMenuSettings" type="button" class="v-menu-btn">
+            <span>Settings</span>
+          </button>
+
+          <!-- 7. BACK TO HOME PAGE -->
+          <button id="actMenuHomePage" type="button" class="v-menu-btn">
+            <span>Back to home page</span>
+          </button>
+
+          <!-- 8. QUIT -->
+          <button id="actMenuQuit" type="button" class="v-menu-btn hover:!bg-rose-50 hover:!text-rose-600">
+            <span>Quit</span>
+          </button>
+        </div>
       </div>
 
       <div class="h-5 w-px bg-vborder hidden sm:block"></div>
@@ -343,104 +676,27 @@
       </div>
     </div>
 
-    <!-- Right: Import, Layout Menu, Project Menu, Presets Menu, Export -->
+    <!-- Right: Quick Import, Quick Save, Quick .SRT, Primary Export -->
     <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
       <!-- Import Button #1 (Header) -->
       <button id="btnHeaderImport" type="button"
         class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-vblush hover:bg-pink-200/80 text-vaccenthover border border-pink-200 text-xs font-semibold transition">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-        <span>Import Media</span>
+        <span>Import</span>
       </button>
 
-      <!-- Layout Menu -->
-      <div class="relative">
-        <button id="btnLayoutMenu" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-xs font-medium text-vink transition">
-          <svg class="w-3.5 h-3.5 text-vmuted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M3 15h18"/></svg>
-          <span class="hidden sm:inline">Layout</span>
+      <!-- Direct Save & Save As Buttons (Ctrl+S / Ctrl+Shift+S) -->
+      <div class="flex items-center rounded-lg border border-vborder bg-white overflow-hidden">
+        <button id="btnHeaderSave" type="button" title="Simpan Proyek ke File .veren (Ctrl+S)"
+          class="flex items-center gap-1 px-2.5 py-1.5 hover:bg-vblushsoft text-xs font-semibold text-vink transition">
+          <span>💾</span>
+          <span class="hidden sm:inline">Save</span>
         </button>
-        <div id="layoutDropdown" class="v-dropdown">
-          <button id="actToggleSidebar" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between">
-            <span id="lblToggleSidebar">Sembunyikan Panel Konfigurasi</span>
-          </button>
-          <button id="actSwapSidebar" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between">
-            <span>Tukar Posisi Panel (Kiri ↔ Kanan)</span>
-          </button>
-          <button id="actExpandTimeline" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between">
-            <span id="lblExpandTimeline">Perbesar Area Timeline</span>
-          </button>
-          <div class="my-1 border-t border-vborder"></div>
-          <button id="actResetWorkspace" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft text-vaccenthover font-medium">
-            Reset Workspace ke Default
-          </button>
-        </div>
-      </div>
-
-      <!-- Direct Save Button (Ctrl+S) -->
-      <button id="btnHeaderSave" type="button" title="Simpan Proyek ke File .veren (Ctrl+S)"
-        class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-xs font-semibold text-vink transition">
-        <span>💾</span>
-        <span class="hidden sm:inline">Save</span>
-      </button>
-
-      <!-- File Menu (Standard Desktop Software Style) -->
-      <div class="relative">
-        <button id="btnProjectMenu" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-xs font-medium text-vink transition">
-          <svg class="w-3.5 h-3.5 text-vmuted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
-          <span class="hidden sm:inline">File</span>
+        <div class="w-px h-4 bg-vborder"></div>
+        <button id="btnHeaderSaveAs" type="button" title="Simpan Sebagai File Baru (.veren) (Ctrl+Shift+S)"
+          class="px-2 py-1.5 hover:bg-vblushsoft text-[11px] font-semibold text-vmuted hover:text-vaccenthover transition whitespace-nowrap">
+          Save As
         </button>
-        <div id="projectDropdown" class="v-dropdown" style="min-width: 255px;">
-          <button id="actNewProject" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between">
-            <span>📄 New Project</span>
-            <span class="text-[10px] text-vmuted font-data">Ctrl+N</span>
-          </button>
-          <button id="actImportVeren" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between font-medium">
-            <span>📂 Open Project (.veren)...</span>
-            <span class="text-[10px] text-vmuted font-data">Ctrl+O</span>
-          </button>
-          <div class="my-1 border-t border-vborder"></div>
-          <button id="actSaveDirect" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between font-semibold text-vaccenthover">
-            <span>💾 Save Project</span>
-            <span class="text-[10px] text-vmuted font-data">Ctrl+S</span>
-          </button>
-          <button id="actDownloadVeren" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft flex items-center justify-between">
-            <span>💾 Save As (.veren)...</span>
-            <span class="text-[10px] text-vmuted font-data">Ctrl+Shift+S</span>
-          </button>
-          <div class="my-1 border-t border-vborder"></div>
-          <button id="actSaveBrowser" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft">
-            ☁️ Backup Cepat ke Browser
-          </button>
-          <button id="actOpenBrowserProjects" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft">
-            🕘 Buka Backup Browser...
-          </button>
-          <div class="my-1 border-t border-vborder"></div>
-          <button id="actExportSrt" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft text-vaccenthover font-medium">
-            📝 Export Subtitle (.SRT)
-          </button>
-        </div>
-      </div>
-
-      <!-- Presets Menu -->
-      <div class="relative">
-        <button id="btnPresetMenu" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-xs font-medium text-vink transition">
-          <svg class="w-3.5 h-3.5 text-vmuted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-          <span class="hidden md:inline">Presets</span>
-        </button>
-        <div id="presetDropdown" class="v-dropdown">
-          <button id="actSavePreset" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft font-medium">
-            Simpan Client Preset (Browser)
-          </button>
-          <button id="actLoadPresetList" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft">
-            Muat Client Preset...
-          </button>
-          <div class="my-1 border-t border-vborder"></div>
-          <button id="actExportPresetJson" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft">
-            Ekspor Preset (.json)
-          </button>
-          <button id="actImportPresetJson" type="button" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-vblushsoft">
-            Impor Preset (.json)
-          </button>
-        </div>
       </div>
 
       <!-- Quick Export .SRT Button (Header) -->
@@ -2280,7 +2536,15 @@
         // Ctrl+N (New Project)
         if (mod && !e.shiftKey && e.key.toLowerCase() === 'n') {
           e.preventDefault();
-          VEREN.v2?.newProject?.();
+          if (VEREN.appMenu?.requestNewProject) VEREN.appMenu.requestNewProject();
+          else VEREN.v2?.newProject?.();
+          return;
+        }
+        // Ctrl+E (Export Video)
+        if (mod && !e.shiftKey && e.key.toLowerCase() === 'e') {
+          e.preventDefault();
+          VEREN.core.resizePreviewCanvas();
+          VEREN.core.openModal('modalExport');
           return;
         }
 
@@ -15841,7 +16105,7 @@
 
     return {
       format: 'veren_project_v1',
-      version: '2.0.0',
+      version: VEREN.version || '2.2.0',
       savedAt: new Date().toISOString(),
       projectName: s.projectName || 'Untitled Project',
       aspectRatio: s.aspectRatio || '9:16',
@@ -16259,6 +16523,7 @@
       syncPreviewHandles,
       saveProject,
       saveProjectAs,
+      clearFileHandle: () => { currentFileHandle = null; currentFileName = ''; setSaveStatus(false, ''); },
       openProjectDialog,
       newProject
     };
@@ -16952,7 +17217,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.1.1';
+  const CURRENT_VER = '2.2.0';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -21513,7 +21778,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.1.1';
+    VEREN.version = '2.2.0';
   }
 
   if (document.readyState === 'loading') {
@@ -23084,7 +23349,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.1.1',
+      version: VEREN.version || '2.2.0',
       score,
       grade,
       auditDurationMs,
@@ -23281,6 +23546,798 @@
     run: runQuantitativeAudit,
     openAndRun: openAndRunSelfTest
   };
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.2.0: UNIFIED APP MENU, CLEAN NEW PROJECT / NEW TIMELINE, SETTINGS & HOME PAGE ==================== -->
+<script data-module="v2.2.0-app-menu-home-settings">
+(function () {
+  'use strict';
+
+  const SAVED_PROJECTS_KEY = 'veren_saved_projects_v1';
+
+  /* ==================== 1. CASCADING MENU CONTROLLER ==================== */
+  function closeMainMenu() {
+    const dd = document.getElementById('mainAppMenuDropdown');
+    const btn = document.getElementById('btnMainAppMenu');
+    const chev = document.getElementById('icoMainMenuChev');
+    if (dd) {
+      dd.classList.remove('open');
+      dd.querySelectorAll('.v-menu-row.sub-open').forEach(r => r.classList.remove('sub-open'));
+    }
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (chev) chev.style.transform = '';
+  }
+
+  function toggleMainMenu(forceOpen = null) {
+    const dd = document.getElementById('mainAppMenuDropdown');
+    const btn = document.getElementById('btnMainAppMenu');
+    const chev = document.getElementById('icoMainMenuChev');
+    if (!dd) return;
+    const shouldOpen = forceOpen !== null ? forceOpen : !dd.classList.contains('open');
+    dd.classList.toggle('open', shouldOpen);
+    if (btn) btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    if (chev) chev.style.transform = shouldOpen ? 'rotate(180deg)' : '';
+    if (!shouldOpen) {
+      dd.querySelectorAll('.v-menu-row.sub-open').forEach(r => r.classList.remove('sub-open'));
+    }
+  }
+
+  /* ==================== 2. CLEAN NEW PROJECT (NO UGLY window.confirm, FULL STATE RESET) ==================== */
+  function hasAnyProjectContent() {
+    const s = VEREN.state || {};
+    return (s.mediaBin && s.mediaBin.length > 0)
+      || (s.videoClips && s.videoClips.length > 0)
+      || (s.overlayClips && s.overlayClips.length > 0)
+      || (s.textLayers && s.textLayers.length > 0)
+      || (s.sfxClips && s.sfxClips.length > 0)
+      || (s.phrases && s.phrases.length > 0)
+      || !!s.bgm
+      || !!(s.visualHook && s.visualHook.enabled)
+      || (s.projectName && s.projectName !== 'Untitled Project');
+  }
+
+  async function executeCleanNewProject(projectTitle = 'Untitled Project', aspectRatio = null) {
+    VEREN.timeline?.pause?.();
+    const s = VEREN.state;
+
+    // Stop and release all playing/cached media & audio
+    VEREN.runtime.mediaElements.forEach((v) => { try { v.pause(); } catch (e) {} });
+    VEREN.runtime.standbyMediaElements?.forEach((v) => { try { v.pause(); } catch (e) {} });
+    VEREN.runtime.overlayVideoElements?.forEach((v) => { try { v.pause(); } catch (e) {} });
+    if (VEREN.runtime.bgmElement) {
+      try { VEREN.runtime.bgmElement.pause(); } catch (e) {}
+    }
+
+    VEREN.runtime.mediaElements.clear();
+    VEREN.runtime.standbyMediaElements?.clear();
+    VEREN.runtime.overlayVideoElements?.clear();
+    VEREN.runtime.audioBuffers.clear();
+    VEREN.runtime.sfxBuffers?.clear();
+    VEREN.runtime.bgmElement = null;
+    VEREN.runtime.bgmBuffer = null;
+    VEREN.runtime.sampleMode = false;
+    VEREN.runtime._hasLastFrame = false;
+
+    // Reset full project state cleanly
+    s.projectName = (projectTitle || '').trim() || 'Untitled Project';
+    if (aspectRatio) s.aspectRatio = aspectRatio;
+    s.mediaBin = [];
+    s.videoClips = [];
+    s.overlayClips = [];
+    s.textLayers = [];
+    s.sfxClips = [];
+    s.phrases = [];
+    s.silences = [];
+    s.waveform = [];
+    s.bgm = null;
+    s.muteVoice = false;
+    s.muteBgm = false;
+    s.muteSfx = false;
+    s.autoCut.armed = false;
+    s.framing = { mode: 'cover', scale: 100, panX: 0, panY: 0 };
+    s.color = { brightness: 100, contrast: 100, saturation: 100, vignette: 0 };
+    s.textGradient = {
+      enabled: false,
+      position: 'bottom',
+      color1: '#000000',
+      color2: '#1F1820',
+      useTwoColors: false,
+      opacity: 75,
+      coverage: 48
+    };
+    if (s.visualHook) s.visualHook.enabled = false;
+
+    // Reset UI selection, playhead, and Undo/Redo history for a fresh project
+    VEREN.ui.playhead = 0;
+    VEREN.ui.selectedClipId = null;
+    VEREN.ui.selectedOverlayId = null;
+    VEREN.ui.selectedTextId = null;
+    VEREN.ui.selectedSfxId = null;
+    VEREN.ui.selectedPhraseId = null;
+    VEREN.ui.selectedWordIndex = 0;
+    VEREN.ui.selectedMediaIds.clear();
+    VEREN.ui.undoStack = [];
+    VEREN.ui.redoStack = [];
+    VEREN.core.updateUndoButtons();
+
+    // Clear previous file handle & persisted auto-save session so Ctrl+S treats this as a fresh project
+    VEREN.v2?.clearFileHandle?.();
+    await VEREN.session?.clearSession?.();
+
+    const statusEl = document.getElementById('projectSaveStatus');
+    if (statusEl) {
+      statusEl.textContent = '● Proyek baru';
+      statusEl.className = 'hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-vblushsoft text-vmuted border border-vborder whitespace-nowrap';
+    }
+
+    VEREN.core.syncControlsFromState();
+    VEREN.media?.renderMediaBin?.();
+    VEREN.subtitles?.renderList?.();
+    VEREN.autocut?.updateStats?.();
+    VEREN.core.updateEmptyStates();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.v2?.syncPreviewHandles?.();
+    VEREN.renderer?.renderFrame?.();
+    closeHomePage();
+    VEREN.core.switchTab('media');
+    VEREN.core.showToast(`✨ Proyek baru "${s.projectName}" siap digunakan!`, 'success');
+  }
+
+  function openNewProjectConfirmModal(forceDirect = false) {
+    closeMainMenu();
+    if (forceDirect || !hasAnyProjectContent()) {
+      executeCleanNewProject('Untitled Project');
+      return;
+    }
+
+    document.getElementById('modalConfirmNewProj')?.remove();
+    const m = document.createElement('div');
+    m.id = 'modalConfirmNewProj';
+    m.className = 'fixed inset-0 z-[95] flex items-center justify-center bg-vink/40 backdrop-blur-xs p-4';
+    m.innerHTML = `
+      <div class="bg-white border-2 border-pink-200 rounded-3xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-vbg to-vblush border-b border-vborder flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-vaccenthover">New Project</div>
+            <h2 class="text-sm font-extrabold text-vink mt-0.5">Buat Proyek Baru?</h2>
+          </div>
+          <button type="button" class="btn-close-np w-7 h-7 rounded-full bg-white/80 hover:bg-white text-vmuted font-bold text-xs">✕</button>
+        </div>
+        <div class="p-5 space-y-3">
+          <p class="text-xs text-vmuted font-data leading-relaxed">
+            Proyek <strong class="text-vink" id="lblNpCurrentName"></strong> sedang terbuka. Mau simpan dulu ke file <strong>.veren</strong> sebelum membuat proyek baru?
+          </p>
+          <div class="grid grid-cols-[1fr_auto] gap-2 pt-1">
+            <input id="inpNewProjName" type="text" value="Untitled Project" placeholder="Nama proyek baru..."
+              class="text-xs px-3 py-2 rounded-xl border border-vborder bg-vbg focus:bg-white focus:border-vaccent outline-none" />
+            <select id="selNewProjRatio" class="text-xs px-2.5 py-2 rounded-xl border border-vborder bg-vbg font-semibold outline-none">
+              <option value="9:16" ${VEREN.state.aspectRatio === '9:16' ? 'selected' : ''}>9:16</option>
+              <option value="4:5" ${VEREN.state.aspectRatio === '4:5' ? 'selected' : ''}>4:5</option>
+              <option value="1:1" ${VEREN.state.aspectRatio === '1:1' ? 'selected' : ''}>1:1</option>
+              <option value="16:9" ${VEREN.state.aspectRatio === '16:9' ? 'selected' : ''}>16:9</option>
+            </select>
+          </div>
+        </div>
+        <div class="px-5 py-3.5 bg-vblushsoft/60 border-t border-vborder flex flex-wrap justify-end gap-2">
+          <button type="button" class="btn-close-np px-3 py-1.5 rounded-xl border border-vborder bg-white text-xs font-semibold text-vink hover:bg-vbg transition">Batal</button>
+          <button id="btnNpDiscard" type="button" class="px-3.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">Buat Baru Saja</button>
+          <button id="btnNpSaveFirst" type="button" class="px-4 py-1.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold shadow-sm transition">💾 Simpan Dulu & Baru</button>
+        </div>
+      </div>
+    `;
+    m.querySelector('#lblNpCurrentName').textContent = `"${VEREN.state.projectName || 'Untitled Project'}"`;
+    document.body.appendChild(m);
+
+    const close = () => m.remove();
+    m.addEventListener('click', (e) => { if (e.target === m) close(); });
+    m.querySelectorAll('.btn-close-np').forEach(b => b.addEventListener('click', close));
+
+    m.querySelector('#btnNpDiscard').addEventListener('click', () => {
+      const nextName = m.querySelector('#inpNewProjName').value;
+      const nextRatio = m.querySelector('#selNewProjRatio').value;
+      close();
+      executeCleanNewProject(nextName, nextRatio);
+    });
+
+    m.querySelector('#btnNpSaveFirst').addEventListener('click', async () => {
+      const nextName = m.querySelector('#inpNewProjName').value;
+      const nextRatio = m.querySelector('#selNewProjRatio').value;
+      close();
+      if (VEREN.v2?.saveProject) await VEREN.v2.saveProject();
+      else VEREN.io?.saveToBrowser?.();
+      executeCleanNewProject(nextName, nextRatio);
+    });
+  }
+
+  /* ==================== 3. NEW TIMELINE (KOSONGKAN TIMELINE, PERTAHANKAN MEDIA BIN) ==================== */
+  function createNewTimeline() {
+    closeMainMenu();
+    VEREN.timeline?.pause?.();
+    VEREN.core.pushUndo('New Timeline');
+    const s = VEREN.state;
+    s.videoClips = [];
+    s.overlayClips = [];
+    s.textLayers = [];
+    s.sfxClips = [];
+    s.phrases = [];
+    s.silences = [];
+    s.waveform = [];
+    s.bgm = null;
+    s.autoCut.armed = false;
+    if (VEREN.runtime.bgmElement) {
+      try { VEREN.runtime.bgmElement.pause(); } catch (e) {}
+    }
+    VEREN.runtime.bgmElement = null;
+    VEREN.runtime.bgmBuffer = null;
+    VEREN.runtime._hasLastFrame = false;
+
+    VEREN.ui.playhead = 0;
+    VEREN.ui.selectedClipId = null;
+    VEREN.ui.selectedOverlayId = null;
+    VEREN.ui.selectedTextId = null;
+    VEREN.ui.selectedSfxId = null;
+    VEREN.ui.selectedPhraseId = null;
+
+    VEREN.core.updateEmptyStates();
+    VEREN.subtitles?.renderList?.();
+    VEREN.autocut?.updateStats?.();
+    VEREN.timeline?.renderTimeline?.();
+    VEREN.v2?.syncPreviewHandles?.();
+    VEREN.renderer?.renderFrame?.();
+    VEREN.core.showToast('Timeline baru dibuat (file di Media Bin tetap aman)', 'success');
+  }
+
+  /* ==================== 4. BACK TO HOME PAGE (PROJECT HUB DASHBOARD) ==================== */
+  function readBrowserProjects() {
+    try {
+      const raw = localStorage.getItem(SAVED_PROJECTS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function closeHomePage() {
+    document.getElementById('verenHomePageOverlay')?.remove();
+  }
+
+  function openHomePage() {
+    closeMainMenu();
+    VEREN.timeline?.pause?.();
+    closeHomePage();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'verenHomePageOverlay';
+    overlay.className = 'fixed inset-0 z-[90] bg-vbg flex flex-col overflow-hidden';
+
+    const renderHome = () => {
+      const saved = readBrowserProjects();
+      const hasCurrent = hasAnyProjectContent();
+      const ver = VEREN.version || '2.2.0';
+
+      overlay.innerHTML = `
+        <div class="h-14 bg-white border-b border-vborder px-6 flex items-center justify-between flex-shrink-0">
+          <div class="flex items-center gap-3">
+            <svg width="96" height="25" viewBox="0 0 186 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 10H13.6L21.2 31.8L28.8 10H40.2L26.9 43H15.5L2 10Z" fill="#1D1820"/>
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M40.8 26.5C40.8 16.4 48.1 9.5 58.6 9.5C69.1 9.5 76.2 16.2 76.2 26.3V29.6H51.8C52.5 33.4 55.2 35.4 59.4 35.4C62.5 35.4 64.9 34.4 66.5 32.6H75.5C73.1 39.4 67.2 43.5 59.1 43.5C48.1 43.5 40.8 36.7 40.8 26.5ZM51.9 22.8H65.4C64.8 19.3 62.3 17.2 58.6 17.2C54.9 17.2 52.5 19.3 51.9 22.8Z" fill="#1D1820"/>
+              <path d="M80.5 10H91.3V15.3C93.2 11.4 96.7 9.5 101.6 9.5H104.2V19.6H100.3C94.7 19.6 91.6 22.2 91.6 27.6V43H80.5V10Z" fill="#1D1820"/>
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M104.8 26.5C104.8 16.4 112.1 9.5 122.6 9.5C133.1 9.5 140.2 16.2 140.2 26.3V29.6H115.8C116.5 33.4 119.2 35.4 123.4 35.4C126.5 35.4 128.9 34.4 130.5 32.6H139.5C137.1 39.4 131.2 43.5 123.1 43.5C112.1 43.5 104.8 36.7 104.8 26.5ZM115.9 22.8H129.4C128.8 19.3 126.3 17.2 122.6 17.2C118.9 17.2 116.5 19.3 115.9 22.8Z" fill="#1D1820"/>
+              <path d="M144.4 10H155.1V14.6C157.3 11.2 161 9.5 165.8 9.5C173.3 9.5 178.4 14.3 178.4 22.8V43H167.3V24.9C167.3 20.6 165 18.4 161.4 18.4C157.6 18.4 155.5 20.8 155.5 25.1V43H144.4V10Z" fill="#1D1820"/>
+              <circle cx="182" cy="39" r="4" fill="#EC4899"/>
+            </svg>
+            <span class="px-2 py-0.5 rounded-full bg-vblushsoft border border-pink-200 text-[10px] font-bold text-vaccenthover">v${ver}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnHomeSettings" type="button" class="px-3 py-1.5 rounded-xl border border-vborder bg-white hover:bg-vblushsoft text-xs font-semibold text-vink transition">⚙ Settings</button>
+            <button id="btnHomeBackToEditor" type="button" class="px-3.5 py-1.5 rounded-xl bg-vblush hover:bg-pink-200/80 text-vaccenthover border border-pink-200 text-xs font-bold transition">
+              ${hasCurrent ? '← Lanjutkan Editor' : 'Masuk ke Editor →'}
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-6 sm:p-10">
+          <div class="max-w-5xl mx-auto space-y-8">
+            <!-- Hero Action Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <button id="btnHomeNewProject" type="button"
+                class="sm:col-span-2 group p-6 rounded-3xl bg-gradient-to-r from-vaccent to-pink-500 hover:from-vaccenthover hover:to-pink-600 text-white text-left shadow-lg shadow-pink-500/20 transition flex items-center justify-between gap-4">
+                <div>
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider mb-2">Fast Template Reels</div>
+                  <div class="text-xl font-extrabold">+ New Project</div>
+                  <div class="text-xs text-pink-100 font-data mt-1">Mulai proyek kosong baru untuk video pendek, auto-cut & subtitle animasi.</div>
+                </div>
+                <div class="w-12 h-12 rounded-2xl bg-white/20 group-hover:scale-105 flex items-center justify-center text-2xl font-bold transition">+</div>
+              </button>
+
+              <button id="btnHomeOpenVeren" type="button"
+                class="p-6 rounded-3xl bg-white hover:bg-vblushsoft border border-vborder hover:border-pink-300 text-left shadow-xs transition flex flex-col justify-between">
+                <div class="w-10 h-10 rounded-xl bg-vblush text-vaccenthover flex items-center justify-center text-lg">📂</div>
+                <div class="mt-3">
+                  <div class="text-sm font-extrabold text-vink">Open Project (.veren)</div>
+                  <div class="text-[11px] text-vmuted font-data mt-0.5">Buka file proyek dari komputer.</div>
+                </div>
+              </button>
+            </div>
+
+            <!-- Active Session Banner -->
+            ${hasCurrent ? `
+            <div class="rounded-2xl bg-white border border-pink-200 p-4 flex items-center justify-between gap-3 shadow-xs">
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-vaccent">Proyek Sedang Terbuka</div>
+                <div class="text-sm font-bold text-vink truncate" id="lblHomeActiveProjName"></div>
+                <div class="text-[11px] text-vmuted font-data">${VEREN.state.aspectRatio} · ${(VEREN.state.videoClips || []).length} klip · ${(VEREN.state.phrases || []).length} subtitle</div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <button id="btnHomeSaveCurrent" type="button" class="px-3 py-1.5 rounded-xl border border-vborder bg-vbg hover:bg-vblushsoft text-xs font-semibold text-vink transition">💾 Simpan</button>
+                <button id="btnHomeResumeCurrent" type="button" class="px-3.5 py-1.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold transition">Buka Editor</button>
+              </div>
+            </div>` : ''}
+
+            <!-- Saved Browser Projects Grid -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-vink">Proyek Tersimpan (${saved.length})</h3>
+                <span class="text-[11px] text-vmuted font-data">Otomatis ter-backup saat tekan Ctrl+S</span>
+              </div>
+              <div id="homeProjectsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const activeNameEl = overlay.querySelector('#lblHomeActiveProjName');
+      if (activeNameEl) activeNameEl.textContent = VEREN.state.projectName || 'Untitled Project';
+
+      overlay.querySelector('#btnHomeBackToEditor')?.addEventListener('click', closeHomePage);
+      overlay.querySelector('#btnHomeResumeCurrent')?.addEventListener('click', closeHomePage);
+      overlay.querySelector('#btnHomeSaveCurrent')?.addEventListener('click', async () => {
+        if (VEREN.v2?.saveProject) await VEREN.v2.saveProject();
+        else VEREN.io?.saveToBrowser?.();
+        renderHome();
+      });
+      overlay.querySelector('#btnHomeSettings')?.addEventListener('click', () => openSettingsModal());
+      overlay.querySelector('#btnHomeNewProject')?.addEventListener('click', () => openNewProjectConfirmModal(false));
+      overlay.querySelector('#btnHomeOpenVeren')?.addEventListener('click', async () => {
+        closeHomePage();
+        if (VEREN.v2?.openProjectDialog) await VEREN.v2.openProjectDialog();
+        else document.getElementById('fileInputVeren')?.click();
+      });
+
+      const grid = overlay.querySelector('#homeProjectsGrid');
+      if (!saved.length) {
+        grid.innerHTML = `
+          <div class="sm:col-span-2 lg:col-span-3 rounded-2xl border border-dashed border-vborder bg-white/70 p-8 text-center">
+            <div class="text-xs font-bold text-vink">Belum Ada Proyek Tersimpan</div>
+            <div class="text-[11px] text-vmuted font-data mt-1">Klik <strong>+ New Project</strong> di atas atau tekan <strong>Ctrl+S</strong> saat mengedit untuk menyimpan proyek.</div>
+          </div>`;
+      } else {
+        saved.forEach((item) => {
+          const dt = new Date(item.savedAt);
+          const dateStr = isNaN(dt.getTime()) ? '' : dt.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl bg-white border border-vborder hover:border-pink-300 p-4 flex flex-col justify-between gap-3 shadow-xs transition';
+          card.innerHTML = `
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-xs font-extrabold text-vink truncate"></div>
+                <span class="px-1.5 py-0.5 rounded-md bg-vblushsoft text-vaccenthover text-[9.5px] font-bold flex-shrink-0">${item.aspectRatio || '9:16'}</span>
+              </div>
+              <div class="text-[10.5px] text-vmuted font-data mt-1">${item.clipsCount || 0} klip · ${item.phrasesCount || 0} subtitle</div>
+              <div class="text-[10px] text-vmuted/80 font-data mt-0.5">${dateStr}</div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-vborder">
+              <button type="button" class="btn-hp-open flex-1 py-1.5 rounded-xl bg-vblushsoft hover:bg-vaccent hover:text-white text-vaccenthover text-[11px] font-bold transition">Buka Proyek</button>
+              <button type="button" class="btn-hp-del px-2.5 py-1.5 rounded-xl border border-vborder hover:bg-rose-50 hover:text-rose-600 text-vmuted text-[11px] font-semibold transition" title="Hapus">🗑</button>
+            </div>
+          `;
+          card.querySelector('.truncate').textContent = item.name || 'Untitled Project';
+          card.querySelector('.btn-hp-open').addEventListener('click', () => {
+            closeHomePage();
+            if (VEREN.io?.applyLoadedProject) VEREN.io.applyLoadedProject(item.data);
+          });
+          card.querySelector('.btn-hp-del').addEventListener('click', () => {
+            const next = readBrowserProjects().filter(x => x.id !== item.id);
+            try { localStorage.setItem(SAVED_PROJECTS_KEY, JSON.stringify(next)); } catch (e) {}
+            renderHome();
+            VEREN.core.showToast('Proyek dihapus');
+          });
+          grid.appendChild(card);
+        });
+      }
+    };
+
+    renderHome();
+    document.body.appendChild(overlay);
+  }
+
+  /* ==================== 5. SETTINGS, SHORTCUTS & ABOUT MODALS ==================== */
+  function openSettingsModal() {
+    closeMainMenu();
+    document.getElementById('modalVerenSettings')?.remove();
+
+    const packInfo = VEREN.pack?.getStats?.() || { mode: 'none', folder: '', sfxCount: 0, fontCount: 0 };
+    const curApiKey = document.getElementById('geminiApiKey')?.value || '';
+    const curMode = VEREN.subtitles?.getCaptionMode?.() || 'verbatim';
+
+    const m = document.createElement('div');
+    m.id = 'modalVerenSettings';
+    m.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-vink/40 backdrop-blur-xs p-4';
+    m.innerHTML = `
+      <div class="bg-white border-2 border-pink-200 rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-vbg to-vblush border-b border-vborder flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-vaccenthover">Pengaturan Aplikasi</div>
+            <h2 class="text-sm font-extrabold text-vink mt-0.5">⚙ Settings VEREN</h2>
+          </div>
+          <button type="button" class="btn-close-set w-7 h-7 rounded-full bg-white/80 hover:bg-white text-vmuted font-bold text-xs">✕</button>
+        </div>
+
+        <div class="p-5 space-y-4 max-h-[72vh] overflow-y-auto text-xs">
+          <!-- Canvas & Export Defaults -->
+          <div class="rounded-2xl border border-vborder bg-vbg/60 p-3.5 space-y-2.5">
+            <div class="text-[11px] font-extrabold text-vink">🎬 Kanvas & Default Export</div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] text-vmuted font-semibold mb-1">Aspect Ratio</label>
+                <select id="setAspectRatio" class="w-full px-2 py-1.5 rounded-lg border border-vborder bg-white font-semibold outline-none">
+                  <option value="9:16" ${VEREN.state.aspectRatio === '9:16' ? 'selected' : ''}>9:16 Reels</option>
+                  <option value="4:5" ${VEREN.state.aspectRatio === '4:5' ? 'selected' : ''}>4:5 Feed</option>
+                  <option value="1:1" ${VEREN.state.aspectRatio === '1:1' ? 'selected' : ''}>1:1 Square</option>
+                  <option value="16:9" ${VEREN.state.aspectRatio === '16:9' ? 'selected' : ''}>16:9 Landscape</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-vmuted font-semibold mb-1">Resolusi Export</label>
+                <select id="setExpRes" class="w-full px-2 py-1.5 rounded-lg border border-vborder bg-white font-semibold outline-none">
+                  <option value="1080" ${document.getElementById('expResolution')?.value === '1080' ? 'selected' : ''}>1080p FHD</option>
+                  <option value="720" ${document.getElementById('expResolution')?.value === '720' ? 'selected' : ''}>720p HD</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-vmuted font-semibold mb-1">Frame Rate</label>
+                <select id="setExpFps" class="w-full px-2 py-1.5 rounded-lg border border-vborder bg-white font-semibold outline-none">
+                  <option value="60" ${document.getElementById('expFps')?.value === '60' ? 'selected' : ''}>60 FPS</option>
+                  <option value="30" ${document.getElementById('expFps')?.value === '30' ? 'selected' : ''}>30 FPS</option>
+                </select>
+              </div>
+            </div>
+            <label class="flex items-center justify-between pt-1 cursor-pointer">
+              <span class="text-[11px] font-medium text-vink">Auto-Duck BGM saat pembicara berbicara</span>
+              <input id="setAutoDuck" type="checkbox" ${VEREN.state.autoDuckBgm ? 'checked' : ''} class="accent-pink-500 w-3.5 h-3.5" />
+            </label>
+          </div>
+
+          <!-- AI Subtitle Settings -->
+          <div class="rounded-2xl border border-vborder bg-vbg/60 p-3.5 space-y-2.5">
+            <div class="text-[11px] font-extrabold text-vink">✨ AI Auto-Caption</div>
+            <div>
+              <label class="block text-[10px] text-vmuted font-semibold mb-1">Gemini API Key</label>
+              <input id="setGeminiKey" type="password" placeholder="Masukkan Gemini API Key..."
+                class="w-full px-2.5 py-1.5 rounded-lg border border-vborder bg-white outline-none focus:border-vaccent" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-vmuted font-semibold mb-1">Mode Default Caption</label>
+              <select id="setCaptionMode" class="w-full px-2 py-1.5 rounded-lg border border-vborder bg-white font-semibold outline-none">
+                <option value="verbatim" ${curMode === 'verbatim' ? 'selected' : ''}>📝 Verbatim (Transkrip setiap kata per kalimat)</option>
+                <option value="contextual" ${curMode === 'contextual' ? 'selected' : ''}>💡 Kontekstual (Poin-poin penting saja)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Asset Pack & Storage -->
+          <div class="rounded-2xl border border-vborder bg-vbg/60 p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold text-vink">📦 Asset Pack Realtime</span>
+              <span class="text-[10px] font-bold text-vaccent">${packInfo.sfxCount} SFX · ${packInfo.fontCount} Font</span>
+            </div>
+            <div class="text-[10.5px] text-vmuted font-data truncate">${packInfo.folder || 'Belum terhubung — klik tombol di bawah untuk memilih folder Pack'}</div>
+            <div class="flex gap-2 pt-1">
+              <button id="btnSetPackFolder" type="button" class="flex-1 py-1.5 rounded-xl bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[11px] font-bold transition">📂 Buka / Pilih Folder Pack</button>
+              <button id="btnSetClearAutosave" type="button" class="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition">Hapus Cache Sesi</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-5 py-3 bg-vblushsoft/60 border-t border-vborder flex justify-end gap-2">
+          <button type="button" class="btn-close-set px-3.5 py-1.5 rounded-xl border border-vborder bg-white text-xs font-semibold text-vink">Batal</button>
+          <button id="btnSaveSettings" type="button" class="px-4 py-1.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold shadow-sm transition">Simpan Pengaturan</button>
+        </div>
+      </div>
+    `;
+    m.querySelector('#setGeminiKey').value = curApiKey;
+    document.body.appendChild(m);
+
+    const close = () => m.remove();
+    m.addEventListener('click', (e) => { if (e.target === m) close(); });
+    m.querySelectorAll('.btn-close-set').forEach(b => b.addEventListener('click', close));
+
+    m.querySelector('#btnSetPackFolder').addEventListener('click', () => {
+      VEREN.pack?.openPackFolderAction?.('');
+    });
+    m.querySelector('#btnSetClearAutosave').addEventListener('click', async () => {
+      await VEREN.session?.clearSession?.();
+      VEREN.core.showToast('Cache auto-save sesi dibersihkan', 'success');
+    });
+
+    m.querySelector('#btnSaveSettings').addEventListener('click', () => {
+      VEREN.core.setAspectRatio(m.querySelector('#setAspectRatio').value);
+      const expRes = document.getElementById('expResolution');
+      const expFps = document.getElementById('expFps');
+      if (expRes) expRes.value = m.querySelector('#setExpRes').value;
+      if (expFps) expFps.value = m.querySelector('#setExpFps').value;
+      VEREN.state.autoDuckBgm = !!m.querySelector('#setAutoDuck').checked;
+
+      const keyVal = m.querySelector('#setGeminiKey').value.trim();
+      const keyInp = document.getElementById('geminiApiKey');
+      if (keyInp) keyInp.value = keyVal;
+      try { if (keyVal) localStorage.setItem('veren_gemini_api_key_v1', keyVal); } catch (e) {}
+
+      const modeVal = m.querySelector('#setCaptionMode').value;
+      VEREN.subtitles?.setCaptionMode?.(modeVal);
+
+      VEREN.core.resizePreviewCanvas();
+      close();
+      VEREN.core.showToast('Pengaturan VEREN disimpan', 'success');
+    });
+  }
+
+  function openShortcutsModal() {
+    closeMainMenu();
+    document.getElementById('modalVerenShortcuts')?.remove();
+    const rows = [
+      ['Ctrl + N', 'New Project (Buat proyek baru)'],
+      ['Ctrl + O', 'Open Project (.veren)'],
+      ['Ctrl + S', 'Save Project'],
+      ['Ctrl + Shift + S', 'Save As (.veren)'],
+      ['Ctrl + E', 'Export Video (MP4 / WebM)'],
+      ['Ctrl + Z / Ctrl + Y', 'Undo / Redo'],
+      ['Space / K', 'Play / Pause Preview'],
+      ['B atau S', 'Split / Cut Klip di Playhead'],
+      ['← / → (Shift)', 'Geser 1 Frame (atau 0.25 detik)'],
+      ['J / L', 'Mundur 0.5s / Shuttle Speed Preview'],
+      ['Del / Backspace', 'Hapus Item / Klip Terpilih'],
+      ['G', 'Toggle Text Coverage Box'],
+      ['Ctrl + Scroll', 'Zoom Timeline hingga Level Frame'],
+      ['Ctrl + Shift + U', 'Cek Update VEREN dari GitHub']
+    ];
+    const m = document.createElement('div');
+    m.id = 'modalVerenShortcuts';
+    m.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-vink/40 backdrop-blur-xs p-4';
+    m.innerHTML = `
+      <div class="bg-white border-2 border-pink-200 rounded-3xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="px-5 py-3.5 bg-vblushsoft border-b border-vborder flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-vink">⌨ Pintasan Keyboard VEREN</h2>
+          <button type="button" class="btn-close-sc w-7 h-7 rounded-full bg-white text-vmuted font-bold text-xs">✕</button>
+        </div>
+        <div class="p-4 max-h-[65vh] overflow-y-auto divide-y divide-vborder">
+          ${rows.map(([k, d]) => `
+            <div class="py-2 flex items-center justify-between gap-3 text-xs">
+              <span class="text-vink font-medium">${d}</span>
+              <kbd class="px-2 py-0.5 rounded-lg bg-vblushsoft border border-pink-200 text-vaccenthover font-bold text-[10.5px] font-data whitespace-nowrap">${k}</kbd>
+            </div>`).join('')}
+        </div>
+        <div class="px-5 py-3 bg-vblushsoft/50 border-t border-vborder flex justify-end">
+          <button type="button" class="btn-close-sc px-4 py-1.5 rounded-xl bg-vaccent text-white text-xs font-bold">Tutup</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    m.addEventListener('click', (e) => { if (e.target === m) close(); });
+    m.querySelectorAll('.btn-close-sc').forEach(b => b.addEventListener('click', close));
+  }
+
+  function openAboutModal() {
+    closeMainMenu();
+    document.getElementById('modalVerenAbout')?.remove();
+    const ver = VEREN.version || '2.2.0';
+    const m = document.createElement('div');
+    m.id = 'modalVerenAbout';
+    m.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-vink/40 backdrop-blur-xs p-4';
+    m.innerHTML = `
+      <div class="bg-white border-2 border-pink-200 rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden text-center">
+        <div class="p-6 bg-gradient-to-b from-vblushsoft to-white space-y-2">
+          <div class="inline-flex px-3 py-1 rounded-full bg-vblush text-vaccenthover text-[10px] font-extrabold tracking-wider uppercase">Fast Template Video Editor</div>
+          <div class="text-2xl font-extrabold text-vink tracking-tight">veren<span class="text-vaccent">.</span></div>
+          <div class="text-xs font-bold tabular-nums text-vmuted">Versi ${ver}</div>
+          <p class="text-[11.5px] text-vmuted font-data leading-relaxed pt-1">
+            Editor video pendek dengan Auto-Cut PCM, AI Subtitle (Verbatim & Kontekstual), Asset Pack Realtime (SFX & Font), WebGL Color Curves, dan Export H.264 1080p 60 FPS.
+          </p>
+        </div>
+        <div class="px-5 py-3 bg-vblushsoft/60 border-t border-vborder flex justify-center">
+          <button type="button" class="btn-close-ab px-5 py-1.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold transition">Tutup</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    m.addEventListener('click', (e) => { if (e.target === m) close(); });
+    m.querySelector('.btn-close-ab').addEventListener('click', close);
+  }
+
+  async function quitApplication() {
+    closeMainMenu();
+    VEREN.timeline?.pause?.();
+    await VEREN.session?.saveNow?.();
+    if (window.chrome?.webview) {
+      try {
+        window.chrome.webview.postMessage({ type: 'app-quit' });
+        return;
+      } catch (e) {}
+    }
+    window.close();
+    VEREN.core.showToast('Sesi tersimpan aman — silakan tutup tab/jendela aplikasi', 'info');
+  }
+
+  /* ==================== 6. WIRE ALL UNIFIED MENU ACTIONS ==================== */
+  function initV220AppMenu() {
+    if (!window.VEREN || window.VEREN._v220MenuLoaded) return;
+    window.VEREN._v220MenuLoaded = true;
+
+    const btn = document.getElementById('btnMainAppMenu');
+    const dd = document.getElementById('mainAppMenuDropdown');
+    if (btn && dd) {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleMainMenu();
+      });
+
+      // Keep submenu toggleable by click as well (touchpad/tablet friendly)
+      dd.querySelectorAll('.v-menu-row > .v-menu-btn').forEach((parentBtn) => {
+        parentBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const row = parentBtn.parentElement;
+          const siblings = row.parentElement.querySelectorAll(':scope > .v-menu-row.sub-open');
+          siblings.forEach(s => { if (s !== row) s.classList.remove('sub-open'); });
+          row.classList.toggle('sub-open');
+        });
+      });
+
+      // Close menu after clicking any leaf action button
+      dd.addEventListener('click', (e) => {
+        const clickedBtn = e.target.closest('button.v-menu-btn');
+        if (!clickedBtn) return;
+        const isParent = clickedBtn.parentElement?.classList?.contains('v-menu-row') && clickedBtn.nextElementSibling?.classList?.contains('v-submenu');
+        if (!isParent) {
+          setTimeout(closeMainMenu, 0);
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#verenAppMenuRoot')) closeMainMenu();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeMainMenu();
+      });
+    }
+
+    // Cleanly bind Save & Save As (strips legacy v1.9.8 capture hijack on #actDownloadVeren)
+    const runSaveClean = async () => {
+      closeMainMenu();
+      if (VEREN.v2?.saveProject) return await VEREN.v2.saveProject();
+      return VEREN.io?.saveToBrowser?.();
+    };
+    const runSaveAsClean = async () => {
+      closeMainMenu();
+      if (VEREN.v2?.saveProjectAs) return await VEREN.v2.saveProjectAs();
+      return VEREN.io?.downloadVeren?.();
+    };
+
+    const rebindClean = (id, handler) => {
+      const el = document.getElementById(id);
+      if (!el || !el.parentNode) return;
+      const fresh = el.cloneNode(true);
+      el.parentNode.replaceChild(fresh, el);
+      fresh.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        handler();
+      });
+    };
+
+    rebindClean('actNewProject', () => openNewProjectConfirmModal(false));
+    rebindClean('actSaveDirect', runSaveClean);
+    rebindClean('actDownloadVeren', runSaveAsClean);
+    rebindClean('btnHeaderSave', runSaveClean);
+    rebindClean('btnHeaderSaveAs', runSaveAsClean);
+    rebindClean('actMenuTopSave', runSaveClean);
+    rebindClean('actMenuTopSaveAs', runSaveAsClean);
+
+    // Upgrade VEREN.v2.newProject to our clean modal version
+    if (VEREN.v2) {
+      VEREN.v2.newProject = () => openNewProjectConfirmModal(false);
+    }
+
+    // File submenu extras
+    document.getElementById('actNewTimeline')?.addEventListener('click', createNewTimeline);
+    document.getElementById('actMenuImportMedia')?.addEventListener('click', () => document.getElementById('fileInputMedia')?.click());
+    document.getElementById('actMenuImportBgm')?.addEventListener('click', () => document.getElementById('fileInputBgm')?.click());
+    document.getElementById('actMenuImportSrt')?.addEventListener('click', () => VEREN.core.openModal('modalScript'));
+    document.getElementById('actMenuOpenPackFolder')?.addEventListener('click', () => {
+      VEREN.core.switchTab('media');
+      VEREN.pack?.openPackFolderAction?.('');
+    });
+    document.getElementById('actMenuExportVideo')?.addEventListener('click', () => {
+      VEREN.core.resizePreviewCanvas();
+      VEREN.core.openModal('modalExport');
+    });
+
+    // Edit submenu
+    document.getElementById('actMenuUndo')?.addEventListener('click', () => VEREN.core.undo());
+    document.getElementById('actMenuRedo')?.addEventListener('click', () => VEREN.core.redo());
+    document.getElementById('actMenuSplit')?.addEventListener('click', () => VEREN.timeline?.splitSelectedAtPlayhead?.());
+    document.getElementById('actMenuAddText')?.addEventListener('click', () => document.getElementById('btnToolAddText')?.click());
+    document.getElementById('actMenuAddOverlay')?.addEventListener('click', () => document.getElementById('btnToolAddOverlay')?.click());
+    document.getElementById('actMenuDeleteSel')?.addEventListener('click', () => {
+      if (VEREN.v2?.deleteSelectedLayerItem) VEREN.v2.deleteSelectedLayerItem();
+      else VEREN.timeline?.deleteSelectedClip?.();
+    });
+    document.getElementById('actMenuRippleClose')?.addEventListener('click', () => VEREN.timeline?.rippleCloseGaps?.());
+    document.getElementById('actMenuDetectSilence')?.addEventListener('click', () => {
+      VEREN.core.switchTab('autocut');
+      document.getElementById('btnReanalyzePcm')?.click();
+    });
+    document.getElementById('actMenuApplyCut')?.addEventListener('click', () => {
+      VEREN.core.switchTab('autocut');
+      VEREN.autocut?.applyCut?.();
+    });
+    document.getElementById('actMenuAiSub')?.addEventListener('click', () => {
+      VEREN.core.switchTab('subtitles');
+      VEREN.subtitles?.runAiAutoSubtitle?.();
+    });
+    document.getElementById('actMenuMagicStyle')?.addEventListener('click', () => {
+      VEREN.core.switchTab('subtitles');
+      VEREN.subtitles?.applyMagicAutoStyle?.();
+    });
+
+    // Layout submenu extras
+    document.getElementById('actMenuToggleSafe')?.addEventListener('click', () => document.getElementById('btnToggleSafe')?.click());
+    document.getElementById('actMenuToggleBox')?.addEventListener('click', () => document.getElementById('btnToggleBox')?.click());
+    document.getElementById('actMenuToggleClean')?.addEventListener('click', () => document.getElementById('btnToggleClean')?.click());
+    document.getElementById('actMenuToggleSnap')?.addEventListener('click', () => document.getElementById('btnToolSnap')?.click());
+
+    // More submenu
+    document.getElementById('actMenuLoadSample')?.addEventListener('click', () => VEREN.media?.loadSampleProject?.());
+    document.getElementById('actMenuCheckUpdate')?.addEventListener('click', () => document.getElementById('btnHeaderUpdateVeren')?.click());
+    document.getElementById('actMenuRollback')?.addEventListener('click', () => {
+      if (window.chrome?.webview) {
+        window.chrome.webview.postMessage({ type: 'request-rollback' });
+      } else {
+        VEREN.core.showToast('Recovery hanya tersedia di aplikasi Desktop VEREN (Ctrl+Shift+R)', 'info');
+      }
+    });
+
+    // Help, Settings, Home Page, Quit
+    document.getElementById('actMenuShortcuts')?.addEventListener('click', openShortcutsModal);
+    document.getElementById('actMenuAbout')?.addEventListener('click', openAboutModal);
+    document.getElementById('actMenuSettings')?.addEventListener('click', openSettingsModal);
+    document.getElementById('actMenuHomePage')?.addEventListener('click', openHomePage);
+    document.getElementById('actMenuQuit')?.addEventListener('click', quitApplication);
+
+    VEREN.appMenu = {
+      open: () => toggleMainMenu(true),
+      close: closeMainMenu,
+      requestNewProject: () => openNewProjectConfirmModal(false),
+      newProjectDirect: executeCleanNewProject,
+      newTimeline: createNewTimeline,
+      openHomePage,
+      closeHomePage,
+      openSettings: openSettingsModal,
+      openShortcuts: openShortcutsModal,
+      openAbout: openAboutModal,
+      quit: quitApplication
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV220AppMenu);
+  } else {
+    initV220AppMenu();
+  }
 })();
 </script>
 

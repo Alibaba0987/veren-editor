@@ -1,5 +1,5 @@
 {
-  "version": "2.1.1",
+  "version": "2.2.0",
   "entry": "index.html",
-  "notes": "Kembalikan logo di dalam aplikasi ke wordmark veren. asli, pindahkan logo Veren.png khusus menjadi icon aplikasi Windows (veren.ico + Program.cs), pertahankan Asset Pack Realtime & Hidden Self-Test (Ctrl+Shift+S+T)."
+  "notes": "Tambah Menu navigasi bertingkat ala desktop pro (File: New project bersih, New timeline, Open, Save, Save As, Import, Export; Edit; Layout; More; Help; Settings; Back to home page; Quit), plus tombol Save & Save As langsung di header dan menu utama."
 }
