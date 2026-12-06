@@ -1,4 +1,5 @@
 [Setup]
+SetupIconFile=veren.ico
 AppName=VEREN Video Editor
 AppVersion=1.9.8
 DefaultDirName={autopf}\VEREN
