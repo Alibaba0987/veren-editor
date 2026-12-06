@@ -2270,7 +2270,7 @@
               window.__verenPendingSaveAsTimer = null;
               if (VEREN.v2?.saveProjectAs) VEREN.v2.saveProjectAs();
               else if (VEREN.io?.downloadVeren) VEREN.io.downloadVeren();
-            }, 340);
+            }, 480);
           } else if (VEREN.v2?.saveProject) {
             VEREN.v2.saveProject();
           } else if (VEREN.io?.saveToBrowser) {
@@ -16960,7 +16960,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.20.1';
+  const CURRENT_VER = '2.1.0';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -21521,7 +21521,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.20.1';
+    VEREN.version = '2.1.0';
   }
 
   if (document.readyState === 'loading') {
@@ -22305,8 +22305,10 @@
   }
 
   function renderAllFontPackLists() {
-    renderFontPackListInto('packFontDropdownList', 'inpPackFontSearch', activeFontTarget);
-    renderFontPackListInto('tab4PackFontDropdownList', 'inpTab4PackFontSearch', 'subtitle');
+    const packOpen = !document.getElementById('packFontDropdownBody')?.classList.contains('hidden');
+    const tab4Open = !document.getElementById('tab4PackFontBody')?.classList.contains('hidden');
+    if (packOpen) renderFontPackListInto('packFontDropdownList', 'inpPackFontSearch', activeFontTarget);
+    if (tab4Open) renderFontPackListInto('tab4PackFontDropdownList', 'inpTab4PackFontSearch', 'subtitle');
   }
 
   function injectPackUI() {
@@ -22721,6 +22723,20 @@
       }
     }
 
+    // Keep Font Pack preview text live-synced whenever user types in Manual Text or Subtitles
+    let fontPrevRefreshTimer = null;
+    const scheduleFontPreviewRefresh = () => {
+      if (fontPrevRefreshTimer) clearTimeout(fontPrevRefreshTimer);
+      fontPrevRefreshTimer = setTimeout(() => renderAllFontPackLists(), 120);
+    };
+    document.addEventListener('input', (e) => {
+      const id = e.target?.id || '';
+      if (id === 'inpManualTextContent' || e.target?.closest?.('#subtitleList')) {
+        scheduleFontPreviewRefresh();
+      }
+    });
+    VEREN.core.on('state:restored', scheduleFontPreviewRefresh);
+
     updatePackStatusUI();
     renderSfxDropdownList();
     renderAllFontPackLists();
@@ -22771,7 +22787,7 @@
 
   window.__verenSelfTestChordArmed = function () {
     const now = performance.now();
-    if (keysHeld.has('t') || (now - lastTWithModAt) < 420) {
+    if (keysHeld.has('t') || (now - lastTWithModAt) < 600) {
       if (window.__verenPendingSaveAsTimer) {
         clearTimeout(window.__verenPendingSaveAsTimer);
         window.__verenPendingSaveAsTimer = null;
@@ -22792,7 +22808,7 @@
       const now = performance.now();
       if (k === 's') {
         lastSWithModAt = now;
-        if (keysHeld.has('t') || (now - lastTWithModAt) < 420) {
+        if (keysHeld.has('t') || (now - lastTWithModAt) < 600) {
           e.preventDefault();
           e.stopPropagation();
           if (window.__verenPendingSaveAsTimer) {
@@ -22802,7 +22818,7 @@
           triggerSelfTestModal();
         }
       } else if (k === 't') {
-        if (keysHeld.has('s') || (now - lastSWithModAt) < 420) {
+        if (keysHeld.has('s') || (now - lastSWithModAt) < 600) {
           e.preventDefault();
           e.stopPropagation();
           if (window.__verenPendingSaveAsTimer) {
@@ -23076,7 +23092,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.20.1',
+      version: VEREN.version || '2.1.0',
       score,
       grade,
       auditDurationMs,

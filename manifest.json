@@ -1,5 +1,5 @@
 {
-  "version": "2.20.1",
+  "version": "2.1.0",
   "entry": "index.html",
-  "notes": "Asset Pack Realtime (Sound Effects dropdown klik=bunyi + tombol plus/drag&drop ke SFX Track + Font Pack dropdown dengan live preview kata tertulis, tanpa restart), Logo baru sesuai Veren.png, dan Hidden Quantitative Self-Test (Ctrl+Shift+S+T)."
+  "notes": "Asset Pack Realtime (folder Sound Effects & Fonts tanpa restart: dropdown SFX klik nama = bunyi + tombol + / drag & drop ke Timeline, dropdown Font Pack dengan Nama Font & Live Preview sesuai kata tertulis), Logo baru sesuai Veren.png, dan Hidden Quantitative Self-Test (Ctrl+Shift+S+T)."
 }
