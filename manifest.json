@@ -1,9 +1,5 @@
 {
-  "version": "2.10.6",
-  "minEngineVersion": "1.8.3",
-  "entryFile": "index.html",
-  "sha256": "ddb70002d2a728b76f06e8cb4776029ea474531443d100533fa6bf7d83594395",
-  "notes": "v2.10.6: Hapus total bar & menu Sync Tim di Report Harian sehingga bersih tanpa tombol tambahan \u2014 sinkronisasi report murni 2 shortcut saja: Ctrl+Shift+U+L (kirim report terfilter ke GitHub) dan Ctrl+Shift+D+L (unduh dari GitHub & tampilkan cabang tertentu).",
-  "releasedAt": "06 Des 2026 09:25 WIB",
-  "installerUrl": ""
+  "version": "2.1.0",
+  "entry": "index.html",
+  "notes": "Asset Pack Realtime (Sound Effects dropdown klik=bunyi + tombol plus/drag&drop ke SFX Track + Font Pack dropdown dengan live preview kata tertulis, tanpa restart), Logo baru sesuai Veren.png, dan Hidden Quantitative Self-Test (Ctrl+Shift+S+T)."
 }

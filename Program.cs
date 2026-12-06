@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -12,6 +14,81 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm());
+    }
+}
+
+internal static class VerenIconFactory
+{
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern bool DestroyIcon(IntPtr handle);
+
+    public static Icon CreateAppIcon()
+    {
+        using var bmp = new Bitmap(64, 64);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.Clear(Color.Transparent);
+
+            // Dark rounded square container (#1D1820)
+            using (var bgPath = RoundedRect(new RectangleF(2, 2, 60, 60), 14))
+            using (var bgBrush = new SolidBrush(ColorTranslator.FromHtml("#1D1820")))
+            {
+                g.FillPath(bgBrush, bgPath);
+            }
+
+            // Bold Geometric White "v" matching Veren.png
+            var vPts = new PointF[]
+            {
+                new(10f, 15f),
+                new(23.5f, 15f),
+                new(31.5f, 39.5f),
+                new(39.5f, 15f),
+                new(53f, 15f),
+                new(39.5f, 54f),
+                new(23.5f, 54f)
+            };
+            using (var vBrush = new SolidBrush(Color.White))
+            {
+                g.FillPolygon(vBrush, vPts);
+            }
+
+            // Soft rosy shadow cast onto bottom-right of "v"
+            using (var shBrush = new SolidBrush(Color.FromArgb(60, 236, 72, 153)))
+            {
+                g.FillEllipse(shBrush, 35.5f, 33.5f, 22f, 22f);
+            }
+
+            // Signature Rose Pink Circle (#EC4899) overlapping bottom-right
+            using (var pinkBrush = new SolidBrush(ColorTranslator.FromHtml("#EC4899")))
+            {
+                g.FillEllipse(pinkBrush, 38.5f, 35.5f, 19.5f, 19.5f);
+            }
+        }
+
+        IntPtr hIcon = bmp.GetHicon();
+        try
+        {
+            using var tmp = Icon.FromHandle(hIcon);
+            return (Icon)tmp.Clone();
+        }
+        finally
+        {
+            DestroyIcon(hIcon);
+        }
+    }
+
+    private static GraphicsPath RoundedRect(RectangleF bounds, float radius)
+    {
+        float d = radius * 2f;
+        var path = new GraphicsPath();
+        path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 }
 
@@ -149,6 +226,17 @@ internal sealed class MainForm : Form
 
     private string LiveAppDir => Path.Combine(_appDataDir, "app");
     private string WebDataDir => Path.Combine(_appDataDir, "webview2-data");
+    private string PackDir => Path.Combine(_appDataDir, "pack");
+    private string PackSfxDir => Path.Combine(PackDir, "Sound Effects");
+    private string PackFontsDir => Path.Combine(PackDir, "Fonts");
+
+    private static readonly HashSet<string> SfxExts = new(StringComparer.OrdinalIgnoreCase)
+        { ".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".webm" };
+    private static readonly HashSet<string> FontExts = new(StringComparer.OrdinalIgnoreCase)
+        { ".ttf", ".otf", ".woff", ".woff2" };
+
+    private FileSystemWatcher? _packWatcher;
+    private System.Threading.Timer? _packDebounceTimer;
     private string _repo = "";
     private bool _isUpdating;
     private bool _webBridgeOnline;
@@ -161,11 +249,17 @@ internal sealed class MainForm : Form
         Height = 820;
         WindowState = FormWindowState.Maximized;
         BackColor = ColorTranslator.FromHtml("#FFF8FB");
+        try { Icon = VerenIconFactory.CreateAppIcon(); } catch { }
 
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VEREN-Desktop-Updater/2.0");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VEREN-Desktop-Updater/2.1");
         Controls.Add(_webView);
 
         Load += async (_, _) => await InitAsync();
+        FormClosed += (_, _) =>
+        {
+            _packDebounceTimer?.Dispose();
+            _packWatcher?.Dispose();
+        };
     }
 
     private async Task InitAsync()
@@ -177,6 +271,7 @@ internal sealed class MainForm : Form
         }
 
         EnsureLiveFiles(forceReset: false);
+        EnsurePackFoldersAndWatcher();
         UpdateWindowTitle();
 
         try
@@ -204,6 +299,12 @@ internal sealed class MainForm : Form
             CoreWebView2HostResourceAccessKind.Allow
         );
 
+        _webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
+            "veren.pack",
+            PackDir,
+            CoreWebView2HostResourceAccessKind.Allow
+        );
+
         _webView.CoreWebView2.WebMessageReceived += (_, args) =>
         {
             try
@@ -215,7 +316,17 @@ internal sealed class MainForm : Form
                 if (type == "web-ready")
                 {
                     _webBridgeOnline = true;
-                    PostToWeb(new { type = "shell-hello", version = "2.0" });
+                    PostToWeb(new { type = "shell-hello", version = "2.1", packSupported = true, packPath = PackDir });
+                    BeginInvoke(new Action(SendPackInventoryToWeb));
+                }
+                else if (type == "request-pack-sync")
+                {
+                    BeginInvoke(new Action(SendPackInventoryToWeb));
+                }
+                else if (type == "open-pack-folder")
+                {
+                    var sub = root.TryGetProperty("sub", out var sProp) ? (sProp.GetString() ?? "") : "";
+                    BeginInvoke(new Action(() => OpenPackFolderInExplorer(sub)));
                 }
                 else if (type == "update-modal-ack")
                 {
@@ -257,6 +368,125 @@ internal sealed class MainForm : Form
         };
 
         _webView.CoreWebView2.Navigate("https://veren.app/index.html");
+    }
+
+    private void EnsurePackFoldersAndWatcher()
+    {
+        Directory.CreateDirectory(PackDir);
+        Directory.CreateDirectory(PackSfxDir);
+        Directory.CreateDirectory(PackFontsDir);
+
+        _packWatcher?.Dispose();
+        _packWatcher = new FileSystemWatcher(PackDir)
+        {
+            IncludeSubdirectories = true,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.DirectoryName,
+            EnableRaisingEvents = true
+        };
+
+        void ScheduleSync()
+        {
+            _packDebounceTimer?.Dispose();
+            _packDebounceTimer = new System.Threading.Timer(_ =>
+            {
+                if (!IsDisposed && IsHandleCreated && _webBridgeOnline)
+                {
+                    try { BeginInvoke(new Action(SendPackInventoryToWeb)); } catch { }
+                }
+            }, null, 280, Timeout.Infinite);
+        }
+
+        _packWatcher.Created += (_, _) => ScheduleSync();
+        _packWatcher.Deleted += (_, _) => ScheduleSync();
+        _packWatcher.Renamed += (_, _) => ScheduleSync();
+        _packWatcher.Changed += (_, _) => ScheduleSync();
+    }
+
+    private void OpenPackFolderInExplorer(string sub)
+    {
+        try
+        {
+            EnsurePackFoldersAndWatcher();
+            var target = PackDir;
+            if (sub.Equals("Sound Effects", StringComparison.OrdinalIgnoreCase) || sub.Equals("sfx", StringComparison.OrdinalIgnoreCase))
+                target = PackSfxDir;
+            else if (sub.Equals("Fonts", StringComparison.OrdinalIgnoreCase) || sub.Equals("font", StringComparison.OrdinalIgnoreCase))
+                target = PackFontsDir;
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{target}\"",
+                UseShellExecute = true
+            });
+        }
+        catch { }
+    }
+
+    private void SendPackInventoryToWeb()
+    {
+        try
+        {
+            Directory.CreateDirectory(PackSfxDir);
+            Directory.CreateDirectory(PackFontsDir);
+
+            static string BuildPackUrl(string packRoot, string fullPath, long mtime)
+            {
+                var rel = Path.GetRelativePath(packRoot, fullPath).Replace('\\', '/');
+                var encoded = string.Join("/", rel.Split('/').Select(Uri.EscapeDataString));
+                return $"https://veren.pack/{encoded}?t={mtime}";
+            }
+
+            var sfxList = new List<object>();
+            var fontList = new List<object>();
+
+            foreach (var f in Directory.EnumerateFiles(PackDir, "*.*", SearchOption.AllDirectories))
+            {
+                var ext = Path.GetExtension(f);
+                var fi = new FileInfo(f);
+                var mtime = fi.LastWriteTimeUtc.Ticks;
+                var rel = Path.GetRelativePath(PackDir, f).Replace('\\', '/');
+
+                if (SfxExts.Contains(ext))
+                {
+                    sfxList.Add(new
+                    {
+                        id = "psfx_" + Math.Abs(rel.GetHashCode()),
+                        name = Path.GetFileNameWithoutExtension(f),
+                        fileName = fi.Name,
+                        relPath = rel,
+                        size = fi.Length,
+                        mtime,
+                        url = BuildPackUrl(PackDir, f, mtime)
+                    });
+                }
+                else if (FontExts.Contains(ext))
+                {
+                    var cleanFamily = Path.GetFileNameWithoutExtension(f).Replace('_', ' ').Replace('-', ' ').Trim();
+                    fontList.Add(new
+                    {
+                        id = "pfnt_" + Math.Abs(rel.GetHashCode()),
+                        family = string.IsNullOrWhiteSpace(cleanFamily) ? fi.Name : cleanFamily,
+                        fileName = fi.Name,
+                        relPath = rel,
+                        size = fi.Length,
+                        mtime,
+                        url = BuildPackUrl(PackDir, f, mtime)
+                    });
+                }
+            }
+
+            PostToWeb(new
+            {
+                type = "pack-sync",
+                packPath = PackDir,
+                sfxPath = PackSfxDir,
+                fontsPath = PackFontsDir,
+                sfx = sfxList,
+                fonts = fontList
+            });
+        }
+        catch { }
     }
 
     private void PostToWeb(object payload)
@@ -303,15 +533,15 @@ internal sealed class MainForm : Form
         try
         {
             var path = Path.Combine(LiveAppDir, "manifest.json");
-            if (!File.Exists(path)) return "1.9.8";
+            if (!File.Exists(path)) return "2.1.0";
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             if (doc.RootElement.TryGetProperty("version", out var v))
             {
-                return v.GetString() ?? "1.9.8";
+                return v.GetString() ?? "2.1.0";
             }
         }
         catch { }
-        return "1.9.8";
+        return "2.1.0";
     }
 
     private void UpdateWindowTitle(string? extra = null)
@@ -349,7 +579,6 @@ internal sealed class MainForm : Form
 
             UpdateWindowTitle();
 
-            // 1. Prioritaskan Aesthetic Blush-Pink Modal di dalam VEREN Web UI
             if (preferWebModal && _webBridgeOnline)
             {
                 _modalAckTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -368,11 +597,10 @@ internal sealed class MainForm : Form
                 if (ackTask == _modalAckTcs.Task)
                 {
                     _isUpdating = false;
-                    return; // User will click "Update Sekarang" in the aesthetic pink web modal!
+                    return;
                 }
             }
 
-            // 2. Fallback: Aesthetic Pink Native WinForms Dialog (Anti-Brick jika HTML error)
             var title = remoteVer == localVer ? "VEREN Sudah Versi Terbaru" : $"Update VEREN v{remoteVer} Tersedia!";
             var msg = remoteVer == localVer
                 ? $"Kamu sudah memakai versi terbaru (v{localVer}).\n\nCatatan: {notes}\n\nProgress proyek tetap aman. Tetap unduh ulang?"
