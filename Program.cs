@@ -251,7 +251,7 @@ internal sealed class MainForm : Form
         BackColor = ColorTranslator.FromHtml("#FFF8FB");
         try { Icon = VerenIconFactory.CreateAppIcon(); } catch { }
 
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VEREN-Desktop-Updater/2.1");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VEREN-Desktop-Updater/2.20.1");
         Controls.Add(_webView);
 
         Load += async (_, _) => await InitAsync();
@@ -316,7 +316,7 @@ internal sealed class MainForm : Form
                 if (type == "web-ready")
                 {
                     _webBridgeOnline = true;
-                    PostToWeb(new { type = "shell-hello", version = "2.1", packSupported = true, packPath = PackDir });
+                    PostToWeb(new { type = "shell-hello", version = "2.20.1", packSupported = true, packPath = PackDir });
                     BeginInvoke(new Action(SendPackInventoryToWeb));
                 }
                 else if (type == "request-pack-sync")
@@ -533,15 +533,15 @@ internal sealed class MainForm : Form
         try
         {
             var path = Path.Combine(LiveAppDir, "manifest.json");
-            if (!File.Exists(path)) return "2.1.0";
+            if (!File.Exists(path)) return "2.20.1";
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             if (doc.RootElement.TryGetProperty("version", out var v))
             {
-                return v.GetString() ?? "2.1.0";
+                return v.GetString() ?? "2.20.1";
             }
         }
         catch { }
-        return "2.1.0";
+        return "2.20.1";
     }
 
     private void UpdateWindowTitle(string? extra = null)
