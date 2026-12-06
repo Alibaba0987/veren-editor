@@ -16908,7 +16908,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.0.8';
+  const CURRENT_VER = '2.0.9';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -19303,14 +19303,45 @@
   const FILLER_REGEX = /^(e+|ee+|eh+|em+|emm+|hmm+|hm+|uh+|uhh+|um+|umm+|anu|yaa+h?)$/i;
   const ABBREV_REGEX = /^(rp|no|dr|mr|mrs|ms|prof|dll|dsb|dkk|st|jl|a\.n|u\.p|s\.d)\.$/i;
 
-  const GEMINI_FALLBACK_CHAIN = [
-    'gemini-3.5-flash-lite',
-    'gemini-3.5-flash-lite-preview',
-    'gemini-2.5-flash-lite',
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-3-flash-preview'
-  ];
+  const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+  const GEMINI_MODEL_KEY = 'veren_gemini_locked_model_v209';
+
+  function getActiveGeminiModel() {
+    try {
+      const saved = (localStorage.getItem(GEMINI_MODEL_KEY) || '').trim();
+      if (saved) return saved;
+    } catch (e) {}
+    return DEFAULT_GEMINI_MODEL;
+  }
+
+  function setActiveGeminiModel(modelId) {
+    const clean = String(modelId || DEFAULT_GEMINI_MODEL).replace(/^models\//i, '').trim() || DEFAULT_GEMINI_MODEL;
+    try { localStorage.setItem(GEMINI_MODEL_KEY, clean); } catch (e) {}
+    const aiCard = document.getElementById('geminiApiKey')?.parentElement;
+    const badge = aiCard?.querySelector('h3 span');
+    if (badge) badge.textContent = clean.replace(/^gemini-/i, '');
+    return clean;
+  }
+
+  async function discoverAvailableFlashLiteModels(apiKey, signal) {
+    try {
+      const resp = await fetchWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+        { method: 'GET' },
+        12000,
+        signal
+      );
+      if (!resp.ok) return [];
+      const data = await resp.json();
+      const models = Array.isArray(data?.models) ? data.models : [];
+      return models
+        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => String(m.name || '').replace(/^models\//i, ''))
+        .filter(name => /flash-lite|flash/i.test(name) && !/embedding|tts|image|thinking|exp-image/i.test(name));
+    } catch (e) {
+      return [];
+    }
+  }
 
   let activeAbortCtrl = null;
   let isRunning = false;
@@ -19680,12 +19711,13 @@
   }
 
   async function callGeminiResilient(apiKey, payload, signal, setStatus) {
-    let lastErr = new Error('Gagal menghubungi Gemini API');
-    for (let mIdx = 0; mIdx < GEMINI_FALLBACK_CHAIN.length; mIdx++) {
-      const model = GEMINI_FALLBACK_CHAIN[mIdx];
+    let model = getActiveGeminiModel();
+    let triedPreviewAlias = false;
+
+    for (let pass = 0; pass < 2; pass++) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
         if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
         try {
           const resp = await fetchWithTimeout(
@@ -19704,48 +19736,47 @@
             throw new Error('API Key Gemini tidak valid (400). Cek ulang key di aistudio.google.com.');
           }
           if (resp.status === 403) {
-            throw new Error(`Akses Gemini ditolak (403): ${cleanMsg.slice(0, 110)}`);
+            throw new Error(`Akses Gemini ditolak (403): ${cleanMsg.slice(0, 120)}`);
           }
+
           if (resp.status === 404) {
-            lastErr = new Error(`Model ${model} tidak tersedia (404)`);
-            break;
-          }
-          if (resp.status === 429 || resp.status >= 500) {
-            lastErr = new Error(`Gemini ${model} (${resp.status}): ${cleanMsg.slice(0, 100)}`);
-            if (attempt === 0 && mIdx + 1 < GEMINI_FALLBACK_CHAIN.length) {
-              setStatus(`⏳ ${model} sibuk (${resp.status}) → otomatis pindah ke ${GEMINI_FALLBACK_CHAIN[mIdx + 1]}...`);
-              await sleepAbortable(1000, signal);
+            setStatus(`🔍 Mengecek ID model ${model} di API Key kamu...`);
+            const available = await discoverAvailableFlashLiteModels(apiKey, signal);
+            const exact35 = available.find(m => /^gemini-3\.5-flash-lite/i.test(m) && m !== model);
+            if (!triedPreviewAlias && exact35) {
+              triedPreviewAlias = true;
+              model = setActiveGeminiModel(exact35);
+              setStatus(`✓ Ditemukan ID resmi: ${model} — mengirim ulang...`);
               break;
             }
-            if (attempt === 0) {
-              setStatus(`⏳ Rate limit (${resp.status}) — coba lagi dalam 4 detik...`);
-              await sleepAbortable(4000, signal);
+            const err404 = new Error(`Model ${model} tidak ditemukan di API Key ini (404).`);
+            err404.availableModels = available.filter(m => /lite/i.test(m)).concat(available.filter(m => !/lite/i.test(m))).slice(0, 6);
+            throw err404;
+          }
+
+          if (resp.status === 429 || resp.status >= 500) {
+            if (attempt < 2) {
+              const waitMs = resp.status === 429 ? 4500 * (attempt + 1) : 2500 * (attempt + 1);
+              setStatus(`⏳ ${model} sibuk/limit (${resp.status}) — coba lagi ${Math.round(waitMs / 1000)} dtk...`);
+              await sleepAbortable(waitMs, signal);
               continue;
             }
-            break;
+            throw new Error(`Gemini ${model} (${resp.status}): ${cleanMsg.slice(0, 140)}`);
           }
-          throw new Error(`Gemini Error (${resp.status}): ${cleanMsg.slice(0, 120)}`);
+
+          throw new Error(`Gemini ${model} (${resp.status}): ${cleanMsg.slice(0, 140)}`);
         } catch (err) {
           if (err?.name === 'AbortError') throw err;
-          lastErr = err;
-          if (err.isTimeout || /Failed to fetch|NetworkError/i.test(err.message || '')) {
-            if (mIdx + 1 < GEMINI_FALLBACK_CHAIN.length) {
-              setStatus(`⏳ ${model} lambat → pindah ke ${GEMINI_FALLBACK_CHAIN[mIdx + 1]}...`);
-              await sleepAbortable(900, signal);
-              break;
-            }
-            if (attempt === 0) {
-              setStatus('⏳ Mencoba ulang koneksi...');
-              await sleepAbortable(2000, signal);
-              continue;
-            }
-          } else {
-            throw err;
+          if ((err.isTimeout || /Failed to fetch|NetworkError/i.test(err.message || '')) && attempt < 2) {
+            setStatus(`⏳ ${model} koneksi lambat — mencoba ulang (${attempt + 2}/3)...`);
+            await sleepAbortable(2000, signal);
+            continue;
           }
+          throw err;
         }
       }
     }
-    throw lastErr;
+    throw new Error(`Gagal menghubungi ${model}`);
   }
 
   /* ==================== 4. DIRECT TIMESTAMP SHIFT (-200MS ANTI-TELAT) ==================== */
@@ -19835,7 +19866,7 @@
     `;
     prog.insertAdjacentElement('afterend', shiftBar);
 
-    // 3. Clean Error + Resume Box
+    // 3. Clean Error + Resume Box (+ 1-Click Available Flash-Lite Picker on 404)
     const errBox = document.createElement('div');
     errBox.id = 'v207ErrorBox';
     errBox.className = 'hidden rounded-xl border border-rose-200 bg-rose-50/90 p-2.5 space-y-1.5';
@@ -19843,6 +19874,10 @@
       <div class="flex items-start justify-between gap-1.5">
         <div id="v207ErrorMsg" class="text-[10px] font-data text-rose-800 leading-snug"></div>
         <button id="btnCloseV207Err" type="button" class="text-[10px] font-bold text-rose-500">✕</button>
+      </div>
+      <div id="v207AvailModelsWrap" class="hidden space-y-1 pt-0.5">
+        <div class="text-[9.5px] font-bold text-vink">Model yang aktif di API Key kamu (klik untuk pakai):</div>
+        <div id="v207AvailModelsList" class="flex flex-wrap gap-1"></div>
       </div>
       <button id="btnResumeV207" type="button" class="hidden w-full py-1.5 px-2.5 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10px] font-bold">
         ↻ Lanjutkan dari Segmen Gagal
@@ -19892,13 +19927,36 @@
     }
   }
 
-  function showErrorBox(msg, canResume = false) {
+  function showErrorBox(msg, canResume = false, availableModels = []) {
     ensureGeminiAuxUI();
     const box = document.getElementById('v207ErrorBox');
     if (!box) return;
     if (!msg) { box.classList.add('hidden'); return; }
     document.getElementById('v207ErrorMsg').textContent = msg;
     document.getElementById('btnResumeV207')?.classList.toggle('hidden', !canResume);
+
+    const wrap = document.getElementById('v207AvailModelsWrap');
+    const list = document.getElementById('v207AvailModelsList');
+    if (wrap && list) {
+      list.innerHTML = '';
+      if (Array.isArray(availableModels) && availableModels.length) {
+        wrap.classList.remove('hidden');
+        availableModels.forEach((mId) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'px-2 py-0.5 rounded-lg bg-white hover:bg-vblush border border-pink-300 text-[9.5px] font-bold text-vaccenthover transition';
+          b.textContent = mId;
+          b.addEventListener('click', () => {
+            setActiveGeminiModel(mId);
+            box.classList.add('hidden');
+            runGeminiSentenceSubtitle(!!resumeJob);
+          });
+          list.appendChild(b);
+        });
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }
     box.classList.remove('hidden');
   }
 
@@ -20011,7 +20069,7 @@
       };
 
       const totalChunks = job.chunks.length;
-      let lastModel = 'gemini-3.5-flash-lite';
+      let lastModel = getActiveGeminiModel();
 
       for (let cIdx = job.nextIdx; cIdx < totalChunks; cIdx++) {
         if (activeAbortCtrl.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
@@ -20020,7 +20078,7 @@
         const basePct = 10 + (cIdx / totalChunks) * 84;
         showProgressPanel(
           true,
-          `Segmen ${cIdx + 1}/${totalChunks} (${VEREN.core.formatTimecode(ch.start)}–${VEREN.core.formatTimecode(ch.end)}) · Mengirim ke gemini-3.5-flash-lite...`,
+          `Segmen ${cIdx + 1}/${totalChunks} (${VEREN.core.formatTimecode(ch.start)}–${VEREN.core.formatTimecode(ch.end)}) · Mengirim ke ${getActiveGeminiModel()}...`,
           basePct
         );
 
@@ -20146,7 +20204,7 @@
         const tot = resumeJob?.chunks?.length || 0;
         const canRes = done < tot && tot > 0;
         const keepNote = done > 0 ? ` (Segmen 1–${done} sudah tersimpan)` : '';
-        showErrorBox(`Gagal di segmen ${done + 1}/${Math.max(1, tot)}: ${err.message || 'Error jaringan'}${keepNote}`, canRes);
+        showErrorBox(`Gagal di segmen ${done + 1}/${Math.max(1, tot)}: ${err.message || 'Error jaringan'}${keepNote}`, canRes, err?.availableModels || []);
         if (done > 0) updatePostGenShiftBar(true);
         VEREN.core.showToast(err.message || 'Gagal membuat AI Subtitle', 'error');
       }
@@ -20284,7 +20342,7 @@
     // Update badge cleanly to "Per Kalimat"
     const aiCard = gemInp?.parentElement;
     const badge = aiCard?.querySelector('h3 span');
-    if (badge) badge.textContent = '3.5-Lite · Per Kalimat';
+    if (badge) { badge.textContent = getActiveGeminiModel().replace(/^gemini-/i, ''); badge.title = 'Model Gemini aktif (klik untuk reset ke gemini-3.5-flash-lite)'; badge.style.cursor = 'pointer'; badge.addEventListener('click', () => { setActiveGeminiModel(DEFAULT_GEMINI_MODEL); VEREN.core.showToast('Model dikunci ke gemini-3.5-flash-lite', 'info'); }); }
 
     ensureGeminiAuxUI();
     installWordTimelineZoomDrag();
@@ -21209,7 +21267,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.0.8';
+    VEREN.version = '2.0.9';
   }
 
   if (document.readyState === 'loading') {
