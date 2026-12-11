@@ -1302,10 +1302,12 @@
         <div id="previewViewport" class="flex-1 relative flex items-center justify-center overflow-auto preview-stage-bg p-4">
           <!-- Canvas Wrapper -->
           <div id="previewCanvasWrap" class="relative bg-white rounded-2xl shadow-lg border border-vborder overflow-hidden flex-shrink-0 transition-shadow">
-            <canvas id="previewCanvas" class="block w-full h-full"></canvas>
+            <!-- Hardware-Composited Video Stage Layer (Zero Black Screen on Windows WebView2 .MOV/.MP4) -->
+            <div id="previewVideoStage" class="absolute inset-0 overflow-hidden pointer-events-none" style="z-index: 1; background: #120E14; display: none;"></div>
+            <canvas id="previewCanvas" class="block w-full h-full relative" style="z-index: 2; touch-action: none;"></canvas>
 
             <!-- Empty State Overlay inside Preview Stage (Startup Bersih) -->
-            <div id="previewEmptyState" class="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-white via-vbg to-vblushsoft">
+            <div id="previewEmptyState" class="absolute inset-0 z-30 flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-white via-vbg to-vblushsoft">
               <div class="w-12 h-12 rounded-2xl bg-vblush text-vaccent flex items-center justify-center mb-3 shadow-sm">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
               </div>
@@ -1489,12 +1491,15 @@
           <div id="timelineScrollContainer" class="flex-1 overflow-x-auto overflow-y-auto relative bg-vbg">
             <div id="timelineInner" class="relative min-w-full min-h-full">
               <!-- Ruler -->
-              <div id="timelineRuler" class="h-6 sticky top-0 z-20 bg-white border-b border-vborder cursor-pointer select-none"></div>
+              <div id="timelineRuler" class="h-6 sticky top-0 z-20 bg-white border-b border-vborder cursor-ew-resize select-none" style="touch-action: none;"></div>
               <!-- Dynamic Track Lanes -->
               <div id="trackLanesWrap" class="relative"></div>
-              <!-- Playhead -->
+              <!-- Playhead (Directly Grabbable & Draggable Handle) -->
               <div id="timelinePlayhead" class="absolute top-0 bottom-0 w-0.5 bg-vaccent z-30 pointer-events-none" style="left: 0px;">
-                <div class="w-3 h-3 -ml-[5px] bg-vaccent rounded-b-sm shadow-sm"></div>
+                <div id="timelinePlayheadKnob" title="Geser kiri/kanan untuk scrub frame"
+                  class="pointer-events-auto cursor-ew-resize absolute top-0 -left-[9px] w-5 h-6 flex items-start justify-center" style="touch-action: none;">
+                  <div class="w-3.5 h-3.5 bg-vaccent hover:bg-vaccenthover rounded-b-md shadow-md border border-white/80"></div>
+                </div>
               </div>
               <!-- Magnetic Drop Line & Timecode Badge -->
               <div id="timelineDropLine" class="hidden absolute top-0 bottom-0 w-0 border-l-2 border-dashed border-vaccent z-40 pointer-events-none">
@@ -2039,8 +2044,9 @@
       const overlay = document.getElementById('coverageBoxOverlay');
       const isClean = !!VEREN.ui.isPlaying || !!VEREN.workspace.cleanPreview;
       if (overlay) {
+        const hasSubsOrStyle = VEREN.state.phrases.length > 0 || VEREN.ui.activeTab === 'style';
         const hasContent = VEREN.state.videoClips.length > 0 || (VEREN.state.overlayClips?.length || 0) > 0 || VEREN.state.phrases.length > 0;
-        const shouldShow = !!VEREN.workspace.showBox && hasContent && !isClean;
+        const shouldShow = !!VEREN.workspace.showBox && hasContent && hasSubsOrStyle && !isClean;
         overlay.classList.toggle('hidden', !shouldShow);
         const b = VEREN.state.coverageBox;
         overlay.style.left = (b.x * 100) + '%';
@@ -2204,6 +2210,8 @@
         pane.classList.toggle('hidden', !active);
         pane.classList.toggle('flex', active);
       });
+      VEREN.core.updateCoverageBoxVisibility();
+      VEREN.renderer?.renderFrame?.();
       VEREN.core.emit('tab:changed', tabName);
     };
 
@@ -2735,6 +2743,87 @@
     let activeVideoEl = null;
     let currentDuckGain = 1.0;
     let relinkTargetMediaId = null;
+    let videoDomDock = null;
+    let currentStagedVideoEl = null;
+
+    function getVideoDomDock() {
+      if (videoDomDock && videoDomDock.isConnected) return videoDomDock;
+      videoDomDock = document.getElementById('verenVideoDomDock');
+      if (!videoDomDock) {
+        videoDomDock = document.createElement('div');
+        videoDomDock.id = 'verenVideoDomDock';
+        // Kept inside viewport at tiny size & 0.4% opacity so Chromium/WebView2 NEVER suspends hardware video decoding!
+        videoDomDock.style.cssText = 'position:fixed;left:0;bottom:0;width:16px;height:16px;opacity:0.004;pointer-events:none;z-index:1;overflow:hidden;';
+        document.body.appendChild(videoDomDock);
+      }
+      return videoDomDock;
+    }
+
+    function mountVideoInDock(videoEl) {
+      if (!videoEl) return;
+      videoEl.playsInline = true;
+      try { videoEl.disableRemotePlayback = true; } catch (e) {}
+      const dock = getVideoDomDock();
+      if (videoEl.parentElement !== dock) {
+        videoEl.style.cssText = 'position:absolute;left:0;top:0;width:16px;height:16px;max-width:none;max-height:none;object-fit:fill;pointer-events:none;';
+        dock.appendChild(videoEl);
+      }
+    }
+
+    function clearHardwarePreviewStage() {
+      const stage = document.getElementById('previewVideoStage');
+      if (currentStagedVideoEl) {
+        const prev = currentStagedVideoEl;
+        currentStagedVideoEl = null;
+        if (prev.isConnected) mountVideoInDock(prev);
+      }
+      if (stage) {
+        while (stage.firstChild) {
+          mountVideoInDock(stage.firstChild);
+        }
+        stage.style.display = 'none';
+      }
+    }
+
+    function stageHardwarePreviewVideo(vidEl, dx, dy, drawW, drawH, cw, ch, filterStr) {
+      const stage = document.getElementById('previewVideoStage');
+      if (!stage || !vidEl) return false;
+      stage.style.display = 'block';
+
+      if (currentStagedVideoEl && currentStagedVideoEl !== vidEl) {
+        const oldVid = currentStagedVideoEl;
+        currentStagedVideoEl = null;
+        mountVideoInDock(oldVid);
+      }
+
+      if (vidEl.parentElement !== stage) {
+        const wasPlaying = !vidEl.paused;
+        stage.appendChild(vidEl);
+        if ((wasPlaying || VEREN.ui.isPlaying) && vidEl.paused) {
+          vidEl.play().catch(() => {});
+        }
+      }
+      currentStagedVideoEl = vidEl;
+
+      const leftPct = (dx / Math.max(1, cw)) * 100;
+      const topPct = (dy / Math.max(1, ch)) * 100;
+      const wPct = (drawW / Math.max(1, cw)) * 100;
+      const hPct = (drawH / Math.max(1, ch)) * 100;
+
+      const s = vidEl.style;
+      s.position = 'absolute';
+      s.maxWidth = 'none';
+      s.maxHeight = 'none';
+      s.objectFit = 'fill';
+      s.pointerEvents = 'none';
+      s.display = 'block';
+      s.left = leftPct.toFixed(4) + '%';
+      s.top = topPct.toFixed(4) + '%';
+      s.width = wPct.toFixed(4) + '%';
+      s.height = hPct.toFixed(4) + '%';
+      s.filter = filterStr || 'none';
+      return true;
+    }
 
     // Drag & Drop state
     let dragMode = null; // 'os-files' | 'media-bin'
@@ -2863,6 +2952,7 @@
       videoEl.preload = 'auto';
       videoEl.playsInline = true;
       videoEl.crossOrigin = 'anonymous';
+      mountVideoInDock(videoEl);
 
       await new Promise((resolve, reject) => {
         const onLoaded = () => { cleanup(); resolve(); };
@@ -3097,6 +3187,11 @@
           VEREN.state.mediaBin = VEREN.state.mediaBin.filter(m => m.id !== item.id);
           VEREN.state.videoClips = VEREN.state.videoClips.filter(c => c.mediaId !== item.id);
           VEREN.ui.selectedMediaIds.delete(item.id);
+          const oldPrimary = VEREN.runtime.mediaElements.get(item.id);
+          const oldStandby = VEREN.runtime.standbyMediaElements?.get(item.id);
+          if (oldPrimary === currentStagedVideoEl || oldStandby === currentStagedVideoEl) clearHardwarePreviewStage();
+          try { oldPrimary?.pause?.(); oldPrimary?.remove?.(); } catch (e) {}
+          try { oldStandby?.pause?.(); oldStandby?.remove?.(); } catch (e) {}
           VEREN.runtime.mediaElements.delete(item.id);
           VEREN.runtime.standbyMediaElements?.delete(item.id);
           VEREN.runtime.audioBuffers.delete(item.id);
@@ -3733,6 +3828,7 @@
           }`;
           el.style.left = left + 'px';
           el.style.width = width + 'px';
+          el.style.touchAction = 'none';
           el.style.background = `linear-gradient(135deg, ${media.color}22, ${media.color}12)`;
           el.dataset.clipId = clip.id;
 
@@ -3991,6 +4087,8 @@
 
     function startClipReorder(downEv, clip, clipEl, laneEl, pps) {
       if (downEv.button === 2) return;
+      downEv.preventDefault();
+      try { clipEl.setPointerCapture?.(downEv.pointerId); } catch (e) {}
       const startX = downEv.clientX;
       const startY = downEv.clientY;
       const origStart = Number(clip.timelineStart) || 0;
@@ -4079,8 +4177,10 @@
       }
 
       function onUp() {
+        try { clipEl.releasePointerCapture?.(downEv.pointerId); } catch (e) {}
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
 
         if (snapGuide) snapGuide.remove();
         if (timeBadge) timeBadge.remove();
@@ -4115,6 +4215,7 @@
 
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     }
 
     /* ==================== 7. FLUID OS & MEDIA BIN DRAG-DROP TO TIMELINE ==================== */
@@ -4254,11 +4355,12 @@
 
     function drawVideoFrame(ctx, cw, ch, time) {
       ctx.save();
-      ctx.fillStyle = '#120E14';
-      ctx.fillRect(0, 0, cw, ch);
-
+      const isPreviewDraw = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas');
       const active = getActiveClipAt(time);
       if (!active) {
+        if (isPreviewDraw) clearHardwarePreviewStage();
+        ctx.fillStyle = '#120E14';
+        ctx.fillRect(0, 0, cw, ch);
         ctx.restore();
         VEREN.overlay?.drawOverlayClips?.(ctx, cw, ch, time);
         return;
@@ -4267,14 +4369,14 @@
       const f = VEREN.state.framing;
       const col = VEREN.state.color;
       const hasBasicColorFilter = (col.brightness !== 100 || col.contrast !== 100 || col.saturation !== 100);
-      if (hasBasicColorFilter) {
-        ctx.filter = `brightness(${col.brightness}%) contrast(${col.contrast}%) saturate(${col.saturation}%)`;
-      }
+      const basicFilterStr = hasBasicColorFilter
+        ? `brightness(${col.brightness}%) contrast(${col.contrast}%) saturate(${col.saturation}%)`
+        : 'none';
 
-      const isPreviewDraw = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas');
       const vidEl = VEREN.runtime.mediaElements.get(active.clip.mediaId);
       const mediaMeta = VEREN.state.mediaBin.find(m => m.id === active.clip.mediaId);
       const isTrulyMissing = !vidEl || !!mediaMeta?.missing;
+      const isSampleClip = !!(VEREN.runtime.sampleMode || String(active.clip.mediaId || '').startsWith('sample_'));
 
       // Pick best ready deck (primary or standby if primary is mid-seek)
       let drawVid = vidEl;
@@ -4286,6 +4388,47 @@
       }
 
       const hasDecodedDims = !!(drawVid && drawVid.videoWidth > 0 && drawVid.videoHeight > 0);
+      const needsCanvasPixels = !isPreviewDraw
+        || VEREN.ui.activeTab === 'adjust'
+        || !!(VEREN.adjust?.hasActiveAdjust?.(active.clip))
+        || !!(VEREN.state.visualHook?.enabled && VEREN.state.visualHook?.behindSubject);
+
+      // FAST HARDWARE VIDEO STAGE PATH (zero black screen on Windows WebView2 .MOV/.MP4 + native 60fps!)
+      if (isPreviewDraw && !needsCanvasPixels && !isTrulyMissing && !isSampleClip && drawVid && hasDecodedDims) {
+        const vw = drawVid.videoWidth;
+        const vh = drawVid.videoHeight;
+        const baseScale = f.mode === 'contain'
+          ? Math.min(cw / vw, ch / vh)
+          : Math.max(cw / vw, ch / vh);
+        const clipZoomMul = Number(active.clip.punchScale) || 1.0;
+        const finalScale = baseScale * (f.scale / 100) * clipZoomMul;
+        const drawW = vw * finalScale;
+        const drawH = vh * finalScale;
+        const dx = (cw - drawW) / 2 + (f.panX / 100) * cw;
+        const dy = (ch - drawH) / 2 + (f.panY / 100) * ch;
+
+        stageHardwarePreviewVideo(drawVid, dx, dy, drawW, drawH, cw, ch, basicFilterStr);
+        // Leave previewCanvas transparent so hardware-composited <video> shines directly underneath!
+        if (col.vignette > 0) {
+          const strength = (col.vignette / 100) * 0.78;
+          const vGrad = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.28, cw / 2, ch / 2, Math.max(cw, ch) * 0.72);
+          vGrad.addColorStop(0, 'rgba(0,0,0,0)');
+          vGrad.addColorStop(1, `rgba(10,5,12,${strength.toFixed(3)})`);
+          ctx.fillStyle = vGrad;
+          ctx.fillRect(0, 0, cw, ch);
+        }
+        ctx.restore();
+        VEREN.overlay?.drawOverlayClips?.(ctx, cw, ch, time);
+        return;
+      }
+
+      if (isPreviewDraw) clearHardwarePreviewStage();
+      ctx.fillStyle = '#120E14';
+      ctx.fillRect(0, 0, cw, ch);
+      if (hasBasicColorFilter) {
+        ctx.filter = basicFilterStr;
+      }
+
       if (drawVid && drawVid.readyState >= 2 && hasDecodedDims && (!isPreviewDraw || !drawVid.seeking)) {
         const vw = drawVid.videoWidth;
         const vh = drawVid.videoHeight;
@@ -4302,7 +4445,7 @@
           ctx.drawImage(drawVid, dx, dy, drawW, drawH);
         } catch (e) {}
 
-        // Safe hold-frame capture DIRECTLY from drawVid (never readback ctx.canvas on GPU!) only near cuts or when paused
+        // Safe hold-frame capture directly from drawVid
         if (isPreviewDraw) {
           const clipEndT = active.clip.timelineStart + Math.max(0, active.clip.srcEnd - active.clip.srcStart);
           const nearCut = (clipEndT - time) < 0.28;
@@ -4312,7 +4455,7 @@
             if (hc.width !== cw || hc.height !== ch) { hc.width = cw; hc.height = ch; }
             const hctx = hc.getContext('2d');
             hctx.save();
-            hctx.filter = hasBasicColorFilter ? ctx.filter : 'none';
+            hctx.filter = hasBasicColorFilter ? basicFilterStr : 'none';
             hctx.fillStyle = '#120E14';
             hctx.fillRect(0, 0, cw, ch);
             try { hctx.drawImage(drawVid, dx, dy, drawW, drawH); } catch (e) {}
@@ -4321,7 +4464,6 @@
           }
         }
       } else if (!isTrulyMissing && drawVid && drawVid.readyState >= 2 && !hasDecodedDims) {
-        // Audio loaded, but video codec (e.g. iPhone HEVC 10-bit .MOV) cannot be decoded by WebView2
         ctx.filter = 'none';
         ctx.fillStyle = '#1C1620';
         ctx.fillRect(0, 0, cw, ch);
@@ -4333,7 +4475,6 @@
         ctx.font = `500 ${Math.max(10, Math.round(cw * 0.025))}px "Work Sans", sans-serif`;
         ctx.fillText('Konversi video ke MP4 (H.264) agar preview tampil', cw / 2, ch * 0.53);
       } else if (!isTrulyMissing && isPreviewDraw && VEREN.runtime._hasLastFrame && VEREN.runtime._lastFrameCanvas) {
-        // Hold last valid frame seamlessly for 1-2 frames while decoder settles across jump-cut
         ctx.filter = 'none';
         try { ctx.drawImage(VEREN.runtime._lastFrameCanvas, 0, 0, cw, ch); } catch (e) {}
       } else if (!isTrulyMissing && drawVid && drawVid.readyState >= 1 && hasDecodedDims) {
@@ -4347,7 +4488,7 @@
         const dx = (cw - drawW) / 2 + (f.panX / 100) * cw;
         const dy = (ch - drawH) / 2 + (f.panY / 100) * ch;
         try { ctx.drawImage(drawVid, dx, dy, drawW, drawH); } catch (e) {}
-      } else if (VEREN.runtime.sampleMode || active.clip.mediaId.startsWith('sample_')) {
+      } else if (isSampleClip) {
         const clipZoomMul = Number(active.clip.punchScale) || 1.0;
         if (Math.abs(clipZoomMul - 1.0) > 0.005) {
           ctx.save();
@@ -4413,6 +4554,7 @@
         standby.playsInline = true;
         standby.muted = true;
         standby.crossOrigin = 'anonymous';
+        mountVideoInDock(standby);
         VEREN.runtime.standbyMediaElements.set(mediaId, standby);
       }
       return standby;
@@ -4919,24 +5061,64 @@
       });
       document.getElementById('btnToolRippleClose')?.addEventListener('click', rippleCloseGaps);
 
-      // Ruler Scrubbing
-      const ruler = document.getElementById('timelineRuler');
-      ruler?.addEventListener('pointerdown', (e) => {
+      // Unified Smooth Drag-Scrubbing for BOTH Ruler & Playhead Pin (pointer-captured, RAF-coalesced, edge auto-scroll)
+      function startTimelineScrub(downEv) {
+        if (downEv.button === 2) return;
+        downEv.preventDefault();
+        downEv.stopPropagation();
         const scroller = document.getElementById('timelineScrollContainer');
-        const scrub = (ev) => {
+        if (!scroller) return;
+        const capTarget = downEv.currentTarget;
+        try { capTarget?.setPointerCapture?.(downEv.pointerId); } catch (err) {}
+
+        let pendingClientX = downEv.clientX;
+        let scrubRaf = 0;
+
+        const applyScrubAt = (clientX) => {
           const rect = scroller.getBoundingClientRect();
-          const x = Math.max(0, (ev.clientX - rect.left) + scroller.scrollLeft);
+          // Smooth horizontal auto-scroll if dragging near left/right edges
+          const edgePad = 36;
+          if (clientX > rect.right - edgePad) {
+            scroller.scrollLeft += Math.min(28, (clientX - (rect.right - edgePad)) * 0.65);
+          } else if (clientX < rect.left + edgePad && scroller.scrollLeft > 0) {
+            scroller.scrollLeft = Math.max(0, scroller.scrollLeft - Math.min(28, ((rect.left + edgePad) - clientX) * 0.65));
+          }
+          const x = Math.max(0, (clientX - rect.left) + scroller.scrollLeft);
           seekTo(x / getActivePps());
         };
-        scrub(e);
-        const onMove = (ev) => scrub(ev);
+
+        applyScrubAt(downEv.clientX);
+
+        const onMove = (ev) => {
+          ev.preventDefault();
+          pendingClientX = ev.clientX;
+          if (!scrubRaf) {
+            scrubRaf = requestAnimationFrame(() => {
+              scrubRaf = 0;
+              applyScrubAt(pendingClientX);
+            });
+          }
+        };
+
         const onUp = () => {
+          if (scrubRaf) {
+            cancelAnimationFrame(scrubRaf);
+            scrubRaf = 0;
+            applyScrubAt(pendingClientX);
+          }
+          try { capTarget?.releasePointerCapture?.(downEv.pointerId); } catch (err) {}
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
         };
-        window.addEventListener('pointermove', onMove);
+
+        window.addEventListener('pointermove', onMove, { passive: false });
         window.addEventListener('pointerup', onUp);
-      });
+        window.addEventListener('pointercancel', onUp);
+      }
+
+      document.getElementById('timelineRuler')?.addEventListener('pointerdown', startTimelineScrub);
+      document.getElementById('timelinePlayheadKnob')?.addEventListener('pointerdown', startTimelineScrub);
 
       // Framing Controls
       document.getElementById('fitModeCover')?.addEventListener('click', () => {
@@ -4996,6 +5178,7 @@
       importBgmFile,
       renderMediaBin,
       loadSampleProject,
+      mountVideoInDock,
       getAudioContext
     };
 
@@ -5008,7 +5191,9 @@
       getActiveClipAt,
       getPixelsPerSecond: getActivePps,
       computePixelsPerSecond: getPixelsPerSecond,
+      clearHardwareStage: clearHardwarePreviewStage,
       resetRuntimePointers: () => {
+        clearHardwarePreviewStage();
         activeVideoEl = null;
         lastSyncedClipId = null;
         lastPrecuedKey = '';
@@ -15360,6 +15545,7 @@
       el.playsInline = true;
       el.crossOrigin = 'anonymous';
       el.muted = ovlClip.muted !== false;
+      VEREN.media?.mountVideoInDock?.(el);
       map.set(ovlClip.id, el);
     }
     return el;
@@ -17010,7 +17196,7 @@
 
     return {
       format: 'veren_project_v1',
-      version: VEREN.version || '2.3.2',
+      version: VEREN.version || '2.3.3',
       savedAt: new Date().toISOString(),
       projectName: s.projectName || 'Untitled Project',
       aspectRatio: s.aspectRatio || '9:16',
@@ -18122,7 +18308,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.3.2';
+  const CURRENT_VER = '2.3.3';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -18427,6 +18613,7 @@
     videoEl.preload = 'auto';
     videoEl.playsInline = true;
     videoEl.crossOrigin = 'anonymous';
+    VEREN.media?.mountVideoInDock?.(videoEl);
 
     await new Promise((resolve) => {
       const finish = () => {
@@ -20178,7 +20365,10 @@
           if (Math.abs(py) <= 2) { py = 0; snapY = true; }
           orig.obj.panX = px;
           orig.obj.panY = py;
-          VEREN.core.syncControlsFromState();
+          const rX = document.getElementById('rngPanX'); const vX = document.getElementById('valPanX');
+          const rY = document.getElementById('rngPanY'); const vY = document.getElementById('valPanY');
+          if (rX) rX.value = px; if (vX) vX.textContent = px + '%';
+          if (rY) rY.value = py; if (vY) vY.textContent = py + '%';
         } else if (hit.type === 'hook') {
           let nyPct = clamp(Math.round(orig.y + dny * 100), 12, 82);
           if (Math.abs(nyPct - 50) <= 2) { nyPct = 50; snapY = true; }
@@ -20415,27 +20605,60 @@
     const lanesWrap = document.getElementById('trackLanesWrap');
     if (!scroller || !lanesWrap) return;
 
-    // 1. Click / drag ANY empty area in timeline lanes to move Playhead
+    // 1. Click & drag ANY empty area or Audio waveform in timeline lanes to scrub Playhead smoothly
     scroller.addEventListener('pointerdown', (e) => {
       if (e.button === 2) return;
-      // Ignore clicks on ruler (handled by fase-2), clips, blocks, buttons, trim handles
-      if (e.target.closest('#timelineRuler, .clip-block, button, input, [data-clip-id], .track-row-sub > div, .track-row-text > div, .track-row-overlay > div, .track-row-hook > div, .track-row-audio > div')) {
+      // Ignore clicks on ruler/playhead knob (handled by fase-2), clips, blocks, buttons, trim handles, silence cut blocks
+      if (e.target.closest('#timelineRuler, #timelinePlayheadKnob, .clip-block, button, input, [data-clip-id], .track-row-sub > div, .track-row-text > div, .track-row-overlay > div, .track-row-hook > div, .track-row-audio > div, .track-row-sfx > div')) {
         return;
       }
-      const scrub = (ev) => {
+      e.preventDefault();
+      try { scroller.setPointerCapture?.(e.pointerId); } catch (err) {}
+
+      let pendingX = e.clientX;
+      let scrubRaf = 0;
+
+      const applyScrub = (clientX) => {
         const rect = scroller.getBoundingClientRect();
-        const x = Math.max(0, (ev.clientX - rect.left) + scroller.scrollLeft);
+        const edgePad = 36;
+        if (clientX > rect.right - edgePad) {
+          scroller.scrollLeft += Math.min(28, (clientX - (rect.right - edgePad)) * 0.65);
+        } else if (clientX < rect.left + edgePad && scroller.scrollLeft > 0) {
+          scroller.scrollLeft = Math.max(0, scroller.scrollLeft - Math.min(28, ((rect.left + edgePad) - clientX) * 0.65));
+        }
+        const x = Math.max(0, (clientX - rect.left) + scroller.scrollLeft);
         const pps = VEREN.timeline?.getPixelsPerSecond?.() || 40;
         VEREN.timeline?.seekTo?.(x / pps);
       };
-      scrub(e);
-      const onMove = (ev) => scrub(ev);
+
+      applyScrub(e.clientX);
+
+      const onMove = (ev) => {
+        ev.preventDefault();
+        pendingX = ev.clientX;
+        if (!scrubRaf) {
+          scrubRaf = requestAnimationFrame(() => {
+            scrubRaf = 0;
+            applyScrub(pendingX);
+          });
+        }
+      };
+
       const onUp = () => {
+        if (scrubRaf) {
+          cancelAnimationFrame(scrubRaf);
+          scrubRaf = 0;
+          applyScrub(pendingX);
+        }
+        try { scroller.releasePointerCapture?.(e.pointerId); } catch (err) {}
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
       };
-      window.addEventListener('pointermove', onMove);
+
+      window.addEventListener('pointermove', onMove, { passive: false });
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
 
     // 2. Right-click context menu on timeline items
@@ -22735,7 +22958,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.3.2';
+    VEREN.version = '2.3.3';
   }
 
   if (document.readyState === 'loading') {
@@ -24358,7 +24581,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.3.2',
+      version: VEREN.version || '2.3.3',
       score,
       grade,
       auditDurationMs,
@@ -24614,6 +24837,7 @@
       const src = v.src || '';
       v.removeAttribute('src');
       v.load?.();
+      v.remove?.();
       if (src.startsWith('blob:')) URL.revokeObjectURL(src);
     } catch (e) {}
   }

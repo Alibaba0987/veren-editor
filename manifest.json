@@ -1,5 +1,5 @@
 {
-  "version": "2.3.2",
+  "version": "2.3.3",
   "entry": "index.html",
-  "notes": "Hotfix kritis v2.3.2: perbaiki preview putih saat playback (hapus GPU self-readback _lastFrameCanvas, fix ReferenceError options di template Crisp Punch Pop, lindungi WebGL context-lost & isolasi try/catch per layer), sinkronkan total timeline & playhead (hentikan re-seek loop video besar .MOV & satukan PPS), serta New Project 100% bersih langsung tanpa sisa layer atau hang IndexedDB."
+  "notes": "Fix preview playback hitam polos & drag scrubbing frame: aktifkan Hardware Video Stage + DOM Media Dock agar WebView2 selalu menampilkan gambar .MOV/.MP4 mulus 60 FPS, tambah pegangan Playhead langsung bisa di-drag, perbaiki drag scrub ruler/waveform/klip dengan pointer capture & edge auto-scroll, serta rapikan Text Coverage Box agar tidak menghalangi drag frame di preview."
 }
