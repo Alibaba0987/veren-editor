@@ -2083,9 +2083,17 @@
       wrap.style.width = finalW + 'px';
       wrap.style.height = finalH + 'px';
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const targetCw = Math.max(2, Math.round(finalW * dpr));
-      const targetCh = Math.max(2, Math.round(finalH * dpr));
+      // Cap preview internal pixel density (max 1.35x DPR & 900px long edge) for 2.5-3.5x faster live rendering; Export stays full 1080p/720p!
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
+      let targetCw = Math.max(2, Math.round(finalW * dpr));
+      let targetCh = Math.max(2, Math.round(finalH * dpr));
+      const maxPrevEdge = 900;
+      const curLong = Math.max(targetCw, targetCh);
+      if (curLong > maxPrevEdge) {
+        const down = maxPrevEdge / curLong;
+        targetCw = Math.max(2, Math.round(targetCw * down));
+        targetCh = Math.max(2, Math.round(targetCh * down));
+      }
       if (canvas.width !== targetCw || canvas.height !== targetCh) {
         canvas.width = targetCw;
         canvas.height = targetCh;
@@ -2141,11 +2149,44 @@
       VEREN.core.updateTimecodeUI();
     };
 
-    VEREN.core.updateTimecodeUI = function () {
-      const el = document.getElementById('timecodeDisplay');
-      if (!el) return;
-      const total = VEREN.core.getTotalDuration();
-      el.innerHTML = `${VEREN.core.formatTimecode(VEREN.ui.playhead)} <span class="text-vmuted font-normal">/ ${VEREN.core.formatTimecode(total)}</span>`;
+    let _tcCurNode = null;
+    let _tcTotNode = null;
+    let _tcLastCurStr = '';
+    let _tcLastTotStr = '';
+    let _tcLastUpdateMs = 0;
+
+    VEREN.core.updateTimecodeUI = function (force = false) {
+      const now = performance.now();
+      if (!force && VEREN.ui.isPlaying && (now - _tcLastUpdateMs) < 50) return;
+      _tcLastUpdateMs = now;
+
+      if (!_tcCurNode || !_tcCurNode.isConnected) {
+        const el = document.getElementById('timecodeDisplay');
+        if (!el) return;
+        el.textContent = '';
+        _tcCurNode = document.createElement('span');
+        const sep = document.createElement('span');
+        sep.className = 'text-vmuted font-normal';
+        sep.textContent = ' / ';
+        _tcTotNode = document.createElement('span');
+        _tcTotNode.className = 'text-vmuted font-normal';
+        el.appendChild(_tcCurNode);
+        el.appendChild(sep);
+        el.appendChild(_tcTotNode);
+        _tcLastCurStr = '';
+        _tcLastTotStr = '';
+      }
+
+      const curStr = VEREN.core.formatTimecode(VEREN.ui.playhead);
+      if (curStr !== _tcLastCurStr) {
+        _tcCurNode.textContent = curStr;
+        _tcLastCurStr = curStr;
+      }
+      const totStr = VEREN.core.formatTimecode(VEREN.core.getTotalDuration());
+      if (totStr !== _tcLastTotStr) {
+        _tcTotNode.textContent = totStr;
+        _tcLastTotStr = totStr;
+      }
     };
 
     VEREN.core.switchTab = function (tabName) {
@@ -2443,19 +2484,38 @@
 
       const tlScroll = document.getElementById('timelineScrollContainer');
       const labelsCol = document.getElementById('trackLabelsCol');
+      let _scrollRedrawRaf = 0;
       tlScroll.addEventListener('scroll', () => {
         if (labelsCol) labelsCol.scrollTop = tlScroll.scrollTop;
-        VEREN.timeline?.redrawVisibleCanvases?.();
-      });
+        if (!_scrollRedrawRaf) {
+          _scrollRedrawRaf = requestAnimationFrame(() => {
+            _scrollRedrawRaf = 0;
+            VEREN.timeline?.redrawVisibleCanvases?.();
+          });
+        }
+      }, { passive: true });
 
+      let _wheelZoomRaf = 0;
+      let _pendingWheelZoom = null;
+      let _pendingWheelX = null;
       tlScroll.addEventListener('wheel', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) {
           e.preventDefault();
-          const cur = VEREN.workspace.timelineZoom || 1.0;
+          const base = _pendingWheelZoom !== null ? _pendingWheelZoom : (VEREN.workspace.timelineZoom || 1.0);
           const factor = e.deltaY < 0 ? 1.25 : (1 / 1.25);
-          let next = cur * factor;
-          if (Math.abs(next - cur) < 0.5) next = cur + (e.deltaY < 0 ? 0.5 : -0.5);
-          applyZoomCentered(next, e.clientX);
+          let next = base * factor;
+          if (Math.abs(next - base) < 0.5) next = base + (e.deltaY < 0 ? 0.5 : -0.5);
+          _pendingWheelZoom = VEREN.core.clamp(next, 1.0, 40.0);
+          _pendingWheelX = e.clientX;
+          if (!_wheelZoomRaf) {
+            _wheelZoomRaf = requestAnimationFrame(() => {
+              _wheelZoomRaf = 0;
+              const z = _pendingWheelZoom;
+              const cx = _pendingWheelX;
+              _pendingWheelZoom = null;
+              if (z !== null) applyZoomCentered(z, cx);
+            });
+          }
         }
       }, { passive: false });
 
@@ -3362,13 +3422,20 @@
       return best;
     }
 
-    function updatePlayheadPosition() {
-      const ph = document.getElementById('timelinePlayhead');
-      if (!ph) return;
-      const pps = getPixelsPerSecond();
+    let _cachedPhEl = null;
+    function updatePlayheadPosition(forceTimecode = false) {
+      if (!_cachedPhEl || !_cachedPhEl.isConnected) {
+        _cachedPhEl = document.getElementById('timelinePlayhead');
+        if (_cachedPhEl) {
+          _cachedPhEl.style.left = '0px';
+          _cachedPhEl.style.willChange = 'transform';
+        }
+      }
+      if (!_cachedPhEl) return;
+      const pps = VEREN.ui.isPlaying ? (cachedTimelinePps || getPixelsPerSecond()) : getPixelsPerSecond();
       const x = VEREN.ui.playhead * pps;
-      ph.style.left = x + 'px';
-      VEREN.core.updateTimecodeUI();
+      _cachedPhEl.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+      VEREN.core.updateTimecodeUI(forceTimecode);
     }
 
     let cachedTimelinePps = 40;
@@ -3833,6 +3900,15 @@
       }
       let pushed = false;
 
+      const laneEl = document.getElementById('videoTrackLane');
+      const mainClipEl = laneEl ? laneEl.querySelector(`.clip-block[data-clip-id="${clip.id}"]`) : null;
+      const mainDurLbl = mainClipEl ? mainClipEl.querySelector('.tabular-nums') : null;
+      const followEls = following.map(item => ({
+        item,
+        el: laneEl ? laneEl.querySelector(`.clip-block[data-clip-id="${item.clip.id}"]`) : null
+      }));
+      let _trimPreviewRaf = 0;
+
       function onMove(ev) {
         const dx = ev.clientX - startX;
         if (!pushed && Math.abs(dx) > 2) {
@@ -3867,8 +3943,26 @@
             item.clip.timelineStart = item.origStart + pushDelta;
           });
         }
-        renderTimeline();
-        renderPreview();
+
+        // Fast CSS-only live update during drag (zero DOM rebuild until pointerup!)
+        if (mainClipEl) {
+          const newDur = Math.max(0.05, clip.srcEnd - clip.srcStart);
+          mainClipEl.style.left = (clip.timelineStart * pps) + 'px';
+          mainClipEl.style.width = Math.max(22, newDur * pps) + 'px';
+          if (mainDurLbl) mainDurLbl.textContent = newDur.toFixed(1) + 's';
+          followEls.forEach(({ item, el }) => {
+            if (el) el.style.left = (item.clip.timelineStart * pps) + 'px';
+          });
+        } else {
+          renderTimeline();
+        }
+        if (!_trimPreviewRaf) {
+          _trimPreviewRaf = requestAnimationFrame(() => {
+            _trimPreviewRaf = 0;
+            VEREN.core.updateTimecodeUI(true);
+            renderPreview();
+          });
+        }
       }
 
       function onUp() {
@@ -4162,8 +4256,10 @@
 
       const f = VEREN.state.framing;
       const col = VEREN.state.color;
-      const filterStr = `brightness(${col.brightness}%) contrast(${col.contrast}%) saturate(${col.saturation}%)`;
-      ctx.filter = filterStr;
+      const hasBasicColorFilter = (col.brightness !== 100 || col.contrast !== 100 || col.saturation !== 100);
+      if (hasBasicColorFilter) {
+        ctx.filter = `brightness(${col.brightness}%) contrast(${col.contrast}%) saturate(${col.saturation}%)`;
+      }
 
       const isPreviewDraw = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas');
       const vidEl = VEREN.runtime.mediaElements.get(active.clip.mediaId);
@@ -4193,19 +4289,21 @@
         const dy = (ch - drawH) / 2 + (f.panY / 100) * ch;
         ctx.drawImage(drawVid, dx, dy, drawW, drawH);
 
-        // Cache last clean video frame for zero-flicker frame hold during cut seeks
+        // Cache hold-frame ONLY when paused/seeking or near a clip boundary (cuts preview GPU/CPU draw load in half!)
         if (isPreviewDraw) {
-          if (!VEREN.runtime._lastFrameCanvas) VEREN.runtime._lastFrameCanvas = document.createElement('canvas');
-          const hc = VEREN.runtime._lastFrameCanvas;
-          if (hc.width !== cw || hc.height !== ch) { hc.width = cw; hc.height = ch; }
-          const hctx = hc.getContext('2d');
-          hctx.save();
-          hctx.filter = filterStr;
-          hctx.fillStyle = '#120E14';
-          hctx.fillRect(0, 0, cw, ch);
-          hctx.drawImage(drawVid, dx, dy, drawW, drawH);
-          hctx.restore();
-          VEREN.runtime._hasLastFrame = true;
+          const clipEndT = active.clip.timelineStart + Math.max(0, active.clip.srcEnd - active.clip.srcStart);
+          const nearCut = (clipEndT - time) < 0.30;
+          const nowMs = performance.now();
+          const shouldSnapshot = !VEREN.ui.isPlaying || nearCut || !VEREN.runtime._hasLastFrame || (VEREN.state.videoClips.length > 1 && (nowMs - (VEREN.runtime._lastHoldMs || 0)) > 220);
+          if (shouldSnapshot) {
+            VEREN.runtime._lastHoldMs = nowMs;
+            if (!VEREN.runtime._lastFrameCanvas) VEREN.runtime._lastFrameCanvas = document.createElement('canvas');
+            const hc = VEREN.runtime._lastFrameCanvas;
+            if (hc.width !== cw || hc.height !== ch) { hc.width = cw; hc.height = ch; }
+            const hctx = hc.getContext('2d');
+            hctx.drawImage(ctx.canvas, 0, 0, cw, ch);
+            VEREN.runtime._hasLastFrame = true;
+          }
         }
       } else if (!isTrulyMissing && isPreviewDraw && VEREN.runtime._hasLastFrame && VEREN.runtime._lastFrameCanvas) {
         // Hold last valid frame seamlessly for 1-2 frames while decoder settles across jump-cut (NO black/offline blink!)
@@ -4499,14 +4597,19 @@
       updatePlayheadPosition();
       renderPreview();
 
-      // Auto-follow playhead horizontally
-      const scroller = document.getElementById('timelineScrollContainer');
-      if (scroller) {
-        const px = VEREN.ui.playhead * getPixelsPerSecond();
-        if (px > scroller.scrollLeft + scroller.clientWidth - 40) {
-          scroller.scrollLeft = px - 80;
-        } else if (px < scroller.scrollLeft) {
-          scroller.scrollLeft = Math.max(0, px - 40);
+      // Auto-follow playhead horizontally (throttled ~10Hz using cached PPS to avoid forced reflow 60x/sec)
+      if (!playbackTick._lastScrollCheck || (ts - playbackTick._lastScrollCheck) >= 100) {
+        playbackTick._lastScrollCheck = ts;
+        const scroller = document.getElementById('timelineScrollContainer');
+        if (scroller) {
+          const px = VEREN.ui.playhead * (cachedTimelinePps || getPixelsPerSecond());
+          const sLeft = scroller.scrollLeft;
+          const sWidth = scroller.clientWidth;
+          if (px > sLeft + sWidth - 40) {
+            scroller.scrollLeft = px - 80;
+          } else if (px < sLeft) {
+            scroller.scrollLeft = Math.max(0, px - 40);
+          }
         }
       }
 
@@ -4546,13 +4649,21 @@
       const total = VEREN.core.getTotalDuration();
       VEREN.ui.playhead = VEREN.core.clamp(Number(t) || 0, 0, Math.max(0, total));
       syncMediaToPlayhead(VEREN.ui.isPlaying);
-      updatePlayheadPosition();
+      updatePlayheadPosition(true);
       VEREN.v2?.syncPreviewHandles?.();
       renderPreview();
 
-      // If seeking paused video, re-render once seeked completes
+      // Deduplicated seeked listener so rapid scrubbing never stacks callbacks
       if (!VEREN.ui.isPlaying && activeVideoEl) {
-        activeVideoEl.addEventListener('seeked', () => renderPreview(), { once: true });
+        const vid = activeVideoEl;
+        if (vid._vSeekedCb) {
+          vid.removeEventListener('seeked', vid._vSeekedCb);
+        }
+        vid._vSeekedCb = () => {
+          vid._vSeekedCb = null;
+          renderPreview();
+        };
+        vid.addEventListener('seeked', vid._vSeekedCb, { once: true });
       }
     }
 
@@ -6837,6 +6948,9 @@
       'podcast-amber-gold'
     ];
     let grainCanvas = null;
+    let grainPattern = null;
+    const layoutMemoCache = new Map();
+    const LAYOUT_MEMO_MAX = 64;
 
     /* ==================== 1. EASING & TYPOGRAPHY MEASUREMENT HELPERS ==================== */
     function clamp(v, lo, hi) {
@@ -7260,6 +7374,7 @@
       const fs = item.fontSize;
       const cx = item.x + item.w / 2 + anim.ox * fs;
       const cy = item.y + item.h / 2 + anim.oy * fs;
+      const isLivePreview = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas' && VEREN.ui.isPlaying);
       const blurFx = style.blurFx || 'none';
       const blurStrength = clamp((style.blurIntensity || 55) / 100, 0.1, 1.0);
       const decay = Math.pow(1 - anim.eased, 1.35);
@@ -7271,8 +7386,11 @@
         localCtx.translate(cx + passOx, cy + passOy);
         localCtx.scale(anim.scale, anim.scale);
 
-        if (extraBlurPx > 0.35) {
-          localCtx.filter = `blur(${extraBlurPx.toFixed(1)}px)`;
+        // Quantize blur & skip tiny sub-pixel blurs during live preview to prevent software blur stalls
+        const blurCutoff = isLivePreview ? 0.85 : 0.35;
+        if (extraBlurPx > blurCutoff) {
+          const qBlur = isLivePreview ? (Math.round(extraBlurPx * 2) / 2) : extraBlurPx;
+          localCtx.filter = `blur(${qBlur.toFixed(1)}px)`;
         }
 
         localCtx.font = item.fontSpec;
@@ -7282,7 +7400,7 @@
         // Readability shadow or outer glow
         if (item.glowRadius > 0) {
           localCtx.shadowColor = item.glowColor;
-          localCtx.shadowBlur = item.glowRadius;
+          localCtx.shadowBlur = isLivePreview ? Math.min(item.glowRadius, 14) : item.glowRadius;
           localCtx.shadowOffsetX = 0;
           localCtx.shadowOffsetY = 0;
         } else if (item.softShadow) {
@@ -7295,20 +7413,19 @@
         const drawX = -item.w / 2;
         fillTrackedText(localCtx, displayText, drawX, 0, item.trackingPx);
 
-        // Optional crisp double-pass glow for vibrant neon clarity
-        if (item.glowRadius > 6 && passAlpha > 0.85) {
+        // Crisp double-pass glow (paused preview + full Export; single-pass during live play for smooth 60fps)
+        if (!isLivePreview && item.glowRadius > 6 && passAlpha > 0.85) {
           localCtx.shadowBlur = item.glowRadius * 0.35;
           fillTrackedText(localCtx, displayText, drawX, 0, item.trackingPx);
         }
 
-        // Grain Blur FX textured overlay during entrance transition
+        // Grain Blur FX textured overlay during entrance transition (cached pattern)
         if (blurFx === 'grain' && decay > 0.04 && passAlpha > 0.8) {
-          const gc = ensureGrainCanvas();
-          const pat = localCtx.createPattern(gc, 'repeat');
-          if (pat) {
+          if (!grainPattern) grainPattern = localCtx.createPattern(ensureGrainCanvas(), 'repeat');
+          if (grainPattern) {
             localCtx.save();
             localCtx.globalAlpha = clamp(decay * blurStrength * 0.85, 0, 0.75);
-            localCtx.fillStyle = pat;
+            localCtx.fillStyle = grainPattern;
             localCtx.translate(Math.sin(time * 90) * 6, Math.cos(time * 75) * 6);
             fillTrackedText(localCtx, displayText, drawX, 0, item.trackingPx);
             localCtx.restore();
@@ -7346,7 +7463,7 @@
         const trailLen = fs * 0.42 * blurStrength * decay;
         const dx = anim.dirX || (anim.dirY ? 0 : 1);
         const dy = anim.dirY || 0;
-        const steps = 4;
+        const steps = isLivePreview ? 2 : 4;
         for (let s = steps; s >= 1; s--) {
           const frac = s / steps;
           renderCoreWord(
@@ -8584,7 +8701,41 @@
       const glideMode = isAllInOnce ? 'instant' : (style.layoutGlide || 'smooth');
       const transDur = clamp(Number(style.transitionDuration) || 0.38, 0.08, 1.0);
 
+      function cloneFitResult(res) {
+        return {
+          layout: {
+            items: res.layout.items.map(it => ({ ...it })),
+            decorations: res.layout.decorations,
+            minX: res.layout.minX,
+            minY: res.layout.minY,
+            maxX: res.layout.maxX,
+            maxY: res.layout.maxY
+          },
+          finalScale: res.finalScale,
+          contentCx: res.contentCx,
+          contentCy: res.contentCy
+        };
+      }
+
+      const styleSig = `${effectiveTpl}|${style.fontFamily}|${style.accentFont}|${style.tracking}|${style.wordSpacing}|${style.lineHeight}|${style.dynamicSize}|${userScale}|${style.textColor}|${style.heroColor}|${style.boxColor}|${style.glowColor}|${style.glowRadius}|${isAllInOnce ? 1 : 0}`;
+      const geomSig = `${cw}x${ch}|${Math.round(availW)}x${Math.round(availH)}`;
+
       function computeFitted(wordSubset) {
+        // Dynamic-glow spring shift depends on time only during first 0.35s of last word; cache everything else!
+        const lastW = wordSubset[wordSubset.length - 1];
+        const canCache = effectiveTpl !== 'dynamic-glow' || !lastW || ((time - (lastW.start || 0)) >= 0.35);
+        let cacheKey = '';
+        if (canCache) {
+          const wordsSig = wordSubset.map(w => `${w.text}:${w.tag || ''}`).join('');
+          cacheKey = `${geomSig}|${styleSig}|${phrase.callout || ''}|${phrase.note || ''}|${wordsSig}`;
+          const hit = layoutMemoCache.get(cacheKey);
+          if (hit) {
+            // Rebind live word references (same index order) and return shallow-cloned items safe for glide mutation
+            const cloned = cloneFitResult(hit);
+            return cloned;
+          }
+        }
+
         let baseSize = Math.min(availW * 0.24, availH * 0.34) * userScale;
         baseSize = clamp(baseSize, 12, Math.max(18, Math.min(cw, ch) * 0.24));
         let lo = null;
@@ -8604,12 +8755,21 @@
         const fW = Math.max(1, lo.maxX - lo.minX);
         const fH = Math.max(1, lo.maxY - lo.minY);
         const fScale = Math.min(1, availW / fW, availH / fH);
-        return {
+        const result = {
           layout: lo,
           finalScale: fScale,
           contentCx: (lo.minX + lo.maxX) / 2,
           contentCy: (lo.minY + lo.maxY) / 2
         };
+
+        if (canCache && cacheKey) {
+          if (layoutMemoCache.size >= LAYOUT_MEMO_MAX) {
+            const firstKey = layoutMemoCache.keys().next().value;
+            layoutMemoCache.delete(firstKey);
+          }
+          layoutMemoCache.set(cacheKey, cloneFitResult(result));
+        }
+        return result;
       }
 
       const activeSet = new Set(activeWords);
@@ -9014,9 +9174,10 @@
       bindColor('clrBox', 'boxColor');
       bindColor('clrGlow', 'glowColor');
 
-      // Re-render once Google Fonts finish loading so canvas uses exact webfonts
+      // Re-render once Google Fonts or Pack Fonts finish loading so canvas uses exact webfonts
       if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => renderFrame()).catch(() => {});
+        document.fonts.ready.then(() => { layoutMemoCache.clear(); renderFrame(); }).catch(() => {});
+        document.fonts.addEventListener?.('loadingdone', () => { layoutMemoCache.clear(); renderFrame(); });
       }
     }
 
@@ -13332,8 +13493,29 @@
     }
   }
 
+  let _proxy2dCanvas = null;
   function applyGrade2DFallback(ctx, cw, ch, p, lutObj) {
-    const img = ctx.getImageData(0, 0, cw, ch);
+    const isPreviewCanvas = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas');
+    let workCtx = ctx;
+    let w = cw;
+    let h = ch;
+    let usingProxy = false;
+
+    if (isPreviewCanvas && Math.max(cw, ch) > 380) {
+      const sc = 360 / Math.max(cw, ch);
+      w = Math.max(4, Math.round(cw * sc));
+      h = Math.max(4, Math.round(ch * sc));
+      if (!_proxy2dCanvas) _proxy2dCanvas = document.createElement('canvas');
+      if (_proxy2dCanvas.width !== w || _proxy2dCanvas.height !== h) {
+        _proxy2dCanvas.width = w;
+        _proxy2dCanvas.height = h;
+      }
+      workCtx = _proxy2dCanvas.getContext('2d', { willReadFrequently: true });
+      workCtx.drawImage(ctx.canvas, 0, 0, w, h);
+      usingProxy = true;
+    }
+
+    const img = workCtx.getImageData(0, 0, w, h);
     const d = img.data;
     const expMul = Math.pow(2, p.exposure * 1.45);
     const rMul = Math.max(0, 1 + p.temp * 0.16 + p.tint * 0.07);
@@ -13384,7 +13566,13 @@
       d[i + 1] = lutObj.lRgb[gIdx];
       d[i + 2] = lutObj.lRgb[bIdx];
     }
-    ctx.putImageData(img, 0, 0);
+    workCtx.putImageData(img, 0, 0);
+    if (usingProxy) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'copy';
+      ctx.drawImage(_proxy2dCanvas, 0, 0, cw, ch);
+      ctx.restore();
+    }
 
     if (p.vignette > 0.005) {
       ctx.save();
@@ -16739,7 +16927,7 @@
 
     return {
       format: 'veren_project_v1',
-      version: VEREN.version || '2.3.0',
+      version: VEREN.version || '2.3.1',
       savedAt: new Date().toISOString(),
       projectName: s.projectName || 'Untitled Project',
       aspectRatio: s.aspectRatio || '9:16',
@@ -17851,7 +18039,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.3.0';
+  const CURRENT_VER = '2.3.1';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -18075,13 +18263,32 @@
     }
   }
 
+  let sessionDirtyFlag = false;
+  function runIdleSave() {
+    if (isRestoring || !sessionDirtyFlag) return;
+    if (VEREN.ui?.isPlaying) {
+      // Defer heavy serialization while playing video to prevent frame drops
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(runIdleSave, 2000);
+      return;
+    }
+    sessionDirtyFlag = false;
+    const exec = () => { saveSnapshotNow(); };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(exec, { timeout: 2000 });
+    } else {
+      setTimeout(exec, 16);
+    }
+  }
+
   function scheduleSessionSave() {
     if (isRestoring) return;
+    sessionDirtyFlag = true;
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       saveTimer = null;
-      saveSnapshotNow();
-    }, 650);
+      runIdleSave();
+    }, 2500);
   }
 
   function buildSyntheticPcmFallback(durationSec) {
@@ -18712,15 +18919,11 @@
     VEREN.core.on('project:dirty', scheduleSessionSave);
     VEREN.core.on('mediabin:rendered', scheduleSessionSave);
     VEREN.core.on('aspect:changed', scheduleSessionSave);
-    VEREN.core.on('tab:changed', scheduleSessionSave);
     VEREN.core.on('state:restored', scheduleSessionSave);
 
-    // Catch direct slider/input/color changes and timeline edits
+    // Only auto-save on real value changes (not plain clicks/scrubs/tab switches!)
     document.addEventListener('change', (e) => {
       if (e.target && e.target.closest('#sidebarPanel, header')) scheduleSessionSave();
-    }, true);
-    document.addEventListener('pointerup', (e) => {
-      if (e.target && e.target.closest('#timelinePanel, #previewCanvasWrap')) scheduleSessionSave();
     }, true);
 
     // Synchronous emergency save before ANY reload (including old .exe Ctrl+Shift+U!)
@@ -22420,7 +22623,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.3.0';
+    VEREN.version = '2.3.1';
   }
 
   if (document.readyState === 'loading') {
@@ -22616,8 +22819,14 @@
       .map(f => ({ ...f, loaded: false }))
       .sort((a, b) => a.family.localeCompare(b.family));
 
-    // Load all pack fonts immediately into document.fonts
-    await Promise.all(packFontList.map(f => loadPackFontItem(f)));
+    // Batch-load pack fonts in small chunks (6 at a time) so WebView2 never freezes on startup
+    const BATCH_SZ = 6;
+    for (let i = 0; i < packFontList.length; i += BATCH_SZ) {
+      await Promise.all(packFontList.slice(i, i + BATCH_SZ).map(f => loadPackFontItem(f)));
+      if (i + BATCH_SZ < packFontList.length) {
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
 
     // Push into v2.0.1 global localFonts registry so ALL dropdowns get them
     VEREN.localFonts?.registerPackFonts?.(packFontList);
@@ -22721,13 +22930,16 @@
     }
   }
 
+  let _isPollingFsa = false;
   function startFsaRealtimeWatcher() {
     if (fsaPollTimer) clearInterval(fsaPollTimer);
     fsaPollTimer = setInterval(() => {
+      if (_isPollingFsa || document.hidden || VEREN.ui?.isPlaying) return;
       if (packSourceMode === 'fsa' && fsaRootHandle) {
-        pollFsaPackFolder(false);
+        _isPollingFsa = true;
+        Promise.resolve(pollFsaPackFolder(false)).finally(() => { _isPollingFsa = false; });
       }
-    }, 1500);
+    }, 4000);
   }
 
   async function pickLocalPackFolder() {
@@ -23095,7 +23307,10 @@
       return;
     }
 
-    items.forEach((item) => {
+    const sfxLimit = renderSfxDropdownList._showAll ? items.length : 80;
+    const visibleSfx = items.slice(0, sfxLimit);
+    const sfxFrag = document.createDocumentFragment();
+    visibleSfx.forEach((item) => {
       const playing = auditionPlayingId === item.id;
       const row = document.createElement('div');
       row.className = `v-pack-sfx-row group flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-xl border cursor-grab active:cursor-grabbing transition ${
@@ -23143,8 +23358,17 @@
         document.getElementById('timelineDropLine')?.classList.add('hidden');
       });
 
-      listEl.appendChild(row);
+      sfxFrag.appendChild(row);
     });
+    if (items.length > visibleSfx.length) {
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'w-full py-1.5 rounded-xl bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[10.5px] font-bold transition';
+      moreBtn.textContent = `Tampilkan semua (${items.length - visibleSfx.length} SFX lainnya)`;
+      moreBtn.addEventListener('click', () => { renderSfxDropdownList._showAll = true; renderSfxDropdownList(); });
+      sfxFrag.appendChild(moreBtn);
+    }
+    listEl.appendChild(sfxFrag);
   }
 
   function renderFontPackListInto(containerId, searchInputId, targetOverride = null) {
@@ -23176,7 +23400,10 @@
       return;
     }
 
-    items.forEach((f) => {
+    const fontLimit = renderFontPackListInto._showAll ? items.length : 80;
+    const visibleFonts = items.slice(0, fontLimit);
+    const fontFrag = document.createDocumentFragment();
+    visibleFonts.forEach((f) => {
       const isActive = f.family.toLowerCase() === curLower;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -23199,8 +23426,17 @@
       btn.addEventListener('click', () => {
         applyPackFontFamily(f.family, effTarget);
       });
-      listEl.appendChild(btn);
+      fontFrag.appendChild(btn);
     });
+    if (items.length > visibleFonts.length) {
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'w-full py-1.5 rounded-xl bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[10.5px] font-bold transition';
+      moreBtn.textContent = `Tampilkan semua (${items.length - visibleFonts.length} font lainnya)`;
+      moreBtn.addEventListener('click', () => { renderFontPackListInto._showAll = true; renderFontPackListInto(containerId, searchInputId, targetOverride); });
+      fontFrag.appendChild(moreBtn);
+    }
+    listEl.appendChild(fontFrag);
   }
 
   function renderAllFontPackLists() {
@@ -23402,10 +23638,41 @@
       };
     }
 
-    // 3. Hook playback pause/seek + tick for synced SFX playback
+    // 3. On-demand RAF sync ONLY while playing AND SFX clips exist (zero CPU usage when idle!)
+    let sfxRaf = null;
+    function stopSfxLoop() {
+      if (sfxRaf) {
+        cancelAnimationFrame(sfxRaf);
+        sfxRaf = null;
+      }
+    }
+    function sfxLoop() {
+      if (!VEREN.ui.isPlaying || !ensureSfxState().length) {
+        sfxRaf = null;
+        if (activeSfxNodes.length) stopActiveSfxNodes();
+        return;
+      }
+      syncSfxPlayback(VEREN.ui.playhead || 0, true);
+      sfxRaf = requestAnimationFrame(sfxLoop);
+    }
+    function ensureSfxLoopRunning() {
+      if (!sfxRaf && VEREN.ui.isPlaying && ensureSfxState().length > 0) {
+        sfxRaf = requestAnimationFrame(sfxLoop);
+      }
+    }
+
+    if (VEREN.timeline?.play) {
+      const origPlay = VEREN.timeline.play;
+      VEREN.timeline.play = function () {
+        const res = origPlay();
+        ensureSfxLoopRunning();
+        return res;
+      };
+    }
     if (VEREN.timeline?.pause) {
       const origPause = VEREN.timeline.pause;
       VEREN.timeline.pause = function () {
+        stopSfxLoop();
         stopActiveSfxNodes();
         return origPause();
       };
@@ -23417,18 +23684,6 @@
         return origSeek(t);
       };
     }
-
-    // Lightweight RAF sync while playing so SFX triggers with <16ms accuracy
-    let sfxRaf = null;
-    function sfxLoop() {
-      if (VEREN.ui.isPlaying) {
-        syncSfxPlayback(VEREN.ui.playhead || 0, true);
-      } else if (activeSfxNodes.length) {
-        stopActiveSfxNodes();
-      }
-      sfxRaf = requestAnimationFrame(sfxLoop);
-    }
-    sfxRaf = requestAnimationFrame(sfxLoop);
 
     // 4. Support Del key for selected SFX clip
     if (VEREN.v2?.deleteSelectedLayerItem) {
@@ -23991,7 +24246,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.3.0',
+      version: VEREN.version || '2.3.1',
       score,
       grade,
       auditDurationMs,

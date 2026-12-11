@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.3.1",
   "entry": "index.html",
-  "notes": "Tambah 4 template subtitle baru persis style 4 video referensi (#6 Tangerine Serif, #7 Neon Lime Kinetic, #8 Crisp Punch Pop, #9 Podcast Amber Gold) serta opsi mode tampil caption Word for Word (kata demi kata) & All in Once (1 kalimat muncul bersamaan)."
+  "notes": "Optimasi performa menyeluruh anti-lag: hentikan idle RAF sfxLoop, hapus badai innerHTML timecode 60x/dtk & layout thrashing playhead (GPU translate3d), hapus double-draw video & filter no-op, batasi DPR preview (Export tetap 1080p), tambah LRU cache layout subtitle + fast preview blur, CSS-only trim klip tanpa rebuild DOM, idle auto-save 2.5s, batch font & paginasi Asset Pack, serta proxy 2D color grading."
 }
