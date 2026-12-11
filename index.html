@@ -1028,30 +1028,64 @@
 
         <!-- TAB 4: STYLE & BOX -->
         <section id="tab-style" class="tab-pane hidden flex-1 flex-col min-h-0 overflow-y-auto p-3.5 space-y-3.5">
-          <!-- 5 Modern Subtitle Templates -->
-          <div class="border border-vborder rounded-2xl p-3 bg-white space-y-2">
-            <h3 class="text-xs font-bold text-vink">Template Subtitle (5 Gaya)</h3>
-            <div id="templateGrid" class="grid grid-cols-1 gap-1.5">
-              <button type="button" class="tpl-card active text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="helvetica">
-                <div class="text-xs font-bold text-vink">#1 Helvetica Modern <span class="text-[9px] text-vaccent font-semibold ml-1">DEFAULT</span></div>
-                <div class="text-[10px] text-vmuted font-data">3-tier Lead-in · Hero Lime Glow · Strike & Paper-Plane</div>
+          <!-- 9 Modern Subtitle Templates + Word for Word / All in Once -->
+          <div class="border border-vborder rounded-2xl p-3 bg-white space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold text-vink">Mode Tampil Caption</h3>
+              <span class="text-[9px] font-semibold text-vaccent bg-vblushsoft px-1.5 py-0.5 rounded-md">Live & Export</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-vblushsoft border border-pink-200">
+              <button type="button" id="btnStyleRevealWord" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold bg-vaccent text-white shadow-xs transition">
+                💬 Word for Word
               </button>
-              <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="dynamic-glow">
-                <div class="text-xs font-bold text-vink">#2 Dynamic Glow</div>
-                <div class="text-[10px] text-vmuted font-data">Skala dinamis · Sans + Playfair Italic · Spring Shift</div>
+              <button type="button" id="btnStyleRevealAll" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold text-vmuted hover:text-vink transition">
+                ⚡ All in Once
               </button>
-              <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="clarity-pink">
-                <div class="text-xs font-bold text-vink">#3 Clarity Pink</div>
-                <div class="text-[10px] text-vmuted font-data">Kotak Pink Pastel · Selection Handles · Typing Bubble & Sparkles</div>
-              </button>
-              <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="editorial-sketch">
-                <div class="text-xs font-bold text-vink">#4 Editorial Sketch</div>
-                <div class="text-[10px] text-vmuted font-data">Uppercase · Blue Box · Red Oval Sketch · Callout & Marker Note</div>
-              </button>
-              <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="veren-hybrid">
-                <div class="text-xs font-bold text-vink">#5 VEREN Hybrid</div>
-                <div class="text-[10px] text-vmuted font-data">Rotasi otomatis varian efek per frasa untuk video 2 menit</div>
-              </button>
+            </div>
+            <div id="styleRevealHint" class="text-[9.5px] font-data text-vmuted px-0.5 leading-snug">
+              Kata demi kata muncul bertahap mengikuti ucapan pembicara.
+            </div>
+
+            <div class="pt-1 border-t border-vborder">
+              <h3 class="text-xs font-bold text-vink mb-2">Template Subtitle (9 Gaya)</h3>
+              <div id="templateGrid" class="grid grid-cols-1 gap-1.5">
+                <button type="button" class="tpl-card active text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="helvetica">
+                  <div class="text-xs font-bold text-vink">#1 Helvetica Modern <span class="text-[9px] text-vaccent font-semibold ml-1">DEFAULT</span></div>
+                  <div class="text-[10px] text-vmuted font-data">3-tier Lead-in · Hero Lime Glow · Strike & Paper-Plane</div>
+                </button>
+                <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="dynamic-glow">
+                  <div class="text-xs font-bold text-vink">#2 Dynamic Glow</div>
+                  <div class="text-[10px] text-vmuted font-data">Skala dinamis · Sans + Playfair Italic · Spring Shift</div>
+                </button>
+                <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="clarity-pink">
+                  <div class="text-xs font-bold text-vink">#3 Clarity Pink</div>
+                  <div class="text-[10px] text-vmuted font-data">Kotak Pink Pastel · Selection Handles · Typing Bubble & Sparkles</div>
+                </button>
+                <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="editorial-sketch">
+                  <div class="text-xs font-bold text-vink">#4 Editorial Sketch</div>
+                  <div class="text-[10px] text-vmuted font-data">Uppercase · Blue Box · Red Oval Sketch · Callout & Marker Note</div>
+                </button>
+                <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="veren-hybrid">
+                  <div class="text-xs font-bold text-vink">#5 VEREN Hybrid</div>
+                  <div class="text-[10px] text-vmuted font-data">Rotasi otomatis semua 8 gaya efek per frasa untuk video panjang</div>
+                </button>
+                <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="tangerine-serif">
+                  <div class="text-xs font-bold text-vink">#6 Tangerine Serif <span class="text-[9px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.2 rounded ml-1">VIDEO 1</span></div>
+                  <div class="text-[10px] text-vmuted font-data">White Sans Lead-in · Orange Serif Italic Glow · (note) & [Bracket]</div>
+                </button>
+                <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="neon-lime-kinetic">
+                  <div class="text-xs font-bold text-vink">#7 Neon Lime Kinetic <span class="text-[9px] font-bold text-lime-700 bg-lime-50 border border-lime-300 px-1.5 py-0.2 rounded ml-1">VIDEO 2</span></div>
+                  <div class="text-[10px] text-vmuted font-data">Bridged White Lead-in · Huge Neon Lime Hero · Strike & Paper-Plane</div>
+                </button>
+                <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="crisp-punch-pop">
+                  <div class="text-xs font-bold text-vink">#8 Crisp Punch Pop <span class="text-[9px] font-bold text-pink-700 bg-pink-50 border border-pink-200 px-1.5 py-0.2 rounded ml-1">VIDEO 3</span></div>
+                  <div class="text-[10px] text-vmuted font-data">Upper-Center Bold White Pop · Stacked Sans + Cursive Italic Contrast</div>
+                </button>
+                <button type="button" class="tpl-card text-left px-3 py-2 rounded-xl border border-vborder transition" data-template="podcast-amber-gold">
+                  <div class="text-xs font-bold text-vink">#9 Podcast Amber Gold <span class="text-[9px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded ml-1">VIDEO 4</span></div>
+                  <div class="text-[10px] text-vmuted font-data">Delicate White Serif Italic Lead-in · Warm Amber Gold Hero Glow</div>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1682,7 +1716,8 @@
           glowColor: '#C2F83E',
           glowRadius: 14,
           captionOffsetMs: 0,
-          snappyAttack: true
+          snappyAttack: true,
+          revealMode: 'word'
         },
         audioPolish: {
           crossfade: true,
@@ -2174,6 +2209,9 @@
       document.querySelectorAll('.tpl-card').forEach(card => {
         card.classList.toggle('active', card.dataset.template === s.style.template);
       });
+      if (VEREN.subtitles?.syncRevealModeUI) {
+        VEREN.subtitles.syncRevealModeUI(s.style.revealMode || 'word');
+      }
       setVal('selFontFamily', s.style.fontFamily);
       setVal('selAccentFont', s.style.accentFont);
       setVal('rngTracking', s.style.tracking);
@@ -6788,7 +6826,16 @@
   (function () {
     'use strict';
 
-    const HYBRID_ROTATION = ['helvetica', 'dynamic-glow', 'clarity-pink', 'editorial-sketch'];
+    const HYBRID_ROTATION = [
+      'helvetica',
+      'dynamic-glow',
+      'clarity-pink',
+      'editorial-sketch',
+      'tangerine-serif',
+      'neon-lime-kinetic',
+      'crisp-punch-pop',
+      'podcast-amber-gold'
+    ];
     let grainCanvas = null;
 
     /* ==================== 1. EASING & TYPOGRAPHY MEASUREMENT HELPERS ==================== */
@@ -7946,6 +7993,549 @@
         }
       }
 
+      /* ---------- TEMPLATE #6: TANGERINE SERIF (VIDEO 1: WHITE SANS + ORANGE SERIF ITALIC GLOW + (NOTE) / [BRACKET]) ---------- */
+      else if (templateId === 'tangerine-serif') {
+        const activeHeroPos = heroWordObj ? activeWords.indexOf(heroWordObj) : -1;
+        const leadWords = activeHeroPos !== -1 ? activeWords.slice(0, activeHeroPos) : [];
+        const heroWObj = activeHeroPos !== -1 ? activeWords[activeHeroPos] : null;
+        const rawFollowWords = activeHeroPos !== -1 ? activeWords.slice(activeHeroPos + 1) : activeWords;
+
+        // Separate inline parenthetical "(i think)" or bracketed "[ CEO Creator ]" tokens just like Video 1
+        const inlineNotes = [];
+        const bracketNotes = [];
+        const followWords = [];
+        rawFollowWords.forEach((w) => {
+          const t = String(w.text || '').trim();
+          if (/^\([^)]+\)$/.test(t)) {
+            inlineNotes.push(w);
+          } else if (/^\[[^\]]+\]$/.test(t)) {
+            bracketNotes.push(w);
+          } else {
+            followWords.push(w);
+          }
+        });
+
+        const orangeCol = (style.heroColor && style.heroColor.toUpperCase() !== '#C2F83E') ? style.heroColor : '#FF6B2B';
+        const orangeGlow = (style.glowColor && style.glowColor.toUpperCase() !== '#C2F83E') ? style.glowColor : orangeCol;
+        const leadFs = baseSize * (0.46 + (1 - dyn) * 0.14);
+        const heroFs = baseSize * (0.94 + dyn * 0.22);
+        const followFs = baseSize * (0.72 + (1 - dyn) * 0.08);
+        let curY = 0;
+
+        // Row 1: Clean White Medium Sans Lead-in centered above
+        if (leadWords.length) {
+          const sp = leadFs * Math.max(0.20, wordSpEm);
+          const toks = leadWords.map((w) => {
+            const isSerif = w.tag === 'serif';
+            const m = measureWordToken(ctx, w.text, 500, leadFs, isSerif ? accentFont : mainFont, isSerif, tracking * 0.55);
+            return { word: w, ...m, fontSize: leadFs, extraPadX: 0 };
+          });
+          const lines = wrapTokensIntoLines(toks, maxWrapW, sp);
+          lines.forEach((ln) => {
+            let cx = -ln.width / 2;
+            ln.items.forEach((t) => {
+              const it = {
+                word: t.word,
+                fontSize: t.fontSize,
+                fontSpec: t.fontSpec,
+                trackingPx: t.trackingPx,
+                w: t.w,
+                h: t.h,
+                x: cx,
+                y: curY,
+                color: style.textColor || '#FFFFFF',
+                glowColor: orangeGlow,
+                glowRadius: 0,
+                softShadow: true,
+                uppercase: false,
+                drawCircle: false,
+                boxStyle: null
+              };
+              applyUniversalWordTagDecor(it, t.word, style, templateId, decorations, trackBounds);
+              items.push(it);
+              trackBounds(it.x, it.y, it.x + it.w, it.y + it.h);
+              cx += t.w + sp;
+            });
+            curY += ln.height * Math.max(0.86, lh + 0.08);
+          });
+          if (heroWObj) curY += baseSize * 0.06;
+        }
+
+        // Row 2: Orange Editorial Serif Italic Hero + optional tucked "(note)" beside it
+        if (heroWObj) {
+          const m = measureWordToken(ctx, heroWObj.text, 700, heroFs, accentFont, true, tracking * 0.65);
+          let noteMeasure = null;
+          const noteFs = heroFs * 0.36;
+          if (inlineNotes.length) {
+            const noteStr = inlineNotes.map(n => n.text).join(' ');
+            noteMeasure = measureWordToken(ctx, noteStr, 500, noteFs, mainFont, false, -0.02);
+          }
+          const groupW = m.w + (noteMeasure ? (noteFs * 0.25 + noteMeasure.w) : 0);
+          const heroX = -groupW / 2;
+          const heroIt = {
+            word: heroWObj,
+            fontSize: heroFs,
+            fontSpec: m.fontSpec,
+            trackingPx: m.trackingPx,
+            w: m.w,
+            h: m.h,
+            x: heroX,
+            y: curY,
+            color: orangeCol,
+            glowColor: orangeGlow,
+            glowRadius: Math.max(14, Number(style.glowRadius) || 18),
+            softShadow: true,
+            uppercase: false,
+            drawCircle: false,
+            boxStyle: null
+          };
+          applyUniversalWordTagDecor(heroIt, heroWObj, style, templateId, decorations, trackBounds);
+          items.push(heroIt);
+          const gPad = Math.min(24, (heroIt.glowRadius || 0) * 0.65);
+          trackBounds(heroIt.x - gPad, heroIt.y - gPad, heroIt.x + heroIt.w + gPad, heroIt.y + heroIt.h + gPad);
+
+          if (noteMeasure && inlineNotes.length) {
+            const noteX = heroX + m.w + noteFs * 0.22;
+            const noteY = curY + m.h * 0.44;
+            const noteIt = {
+              word: inlineNotes[0],
+              fontSize: noteFs,
+              fontSpec: noteMeasure.fontSpec,
+              trackingPx: noteMeasure.trackingPx,
+              w: noteMeasure.w,
+              h: noteMeasure.h,
+              x: noteX,
+              y: noteY,
+              color: 'rgba(255,255,255,0.92)',
+              glowColor: orangeGlow,
+              glowRadius: 0,
+              softShadow: true,
+              uppercase: false,
+              drawCircle: false,
+              boxStyle: null
+            };
+            items.push(noteIt);
+            trackBounds(noteIt.x, noteIt.y, noteIt.x + noteIt.w, noteIt.y + noteIt.h);
+          }
+
+          curY += m.h * Math.max(0.84, lh);
+        }
+
+        // Row 3: Tight-tracked Bold White Sans Follow-up centered underneath
+        if (followWords.length) {
+          const sp = followFs * wordSpEm;
+          const toks = followWords.map((w, i) => {
+            const isSerif = w.tag === 'serif';
+            const dynMul = heroWObj ? 1.0 : getDynamicWordScale(w, i, followWords.length, style, false);
+            const fs = followFs * dynMul;
+            const m = measureWordToken(ctx, w.text, 700, fs, isSerif ? accentFont : mainFont, isSerif, tracking);
+            const extraPadX = w.tag === 'box' ? fs * 0.18 : (w.tag === 'circle' ? m.w * 0.14 : 0);
+            return { word: w, ...m, fontSize: fs, extraPadX };
+          });
+          const lines = wrapTokensIntoLines(toks, maxWrapW, sp);
+          lines.forEach((ln) => {
+            let cx = -ln.width / 2;
+            ln.items.forEach((t) => {
+              const yOff = (ln.height - t.h) * 0.5;
+              const it = {
+                word: t.word,
+                fontSize: t.fontSize,
+                fontSpec: t.fontSpec,
+                trackingPx: t.trackingPx,
+                w: t.w,
+                h: t.h,
+                x: cx + (t.extraPadX || 0),
+                y: curY + yOff,
+                color: style.textColor || '#FFFFFF',
+                glowColor: orangeGlow,
+                glowRadius: 0,
+                softShadow: true,
+                uppercase: false,
+                drawCircle: false,
+                boxStyle: null
+              };
+              applyUniversalWordTagDecor(it, t.word, style, templateId, decorations, trackBounds);
+              items.push(it);
+              trackBounds(it.x, it.y, it.x + it.w, it.y + it.h);
+              cx += t.w + (t.extraPadX || 0) * 2 + sp;
+            });
+            curY += ln.height * Math.max(0.84, lh + 0.04);
+          });
+        }
+
+        // Row 4: Bracketed Tag "[ CEO Creator ]" from [bracket] words or phrase.callout / phrase.note
+        const bracketStr = bracketNotes.length
+          ? bracketNotes.map(b => b.text).join(' ')
+          : ((phrase.callout || phrase.note || '').trim() ? `[ ${(phrase.callout || phrase.note).trim().replace(/^\[|\]$/g, '')} ]` : '');
+        if (bracketStr) {
+          const brFs = baseSize * 0.44;
+          const bm = measureWordToken(ctx, bracketStr, 500, brFs, mainFont, false, -0.02);
+          const brWord = bracketNotes[0] || activeWords[activeWords.length - 1];
+          const brIt = {
+            word: brWord,
+            fontSize: brFs,
+            fontSpec: bm.fontSpec,
+            trackingPx: bm.trackingPx,
+            w: bm.w,
+            h: bm.h,
+            x: -bm.w / 2,
+            y: curY + brFs * 0.45,
+            color: 'rgba(255,255,255,0.92)',
+            glowColor: orangeGlow,
+            glowRadius: 0,
+            softShadow: true,
+            uppercase: false,
+            drawCircle: false,
+            boxStyle: null
+          };
+          items.push(brIt);
+          trackBounds(brIt.x, brIt.y, brIt.x + brIt.w, brIt.y + brIt.h);
+        }
+      }
+
+      /* ---------- TEMPLATE #7: NEON LIME KINETIC (VIDEO 2: BRIDGED LEAD-IN + HUGE LIME HERO + STRIKE/PLANE/PILL) ---------- */
+      else if (templateId === 'neon-lime-kinetic') {
+        const activeHeroPos = heroWordObj ? activeWords.indexOf(heroWordObj) : -1;
+        const leadWords = activeHeroPos !== -1 ? activeWords.slice(0, activeHeroPos) : activeWords;
+        const heroWObj = activeHeroPos !== -1 ? activeWords[activeHeroPos] : null;
+        const followWords = activeHeroPos !== -1 ? activeWords.slice(activeHeroPos + 1) : [];
+
+        const limeCol = style.heroColor || '#C6F932';
+        const limeGlow = style.glowColor || limeCol;
+        const heroFs = baseSize * (0.96 + dyn * 0.26);
+        const subFs = baseSize * (0.48 + (1 - dyn) * 0.14);
+
+        let heroW = 0;
+        let heroH = heroFs;
+        let heroItem = null;
+        if (heroWObj) {
+          const isSerif = heroWObj.tag === 'serif';
+          const m = measureWordToken(ctx, heroWObj.text, 900, heroFs, isSerif ? accentFont : mainFont, isSerif, tracking);
+          heroW = m.w;
+          heroH = m.h;
+          heroItem = {
+            word: heroWObj,
+            fontSize: heroFs,
+            fontSpec: m.fontSpec,
+            trackingPx: m.trackingPx,
+            w: m.w,
+            h: m.h,
+            x: -m.w / 2,
+            y: 0,
+            color: limeCol,
+            glowColor: limeGlow,
+            glowRadius: Math.max(12, Number(style.glowRadius) || 16),
+            softShadow: true,
+            uppercase: false,
+            drawCircle: false,
+            boxStyle: null
+          };
+          applyUniversalWordTagDecor(heroItem, heroWObj, style, templateId, decorations, trackBounds);
+        }
+
+        // Top Bridged Lead-in Row: flush-left on first words, flush-right on trailing lead-in words (e.g. "If the" ... "have to")
+        if (leadWords.length) {
+          const sp = subFs * wordSpEm;
+          if (heroItem && leadWords.length >= 3) {
+            const splitAt = Math.ceil(leadWords.length / 2);
+            const leftGrp = leadWords.slice(0, splitAt);
+            const rightGrp = leadWords.slice(splitAt);
+            const rowY = -subFs * Math.max(0.84, lh);
+
+            let lx = heroItem.x;
+            leftGrp.forEach((w) => {
+              const m = measureWordToken(ctx, w.text, 700, subFs, mainFont, false, tracking * 0.7);
+              const it = {
+                word: w, fontSize: subFs, fontSpec: m.fontSpec, trackingPx: m.trackingPx,
+                w: m.w, h: m.h, x: lx, y: rowY, color: style.textColor || '#FFFFFF',
+                glowColor: limeGlow, glowRadius: 0, softShadow: true, uppercase: false, drawCircle: false, boxStyle: null
+              };
+              applyUniversalWordTagDecor(it, w, style, templateId, decorations, trackBounds);
+              items.push(it);
+              trackBounds(it.x, it.y, it.x + it.w, it.y + it.h);
+              lx += m.w + sp;
+            });
+
+            const rightToks = rightGrp.map(w => ({ word: w, ...measureWordToken(ctx, w.text, 700, subFs, mainFont, false, tracking * 0.7) }));
+            const rightTotalW = rightToks.reduce((acc, t, idx) => acc + t.w + (idx > 0 ? sp : 0), 0);
+            let rx = (heroItem.x + heroItem.w) - rightTotalW;
+            rightToks.forEach((t) => {
+              const it = {
+                word: t.word, fontSize: subFs, fontSpec: t.fontSpec, trackingPx: t.trackingPx,
+                w: t.w, h: t.h, x: rx, y: rowY, color: style.textColor || '#FFFFFF',
+                glowColor: limeGlow, glowRadius: 0, softShadow: true, uppercase: false, drawCircle: false, boxStyle: null
+              };
+              applyUniversalWordTagDecor(it, t.word, style, templateId, decorations, trackBounds);
+              items.push(it);
+              trackBounds(it.x, it.y, it.x + it.w, it.y + it.h);
+              rx += t.w + sp;
+            });
+          } else {
+            const toks = leadWords.map((w, i) => {
+              const dynMul = heroItem ? 1.0 : getDynamicWordScale(w, i, leadWords.length, style, false);
+              const fs = subFs * dynMul;
+              const m = measureWordToken(ctx, w.text, 700, fs, mainFont, false, tracking * 0.7);
+              return { word: w, ...m, fontSize: fs, extraPadX: 0 };
+            });
+            const lines = wrapTokensIntoLines(toks, Math.max(maxWrapW, heroW || maxWrapW), sp);
+            const blockH = lines.reduce((acc, ln) => acc + ln.height * Math.max(0.82, lh), 0);
+            let curY = heroItem ? -blockH : 0;
+            lines.forEach((ln) => {
+              let cx = heroItem ? heroItem.x : (-ln.width / 2);
+              ln.items.forEach((t) => {
+                const it = {
+                  word: t.word, fontSize: t.fontSize, fontSpec: t.fontSpec, trackingPx: t.trackingPx,
+                  w: t.w, h: t.h, x: cx, y: curY, color: style.textColor || '#FFFFFF',
+                  glowColor: limeGlow, glowRadius: 0, softShadow: true, uppercase: false, drawCircle: false, boxStyle: null
+                };
+                applyUniversalWordTagDecor(it, t.word, style, templateId, decorations, trackBounds);
+                items.push(it);
+                trackBounds(it.x, it.y, it.x + it.w, it.y + it.h);
+                cx += t.w + sp;
+              });
+              curY += ln.height * Math.max(0.82, lh);
+            });
+          }
+        }
+
+        if (heroItem) {
+          items.push(heroItem);
+          const gPad = Math.min(22, (heroItem.glowRadius || 0) * 0.6);
+          trackBounds(heroItem.x - gPad, heroItem.y - gPad, heroItem.x + heroItem.w + gPad, heroItem.y + heroItem.h + gPad);
+        }
+
+        // Bottom-Right Follow-up tucked cleanly under trailing edge of Lime Hero
+        if (followWords.length) {
+          const sp = subFs * wordSpEm;
+          const toks = followWords.map((w) => {
+            const m = measureWordToken(ctx, w.text, 700, subFs, mainFont, false, tracking * 0.7);
+            return { word: w, ...m, fontSize: subFs, extraPadX: 0 };
+          });
+          const lines = wrapTokensIntoLines(toks, Math.max(maxWrapW, heroW || maxWrapW), sp);
+          let curY = heroItem ? heroH * Math.max(0.76, lh) : 0;
+          const rightEdge = heroItem ? (heroItem.x + heroItem.w) : ((lines[0]?.width || 0) / 2);
+          lines.forEach((ln) => {
+            let cx = rightEdge - ln.width;
+            ln.items.forEach((t) => {
+              const it = {
+                word: t.word, fontSize: t.fontSize, fontSpec: t.fontSpec, trackingPx: t.trackingPx,
+                w: t.w, h: t.h, x: cx, y: curY, color: style.textColor || '#FFFFFF',
+                glowColor: limeGlow, glowRadius: 0, softShadow: true, uppercase: false, drawCircle: false, boxStyle: null
+              };
+              applyUniversalWordTagDecor(it, t.word, style, templateId, decorations, trackBounds);
+              items.push(it);
+              trackBounds(it.x, it.y, it.x + it.w, it.y + it.h);
+              cx += t.w + sp;
+            });
+            curY += ln.height * Math.max(0.82, lh);
+          });
+        }
+
+        // Optional floating pill badge (like "(Please turn it)" in Video 2)
+        const calloutTxt = (phrase.callout || '').trim();
+        if (calloutTxt) {
+          const pillFs = Math.max(10, subFs * 0.56);
+          const px = heroItem ? (heroItem.x + heroItem.w * 0.85) : 0;
+          const py = heroItem ? (heroItem.y + heroH * 1.15) : (subFs * 1.3);
+          decorations.push({ type: 'callout-pill', text: calloutTxt, cx: px, cy: py, fontSize: pillFs });
+          trackBounds(px - pillFs * 4.5, py - pillFs, px + pillFs * 4.5, py + pillFs);
+        }
+      }
+
+      /* ---------- TEMPLATE #8: CRISP PUNCH POP (VIDEO 3: PUNCHY WHITE POP + STACKED SANS/CURSIVE CONTRAST) ---------- */
+      else if (templateId === 'crisp-punch-pop') {
+        // In Word-for-Word mode, show the active single punch word (plus paired serif contrast word if adjacent)
+        let displayWords = activeWords;
+        if (!options.revealAll && (style.revealMode || 'word') !== 'all' && activeWords.length > 0) {
+          const lastIdx = activeWords.length - 1;
+          const curW = activeWords[lastIdx];
+          const prevW = lastIdx > 0 ? activeWords[lastIdx - 1] : null;
+          if (curW.tag === 'serif' && prevW) {
+            displayWords = [prevW, curW];
+          } else {
+            displayWords = [curW];
+          }
+        }
+
+        const primaryFs = baseSize * (0.94 + dyn * 0.16);
+        const spaceW = primaryFs * wordSpEm;
+        const hasPairedContrast = displayWords.length === 2 && displayWords[1].tag === 'serif';
+
+        if (hasPairedContrast) {
+          const wTop = displayWords[0];
+          const wBot = displayWords[1];
+          const mTop = measureWordToken(ctx, wTop.text, 800, primaryFs, mainFont, false, tracking);
+          const mBot = measureWordToken(ctx, wBot.text, 600, primaryFs * 0.96, accentFont, true, tracking * 0.7);
+          const itTop = {
+            word: wTop, fontSize: primaryFs, fontSpec: mTop.fontSpec, trackingPx: mTop.trackingPx,
+            w: mTop.w, h: mTop.h, x: -mTop.w / 2, y: 0, color: style.textColor || '#FFFFFF',
+            glowColor: style.glowColor || '#FFFFFF', glowRadius: 0, softShadow: true, uppercase: false, drawCircle: false, boxStyle: null
+          };
+          const itBot = {
+            word: wBot, fontSize: primaryFs * 0.96, fontSpec: mBot.fontSpec, trackingPx: mBot.trackingPx,
+            w: mBot.w, h: mBot.h, x: -mBot.w / 2, y: mTop.h * Math.max(0.76, lh), color: style.textColor || '#FFFFFF',
+            glowColor: style.glowColor || '#FFFFFF', glowRadius: 0, softShadow: true, uppercase: false, drawCircle: false, boxStyle: null
+          };
+          applyUniversalWordTagDecor(itTop, wTop, style, templateId, decorations, trackBounds);
+          applyUniversalWordTagDecor(itBot, wBot, style, templateId, decorations, trackBounds);
+          items.push(itTop, itBot);
+          trackBounds(itTop.x, itTop.y, itTop.x + itTop.w, itTop.y + itTop.h);
+          trackBounds(itBot.x, itBot.y, itBot.x + itBot.w, itBot.y + itBot.h);
+        } else {
+          const toks = displayWords.map((w) => {
+            const isSerif = w.tag === 'serif';
+            const fs = displayWords.length === 1 ? primaryFs : primaryFs * 0.78;
+            const m = measureWordToken(ctx, w.text, isSerif ? 600 : 800, fs, isSerif ? accentFont : mainFont, isSerif, tracking);
+            const extraPadX = w.tag === 'box' ? fs * 0.18 : (w.tag === 'circle' ? m.w * 0.14 : 0);
+            return { word: w, ...m, fontSize: fs, extraPadX };
+          });
+          const lines = wrapTokensIntoLines(toks, maxWrapW, spaceW);
+          let curY = 0;
+          lines.forEach((ln) => {
+            let cx = -ln.width / 2;
+            ln.items.forEach((t) => {
+              const yOff = (ln.height - t.h) * 0.5;
+              const it = {
+                word: t.word, fontSize: t.fontSize, fontSpec: t.fontSpec, trackingPx: t.trackingPx,
+                w: t.w, h: t.h, x: cx + (t.extraPadX || 0), y: curY + yOff,
+                color: style.textColor || '#FFFFFF',
+                glowColor: style.glowColor || '#FFFFFF',
+                glowRadius: 0,
+                softShadow: true,
+                uppercase: false,
+                drawCircle: false,
+                boxStyle: null
+              };
+              applyUniversalWordTagDecor(it, t.word, style, templateId, decorations, trackBounds);
+              items.push(it);
+              trackBounds(it.x, it.y, it.x + it.w, it.y + it.h);
+              cx += t.w + (t.extraPadX || 0) * 2 + spaceW;
+            });
+            curY += ln.height * Math.max(0.84, lh + 0.04);
+          });
+        }
+      }
+
+      /* ---------- TEMPLATE #9: PODCAST AMBER GOLD (VIDEO 4: WHITE SERIF ITALIC LEAD-IN + AMBER GOLD HERO) ---------- */
+      else if (templateId === 'podcast-amber-gold') {
+        const goldCol = (style.heroColor && style.heroColor.toUpperCase() !== '#C2F83E') ? style.heroColor : '#F5A623';
+        const goldGlow = (style.glowColor && style.glowColor.toUpperCase() !== '#C2F83E') ? style.glowColor : goldCol;
+
+        // Determine split between top white italic serif lead-in and bottom warm amber gold hero words
+        let firstSpecialIdx = phraseWords.findIndex(w => SPECIAL_TAGS.has(w.tag));
+        let topLeadAll = [];
+        let botHeroAll = [];
+
+        if (firstSpecialIdx > 0) {
+          topLeadAll = phraseWords.slice(0, firstSpecialIdx);
+          botHeroAll = phraseWords.slice(firstSpecialIdx);
+        } else if (firstSpecialIdx === 0) {
+          topLeadAll = [];
+          botHeroAll = phraseWords;
+        } else if (phraseWords.length >= 3) {
+          // Natural podcast split: first half white italic serif lead-in, second half warm amber gold hero
+          const splitIdx = Math.max(1, Math.floor(phraseWords.length / 2));
+          topLeadAll = phraseWords.slice(0, splitIdx);
+          botHeroAll = phraseWords.slice(splitIdx);
+        } else {
+          // Short 1-2 word connector phrase -> clean crisp white sans-serif just like Video 4 connectors
+          topLeadAll = [];
+          botHeroAll = [];
+        }
+
+        const activeSet = new Set(activeWords);
+        const visLead = topLeadAll.filter(w => activeSet.has(w));
+        const visHero = botHeroAll.filter(w => activeSet.has(w));
+
+        if (!topLeadAll.length && !botHeroAll.length) {
+          // Connector phrase (white clean sans-serif)
+          const connFs = baseSize * 0.64;
+          const sp = connFs * Math.max(0.20, wordSpEm);
+          const toks = activeWords.map((w) => {
+            const m = measureWordToken(ctx, w.text, 600, connFs, mainFont, false, tracking * 0.5);
+            return { word: w, ...m, fontSize: connFs, extraPadX: 0 };
+          });
+          const lines = wrapTokensIntoLines(toks, maxWrapW, sp);
+          let curY = 0;
+          lines.forEach((ln) => {
+            let cx = -ln.width / 2;
+            ln.items.forEach((t) => {
+              const it = {
+                word: t.word, fontSize: connFs, fontSpec: t.fontSpec, trackingPx: t.trackingPx,
+                w: t.w, h: t.h, x: cx, y: curY, color: style.textColor || '#FFFFFF',
+                glowColor: goldGlow, glowRadius: 0, softShadow: true, uppercase: false, drawCircle: false, boxStyle: null
+              };
+              items.push(it);
+              trackBounds(it.x, it.y, it.x + it.w, it.y + it.h);
+              cx += t.w + sp;
+            });
+            curY += ln.height * Math.max(0.88, lh + 0.06);
+          });
+        } else {
+          const heroFs = baseSize * (0.86 + dyn * 0.16);
+          const leadFs = heroFs * 0.52;
+          let curY = 0;
+
+          if (visLead.length) {
+            const sp = leadFs * Math.max(0.22, wordSpEm);
+            const toks = visLead.map((w) => {
+              const m = measureWordToken(ctx, w.text, 500, leadFs, accentFont, true, tracking * 0.4);
+              return { word: w, ...m, fontSize: leadFs, extraPadX: 0 };
+            });
+            const lines = wrapTokensIntoLines(toks, maxWrapW, sp);
+            lines.forEach((ln) => {
+              // Subtle right-of-center editorial offset matching Video 4
+              const offsetX = Math.min(maxWrapW * 0.14, heroFs * 0.22);
+              let cx = -ln.width / 2 + offsetX;
+              ln.items.forEach((t) => {
+                const it = {
+                  word: t.word, fontSize: leadFs, fontSpec: t.fontSpec, trackingPx: t.trackingPx,
+                  w: t.w, h: t.h, x: cx, y: curY, color: style.textColor || '#FFFFFF',
+                  glowColor: goldGlow, glowRadius: 0, softShadow: true, uppercase: false, drawCircle: false, boxStyle: null
+                };
+                applyUniversalWordTagDecor(it, t.word, style, templateId, decorations, trackBounds);
+                items.push(it);
+                trackBounds(it.x, it.y, it.x + it.w, it.y + it.h);
+                cx += t.w + sp;
+              });
+              curY += ln.height * Math.max(0.84, lh);
+            });
+          }
+
+          if (visHero.length) {
+            const sp = heroFs * Math.max(0.16, wordSpEm);
+            const toks = visHero.map((w) => {
+              const m = measureWordToken(ctx, w.text, 800, heroFs, mainFont, false, tracking * 0.65);
+              const extraPadX = w.tag === 'box' ? heroFs * 0.18 : (w.tag === 'circle' ? m.w * 0.14 : 0);
+              return { word: w, ...m, fontSize: heroFs, extraPadX };
+            });
+            const lines = wrapTokensIntoLines(toks, maxWrapW, sp);
+            lines.forEach((ln) => {
+              let cx = -ln.width / 2;
+              ln.items.forEach((t) => {
+                const it = {
+                  word: t.word, fontSize: heroFs, fontSpec: t.fontSpec, trackingPx: t.trackingPx,
+                  w: t.w, h: t.h, x: cx + (t.extraPadX || 0), y: curY,
+                  color: goldCol,
+                  glowColor: goldGlow,
+                  glowRadius: Math.max(12, Number(style.glowRadius) || 16),
+                  softShadow: true,
+                  uppercase: false,
+                  drawCircle: false,
+                  boxStyle: null
+                };
+                applyUniversalWordTagDecor(it, t.word, style, templateId, decorations, trackBounds);
+                items.push(it);
+                const gPad = Math.min(22, (it.glowRadius || 0) * 0.6);
+                trackBounds(it.x - gPad, it.y - gPad, it.x + it.w + gPad, it.y + it.h + gPad);
+                cx += t.w + (t.extraPadX || 0) * 2 + sp;
+              });
+              curY += ln.height * Math.max(0.86, lh + 0.04);
+            });
+          }
+        }
+      }
+
       if (!isFinite(minX)) {
         minX = 0; minY = 0; maxX = 1; maxY = 1;
       }
@@ -7954,18 +8544,27 @@
 
     function renderStyledPhraseInBox(ctx, cw, ch, phrase, styleObj, boxObj, time, pIdx = 0, options = {}) {
       if (!phrase) return null;
-      const allWords = phrase.words || [];
-      if (!allWords.length) return null;
+      const rawAllWords = phrase.words || [];
+      if (!rawAllWords.length) return null;
+
+      const style = styleObj || VEREN.state.style;
+      const isAllInOnce = options.revealAll !== undefined
+        ? !!options.revealAll
+        : ((style.revealMode || 'word') === 'all');
+
+      // In All-in-Once mode, synchronize every word's entrance start to phrase.start so the entire sentence appears simultaneously
+      const phraseStartT = Number(phrase.start ?? rawAllWords[0].start ?? 0);
+      const allWords = isAllInOnce
+        ? rawAllWords.map(w => ({ ...w, start: phraseStartT }))
+        : rawAllWords;
 
       let activeWords;
-      if (options.revealAll) {
+      if (isAllInOnce) {
         activeWords = allWords;
       } else {
         activeWords = allWords.filter(w => time >= w.start);
         if (!activeWords.length) activeWords = [allWords[0]];
       }
-
-      const style = styleObj || VEREN.state.style;
       const effectiveTpl = style.template === 'veren-hybrid'
         ? HYBRID_ROTATION[pIdx % HYBRID_ROTATION.length]
         : (style.template || 'helvetica');
@@ -7982,7 +8581,7 @@
       const availH = Math.max(16, bh - innerPadY * 2);
 
       const userScale = clamp(Number(style.fontScale) || 1.0, 0.5, 1.8);
-      const glideMode = style.layoutGlide || 'smooth';
+      const glideMode = isAllInOnce ? 'instant' : (style.layoutGlide || 'smooth');
       const transDur = clamp(Number(style.transitionDuration) || 0.38, 0.08, 1.0);
 
       function computeFitted(wordSubset) {
@@ -8125,7 +8724,8 @@
 
       const pIdx = phrases.findIndex(p => time >= p.start && time <= p.end);
       if (pIdx === -1) return;
-      renderStyledPhraseInBox(ctx, cw, ch, phrases[pIdx], VEREN.state.style, VEREN.state.coverageBox, time, pIdx);
+      const isAllInOnce = (VEREN.state.style?.revealMode || 'word') === 'all';
+      renderStyledPhraseInBox(ctx, cw, ch, phrases[pIdx], VEREN.state.style, VEREN.state.coverageBox, time, pIdx, { revealAll: isAllInOnce });
     }
 
     /* ==================== 5. MAIN COMPOSITE RENDER ENTRY (PREVIEW + EXPORT) ==================== */
@@ -8290,6 +8890,40 @@
             s().boxColor = '#F9C6DE';
           } else if (tpl === 'editorial-sketch') {
             s().boxColor = '#BFDBFE';
+          } else if (tpl === 'tangerine-serif') {
+            s().fontFamily = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+            s().accentFont = '"Playfair Display", serif';
+            s().tracking = -0.04;
+            s().lineHeight = 0.84;
+            s().textColor = '#FFFFFF';
+            s().heroColor = '#FF6B2B';
+            s().glowColor = '#FF6B2B';
+            s().glowRadius = 18;
+          } else if (tpl === 'neon-lime-kinetic') {
+            s().fontFamily = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+            s().tracking = -0.05;
+            s().lineHeight = 0.78;
+            s().textColor = '#FFFFFF';
+            s().heroColor = '#C6F932';
+            s().glowColor = '#C6F932';
+            s().glowRadius = 16;
+          } else if (tpl === 'crisp-punch-pop') {
+            s().fontFamily = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+            s().accentFont = '"Playfair Display", serif';
+            s().tracking = -0.05;
+            s().lineHeight = 0.86;
+            s().textColor = '#FFFFFF';
+            s().heroColor = '#FFFFFF';
+            s().glowRadius = 0;
+          } else if (tpl === 'podcast-amber-gold') {
+            s().fontFamily = '"Poppins", "Helvetica Neue", sans-serif';
+            s().accentFont = '"Playfair Display", serif';
+            s().tracking = -0.03;
+            s().lineHeight = 0.88;
+            s().textColor = '#FFFFFF';
+            s().heroColor = '#F5A623';
+            s().glowColor = '#F5A623';
+            s().glowRadius = 16;
           }
 
           VEREN.core.syncControlsFromState();
@@ -16105,7 +16739,7 @@
 
     return {
       format: 'veren_project_v1',
-      version: VEREN.version || '2.2.0',
+      version: VEREN.version || '2.3.0',
       savedAt: new Date().toISOString(),
       projectName: s.projectName || 'Untitled Project',
       aspectRatio: s.aspectRatio || '9:16',
@@ -17217,7 +17851,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.2.0';
+  const CURRENT_VER = '2.3.0';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -20293,11 +20927,19 @@
             <button type="button" id="btnSubModeContextual" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">💡 Kontekstual</button>
           </div>
           <div id="v210CaptionModeHint" class="text-[9.5px] font-data text-vmuted px-0.5 leading-snug"></div>
+          <div class="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-vblushsoft border border-pink-200 mt-1">
+            <button type="button" id="btnSubRevealWord" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">💬 Word for Word</button>
+            <button type="button" id="btnSubRevealAll" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">⚡ All in Once</button>
+          </div>
+          <div id="v230RevealModeHint" class="text-[9.5px] font-data text-vmuted px-0.5 leading-snug"></div>
         `;
         btnRow.insertAdjacentElement('beforebegin', wrap);
         document.getElementById('btnSubModeVerbatim').addEventListener('click', () => setCaptionMode('verbatim'));
         document.getElementById('btnSubModeContextual').addEventListener('click', () => setCaptionMode('contextual'));
+        document.getElementById('btnSubRevealWord').addEventListener('click', () => VEREN.subtitles?.setRevealMode?.('word'));
+        document.getElementById('btnSubRevealAll').addEventListener('click', () => VEREN.subtitles?.setRevealMode?.('all'));
         syncCaptionModeUI();
+        VEREN.subtitles?.syncRevealModeUI?.();
       }
     }
 
@@ -21778,7 +22420,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.2.0';
+    VEREN.version = '2.3.0';
   }
 
   if (document.readyState === 'loading') {
@@ -23349,7 +23991,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.2.0',
+      version: VEREN.version || '2.3.0',
       score,
       grade,
       auditDurationMs,
@@ -24337,6 +24979,84 @@
     document.addEventListener('DOMContentLoaded', initV220AppMenu);
   } else {
     initV220AppMenu();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.3.0: WORD FOR WORD vs ALL IN ONCE + 4 VIDEO SUBTITLE TEMPLATES ==================== -->
+<script data-module="v2.3.0-reveal-mode-templates">
+(function () {
+  'use strict';
+
+  function getRevealMode() {
+    return (VEREN.state?.style?.revealMode === 'all') ? 'all' : 'word';
+  }
+
+  function syncRevealModeUI(mode = getRevealMode()) {
+    const clean = mode === 'all' ? 'all' : 'word';
+    const activeCls = 'bg-vaccent text-white shadow-xs';
+    const inactiveCls = 'text-vmuted hover:text-vink';
+
+    const pairs = [
+      ['btnSubRevealWord', 'btnSubRevealAll', 'py-1 px-2 rounded-lg text-[10.5px] font-bold transition'],
+      ['btnStyleRevealWord', 'btnStyleRevealAll', 'py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition']
+    ];
+
+    pairs.forEach(([wId, aId, base]) => {
+      const btnW = document.getElementById(wId);
+      const btnA = document.getElementById(aId);
+      if (btnW) btnW.className = `${base} ${clean === 'word' ? activeCls : inactiveCls}`;
+      if (btnA) btnA.className = `${base} ${clean === 'all' ? activeCls : inactiveCls}`;
+    });
+
+    const hintText = clean === 'all'
+      ? '1 kalimat langsung muncul bersamaan secara serentak sejak awal frasa.'
+      : 'Kata demi kata muncul bertahap mengikuti waktu ucapan pembicara.';
+
+    const h1 = document.getElementById('v230RevealModeHint');
+    const h2 = document.getElementById('styleRevealHint');
+    if (h1) h1.textContent = hintText;
+    if (h2) h2.textContent = hintText;
+  }
+
+  function setRevealMode(mode) {
+    const clean = mode === 'all' ? 'all' : 'word';
+    if (!VEREN.state?.style) return clean;
+    if (VEREN.state.style.revealMode !== clean) {
+      VEREN.core?.pushUndo?.(clean === 'all' ? 'Caption: All in Once' : 'Caption: Word for Word');
+      VEREN.state.style.revealMode = clean;
+    }
+    syncRevealModeUI(clean);
+    VEREN.renderer?.renderFrame?.();
+    VEREN.core?.showToast?.(
+      clean === 'all'
+        ? '⚡ Mode Caption: All in Once (1 kalimat langsung muncul bersamaan)'
+        : '💬 Mode Caption: Word for Word (kata demi kata)',
+      'success'
+    );
+    return clean;
+  }
+
+  function initV230RevealMode() {
+    if (!window.VEREN || window.VEREN._v230Loaded) return;
+    window.VEREN._v230Loaded = true;
+
+    if (!VEREN.subtitles) VEREN.subtitles = {};
+    VEREN.subtitles.getRevealMode = getRevealMode;
+    VEREN.subtitles.setRevealMode = setRevealMode;
+    VEREN.subtitles.syncRevealModeUI = syncRevealModeUI;
+
+    document.getElementById('btnStyleRevealWord')?.addEventListener('click', () => setRevealMode('word'));
+    document.getElementById('btnStyleRevealAll')?.addEventListener('click', () => setRevealMode('all'));
+
+    syncRevealModeUI();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV230RevealMode);
+  } else {
+    initV230RevealMode();
   }
 })();
 </script>

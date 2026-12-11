@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "entry": "index.html",
-  "notes": "Tambah Menu navigasi bertingkat ala desktop pro (File: New project bersih, New timeline, Open, Save, Save As, Import, Export; Edit; Layout; More; Help; Settings; Back to home page; Quit), plus tombol Save & Save As langsung di header dan menu utama."
+  "notes": "Tambah 4 template subtitle baru persis style 4 video referensi (#6 Tangerine Serif, #7 Neon Lime Kinetic, #8 Crisp Punch Pop, #9 Podcast Amber Gold) serta opsi mode tampil caption Word for Word (kata demi kata) & All in Once (1 kalimat muncul bersamaan)."
 }
