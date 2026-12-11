@@ -6,10 +6,75 @@
   <title>VEREN — Fast Template Video Editor</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3Cfilter id='s' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeDropShadow dx='-5' dy='2' stdDeviation='5' flood-color='%23EC4899' flood-opacity='0.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M10 18H44L64 82L84 18H118L84 114H44L10 18Z' fill='%23FFFFFF'/%3E%3Ccircle cx='100' cy='92' r='24' fill='%23EC4899' filter='url(%23s)'/%3E%3C/svg%3E" />
 
-  <!-- Google Fonts: UI/UX (Poppins, Work Sans) + Subtitle Collection -->
+  <!-- Google Fonts: Pro UI (Inter, Work Sans) + Subtitle Collection -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,600;0,6..96,800;1,6..96,600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Montserrat:wght@700;800;900&family=Oswald:wght@500;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,600;0,800;1,400;1,700&family=Poppins:wght@400;500;600;700;800&family=Raleway:wght@600;800&family=Roboto:wght@400;700;900&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,600;0,6..96,800;1,6..96,600&family=Inter:wght@400;500;600;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Montserrat:wght@700;800;900&family=Oswald:wght@500;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,600;0,800;1,400;1,700&family=Poppins:wght@400;500;600;700;800&family=Raleway:wght@600;800&family=Roboto:wght@400;700;900&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Global Minimalist Monochrome SVG Icon Helper (v2.6.3 — Zero Emojis) -->
+  <script data-module="v2.6.3-svg-icons">
+  (function () {
+    'use strict';
+    const PATHS = {
+      save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+      scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>',
+      trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+      wand: '<path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M15 9h.01"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/>',
+      search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+      target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+      zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+      eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+      folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+      package: '<path d="M16.5 9.4 7.5 4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+      volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+      mute: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>',
+      type: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
+      sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/>',
+      copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+      paste: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
+      link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+      clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>',
+      stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
+      rewind: '<polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
+      alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+      shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+      film: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/>',
+      keyboard: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="9" x2="6.01" y2="9"/><line x1="10" y1="9" x2="10.01" y2="9"/><line x1="14" y1="9" x2="14.01" y2="9"/><line x1="18" y1="9" x2="18.01" y2="9"/><line x1="7" y1="15" x2="17" y2="15"/>',
+      chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+      star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+      highlighter: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
+      circle: '<circle cx="12" cy="12" r="8"/>',
+      strike: '<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" y1="12" x2="20" y2="12"/>',
+      italic: '<line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/>',
+      underline: '<path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" y1="20" x2="20" y2="20"/>',
+      arrow: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+      edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+      layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+      mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+      refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
+      filetext: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+      bulb: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+      user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+      gradient: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="3" y1="11" x2="21" y2="11" opacity="0.5"/>',
+      alignLeft: '<line x1="21" y1="6" x2="3" y2="6"/><line x1="15" y1="12" x2="3" y2="12"/><line x1="17" y1="18" x2="3" y2="18"/>',
+      alignCenter: '<line x1="21" y1="6" x2="3" y2="6"/><line x1="17" y1="12" x2="7" y2="12"/><line x1="19" y1="18" x2="5" y2="18"/>',
+      alignRight: '<line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="12" x2="9" y2="12"/><line x1="21" y1="18" x2="7" y2="18"/>',
+      arrowUp: '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>',
+      arrowDown: '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>',
+      play: '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>',
+      cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>'
+    };
+
+    window.vSvg = function (name, size = 13, extraCls = '') {
+      const p = PATHS[name] || PATHS.circle;
+      const cls = extraCls ? `v-ico ${extraCls}` : 'v-ico';
+      return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+    };
+  })();
+  </script>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -18,19 +83,19 @@
       theme: {
         extend: {
           colors: {
-            vbg: '#FFF8FB',
-            vpanel: '#FFFFFF',
-            vborder: '#F3DCE6',
-            vblush: '#FCE7F3',
-            vblushsoft: '#FDF2F8',
-            vaccent: '#EC4899',
-            vaccenthover: '#DB2777',
-            vink: '#1F1820',
-            vmuted: '#6E5D68'
+            vbg: 'var(--v-bg)',
+            vpanel: 'var(--v-panel)',
+            vborder: 'var(--v-border)',
+            vblush: 'var(--v-blush)',
+            vblushsoft: 'var(--v-blush-soft)',
+            vaccent: 'var(--v-accent)',
+            vaccenthover: 'var(--v-accent-hover)',
+            vink: 'var(--v-ink)',
+            vmuted: 'var(--v-muted)'
           },
           fontFamily: {
-            ui: ['Poppins', 'system-ui', 'sans-serif'],
-            data: ['Work Sans', 'system-ui', 'sans-serif']
+            ui: ['Inter', 'Work Sans', 'system-ui', 'sans-serif'],
+            data: ['Inter', 'Work Sans', 'system-ui', 'sans-serif']
           }
         }
       }
@@ -42,16 +107,32 @@
 
   <style>
     :root {
-      --v-bg: #FFF8FB;
+      --v-bg: #F3F4F6;
       --v-panel: #FFFFFF;
-      --v-border: #F3DCE6;
+      --v-surface: #F8F9FB;
+      --v-border: #E2E5EC;
       --v-blush: #FCE7F3;
-      --v-blush-soft: #FDF2F8;
-      --v-accent: #EC4899;
-      --v-accent-hover: #DB2777;
-      --v-ink: #1F1820;
-      --v-muted: #6E5D68;
+      --v-blush-soft: #F3F4F8;
+      --v-accent: #E11D74;
+      --v-accent-hover: #BE185D;
+      --v-ink: #18181B;
+      --v-muted: #52525B;
+      --v-stage-bg: #E5E7EB;
       --track-h-scale: 1;
+    }
+
+    html.veren-dark {
+      --v-bg: #111114;
+      --v-panel: #18181C;
+      --v-surface: #202026;
+      --v-border: #2B2B33;
+      --v-blush: #3A1D2D;
+      --v-blush-soft: #22222A;
+      --v-accent: #EC4899;
+      --v-accent-hover: #F472B6;
+      --v-ink: #F4F4F5;
+      --v-muted: #A1A1AA;
+      --v-stage-bg: #09090B;
     }
 
     * {
@@ -66,13 +147,13 @@
       overflow: hidden;
       background-color: var(--v-bg);
       color: var(--v-ink);
-      font-family: 'Poppins', system-ui, sans-serif;
+      font-family: 'Inter', 'Work Sans', system-ui, -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
       user-select: none;
     }
 
     input, textarea, select {
-      font-family: 'Work Sans', system-ui, sans-serif;
+      font-family: 'Inter', 'Work Sans', system-ui, sans-serif;
       user-select: text;
     }
 
@@ -184,11 +265,10 @@
       top: 2px;
     }
 
-    /* Preview Stage Subtle Blush Dot Pattern */
+    /* Clean Matte Studio Preview Stage (Zero dot clutter so video colors read accurately) */
     .preview-stage-bg {
-      background-color: #FFF8FB;
-      background-image: radial-gradient(#F0D3E1 1px, transparent 1px);
-      background-size: 16px 16px;
+      background-color: var(--v-stage-bg);
+      transition: background-color 0.2s ease;
     }
 
     /* Dropdown Popover */
@@ -354,6 +434,616 @@
       border-color: #EC4899;
       background: #FDF2F8;
       box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.16);
+    }
+
+    /* ==================== v2.6.1 PRO STUDIO READABILITY & DARK MODE THEME ==================== */
+    ::-webkit-scrollbar-track { background: var(--v-bg); }
+    ::-webkit-scrollbar-thumb { background: var(--v-border); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--v-accent); }
+
+    input[type="range"].v-slider {
+      background: var(--v-border);
+      height: 4px;
+    }
+    input[type="range"].v-slider::-webkit-slider-thumb {
+      width: 13px;
+      height: 13px;
+      background: var(--v-accent);
+      border: 2px solid var(--v-panel);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    }
+
+    /* Typography Readability Floor (crisp high-legibility labels across panels) */
+    #sidebarPanel .text-\[9px\],
+    #sidebarPanel .text-\[9\.5px\] {
+      font-size: 10.5px !important;
+      line-height: 1.38 !important;
+    }
+    #sidebarPanel .text-\[10px\],
+    #sidebarPanel .text-\[10\.5px\] {
+      font-size: 11.5px !important;
+      line-height: 1.42 !important;
+    }
+    #sidebarPanel .text-\[11px\] {
+      font-size: 12px !important;
+      line-height: 1.42 !important;
+    }
+    #sidebarPanel h3.text-xs {
+      font-size: 12.5px !important;
+      letter-spacing: -0.01em;
+    }
+    #sidebarPanel nav .tab-btn {
+      font-size: 11.5px !important;
+      letter-spacing: -0.01em;
+    }
+    #previewToolbar button,
+    #timelinePanel button {
+      font-size: 11.5px !important;
+    }
+
+    /* Clean Non-AI Tab, Pill & Card Active States */
+    .tab-btn {
+      color: var(--v-muted);
+      border-bottom: 2px solid transparent;
+    }
+    .tab-btn:hover {
+      color: var(--v-ink);
+      background: var(--v-blush-soft);
+    }
+    .tab-btn.active {
+      color: var(--v-accent) !important;
+      background: transparent !important;
+      border-bottom: 2px solid var(--v-accent) !important;
+    }
+    .ratio-btn.active {
+      background: var(--v-accent) !important;
+      color: #FFFFFF !important;
+      border-color: var(--v-accent) !important;
+    }
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--v-panel);
+      border-color: var(--v-border);
+      color: var(--v-muted);
+    }
+    .toggle-pill:hover {
+      color: var(--v-ink);
+      background: var(--v-blush-soft);
+    }
+    .toggle-pill.active {
+      background: var(--v-accent) !important;
+      color: #FFFFFF !important;
+      border-color: var(--v-accent) !important;
+    }
+    .tpl-card {
+      background: var(--v-panel);
+      border-color: var(--v-border);
+    }
+    .tpl-card:hover {
+      border-color: var(--v-accent);
+    }
+    .tpl-card.active {
+      border-color: var(--v-accent) !important;
+      background: var(--v-blush-soft) !important;
+      box-shadow: inset 3px 0 0 var(--v-accent) !important;
+    }
+
+    /* Dark Mode Switch Pill (Positioned Right on Preview Toolbar) */
+    .v-dark-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--v-border);
+      background: var(--v-surface);
+      color: var(--v-ink);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .v-dark-switch:hover {
+      border-color: var(--v-accent);
+    }
+    .v-dark-switch .v-sw-track {
+      width: 26px;
+      height: 14px;
+      border-radius: 999px;
+      background: #CBD5E1;
+      position: relative;
+      transition: background 0.18s ease;
+      flex-shrink: 0;
+    }
+    .v-dark-switch .v-sw-thumb {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.18s ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+    }
+    html.veren-dark .v-dark-switch {
+      background: #23232C;
+      border-color: #383846;
+      color: #FFFFFF;
+    }
+    html.veren-dark .v-dark-switch .v-sw-track {
+      background: var(--v-accent);
+    }
+    html.veren-dark .v-dark-switch .v-sw-thumb {
+      transform: translateX(12px);
+    }
+
+    /* ==================== PRO STUDIO DARK MODE OVERRIDES ==================== */
+    html.veren-dark body {
+      background-color: #111114 !important;
+      color: #F4F4F5 !important;
+    }
+    html.veren-dark #verenWordmarkSvg path {
+      fill: #F4F4F5 !important;
+    }
+    html.veren-dark header,
+    html.veren-dark #sidebarPanel,
+    html.veren-dark #sidebarPanel nav,
+    html.veren-dark #previewToolbar,
+    html.veren-dark #timelinePanel,
+    html.veren-dark #timelinePanel > div:first-child,
+    html.veren-dark #timelineRuler,
+    html.veren-dark .v-app-menu,
+    html.veren-dark .v-submenu,
+    html.veren-dark .v-dropdown {
+      background-color: #18181C !important;
+      border-color: #2B2B33 !important;
+      color: #F4F4F5 !important;
+    }
+    html.veren-dark .v-menu-btn {
+      color: #E4E4E7 !important;
+    }
+    html.veren-dark .v-menu-btn:hover,
+    html.veren-dark .v-menu-row.sub-open > .v-menu-btn {
+      background: #25252E !important;
+      color: #FFFFFF !important;
+    }
+    html.veren-dark .v-menu-sep {
+      background: #2B2B33 !important;
+    }
+    html.veren-dark .bg-white,
+    html.veren-dark .bg-white\/60,
+    html.veren-dark .bg-white\/80,
+    html.veren-dark .bg-white\/90 {
+      background-color: #1D1D23 !important;
+    }
+    html.veren-dark .bg-vbg,
+    html.veren-dark .bg-vbg\/60,
+    html.veren-dark .bg-vbg\/70 {
+      background-color: #131317 !important;
+    }
+    html.veren-dark .bg-vblushsoft,
+    html.veren-dark .bg-vblushsoft\/30,
+    html.veren-dark .bg-vblushsoft\/50,
+    html.veren-dark .bg-vblushsoft\/55,
+    html.veren-dark .bg-vblushsoft\/60,
+    html.veren-dark .bg-vblushsoft\/70,
+    html.veren-dark .bg-vblushsoft\/75,
+    html.veren-dark .bg-vblushsoft\/80,
+    html.veren-dark .bg-vblushsoft\/85,
+    html.veren-dark .bg-vblushsoft\/90 {
+      background-color: #23232B !important;
+    }
+    html.veren-dark .bg-vblush {
+      background-color: #311D2A !important;
+    }
+    html.veren-dark .border-vborder,
+    html.veren-dark .border-pink-200,
+    html.veren-dark .border-pink-300,
+    html.veren-dark .border-purple-200,
+    html.veren-dark .border-sky-200,
+    html.veren-dark .border-amber-200 {
+      border-color: #2E2E38 !important;
+    }
+    html.veren-dark .text-vink,
+    html.veren-dark .text-purple-900,
+    html.veren-dark .text-sky-900 {
+      color: #F4F4F5 !important;
+    }
+    html.veren-dark .text-vmuted,
+    html.veren-dark .text-purple-700,
+    html.veren-dark .text-sky-700 {
+      color: #A1A1AA !important;
+    }
+    html.veren-dark .text-vaccenthover {
+      color: #F472B6 !important;
+    }
+    html.veren-dark .bg-purple-50,
+    html.veren-dark .bg-purple-50\/40,
+    html.veren-dark .bg-sky-50,
+    html.veren-dark .bg-amber-50,
+    html.veren-dark .bg-rose-50,
+    html.veren-dark .bg-emerald-50\/45,
+    html.veren-dark .bg-emerald-50\/75 {
+      background-color: #22222A !important;
+    }
+    html.veren-dark input[type="text"],
+    html.veren-dark input[type="password"],
+    html.veren-dark input[type="number"],
+    html.veren-dark textarea,
+    html.veren-dark select {
+      background-color: #131317 !important;
+      color: #F4F4F5 !important;
+      border-color: #32323E !important;
+    }
+    html.veren-dark input::placeholder,
+    html.veren-dark textarea::placeholder {
+      color: #71717A !important;
+    }
+    html.veren-dark #previewEmptyState {
+      background: linear-gradient(180deg, #16161B 0%, #111115 100%) !important;
+    }
+    html.veren-dark #previewCanvasWrap {
+      border-color: #2E2E38 !important;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65) !important;
+    }
+    html.veren-dark #timelineEmptyState,
+    html.veren-dark #timelineBody,
+    html.veren-dark #timelineScrollContainer {
+      background-color: #121216 !important;
+    }
+    html.veren-dark #trackLabelsCol > div,
+    html.veren-dark #timelineTracksArea > div:first-child {
+      background-color: #18181D !important;
+      border-color: #2B2B33 !important;
+    }
+    html.veren-dark #trackLanesWrap > div {
+      background-color: #141419 !important;
+      border-color: #26262F !important;
+    }
+    html.veren-dark #verenPackCard,
+    html.veren-dark #modalVerenUpdate .v-pink-modal-card,
+    html.veren-dark #v207PostGenShiftBar {
+      background: #1D1D23 !important;
+    }
+    html.veren-dark #modalScript > div,
+    html.veren-dark #modalExport > div,
+    html.veren-dark #modalList > div,
+    html.veren-dark #v203FloatingPopup,
+    html.veren-dark #v203ContextMenu {
+      background-color: #1A1A20 !important;
+      border-color: #30303B !important;
+      color: #F4F4F5 !important;
+    }
+    html.veren-dark #toastContainer > div {
+      background-color: #202028 !important;
+      border-color: #343440 !important;
+      color: #F4F4F5 !important;
+    }
+    html.veren-dark .hover\:bg-vblushsoft:hover,
+    html.veren-dark .hover\:bg-vblush:hover,
+    html.veren-dark .hover\:bg-white:hover {
+      background-color: #2A2A34 !important;
+    }
+
+    /* ==================== v2.6.2 (STAGE 2/5): COLLAPSIBLE FEATURE CARDS (EXPAND / CONTRACT) ==================== */
+    #vSidebarAccBar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--v-border);
+      background: var(--v-surface);
+      flex-shrink: 0;
+    }
+    html.veren-dark #vSidebarAccBar {
+      background: #141418 !important;
+      border-color: #2B2B33 !important;
+    }
+    .v-acc-bar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--v-border);
+      background: var(--v-panel);
+      color: var(--v-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .v-acc-bar-btn:hover {
+      background: var(--v-blush-soft);
+      color: var(--v-ink);
+      border-color: var(--v-accent);
+    }
+    html.veren-dark .v-acc-bar-btn {
+      background: #1E1E25 !important;
+      border-color: #30303B !important;
+      color: #D4D4D8 !important;
+    }
+    html.veren-dark .v-acc-bar-btn:hover {
+      background: #292934 !important;
+      color: #FFFFFF !important;
+      border-color: var(--v-accent) !important;
+    }
+
+    .v-acc-card {
+      padding: 0 !important;
+      overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .v-acc-card > .v-acc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      cursor: pointer;
+      user-select: none;
+      background: transparent;
+      transition: background 0.14s ease;
+    }
+    .v-acc-card > .v-acc-head:hover {
+      background: var(--v-blush-soft);
+    }
+    html.veren-dark .v-acc-card > .v-acc-head:hover {
+      background: #25252F !important;
+    }
+    .v-acc-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+    .v-acc-chev {
+      width: 14px;
+      height: 14px;
+      color: var(--v-muted);
+      flex-shrink: 0;
+      transition: transform 0.18s ease, color 0.15s ease;
+    }
+    .v-acc-card > .v-acc-head:hover .v-acc-chev {
+      color: var(--v-ink);
+    }
+    .v-acc-card.v-acc-collapsed .v-acc-chev {
+      transform: rotate(-90deg);
+    }
+    .v-acc-title-slot {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--v-ink);
+      line-height: 1.3;
+    }
+    .v-acc-title-slot h3 {
+      margin: 0 !important;
+      font-size: 12.5px !important;
+      font-weight: 700 !important;
+      color: var(--v-ink) !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .v-acc-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .v-acc-body {
+      padding: 10px 12px 12px 12px;
+      border-top: 1px solid var(--v-border);
+    }
+    .v-acc-body > * + * {
+      margin-top: 10px;
+    }
+    .v-acc-card.v-acc-collapsed > .v-acc-body {
+      display: none !important;
+    }
+    /* Remove redundant Tailwind space-y margin on the outer card shell once upgraded */
+    .v-acc-card > .v-acc-body {
+      margin-top: 0 !important;
+    }
+
+    /* ==================== v2.6.3 (STAGE 3/5): MONOCHROME SVG ICON ALIGNMENT ==================== */
+    .v-ico {
+      display: inline-block;
+      vertical-align: -0.14em;
+      flex-shrink: 0;
+    }
+    .bg-vaccent svg.v-ico,
+    .bg-rose-500 svg.v-ico,
+    .bg-rose-600 svg.v-ico,
+    .bg-emerald-500 svg.v-ico,
+    .bg-sky-600 svg.v-ico {
+      stroke: #FFFFFF;
+    }
+    /* ==================== v2.6.8 (STAGE 8/8 FINAL): BUTTON HIERARCHY & COMPLETE DARK MODE POLISH ==================== */
+    /* 1. Disciplined Secondary Buttons (Neutral studio surface instead of noisy pastel tint clutter) */
+    #btnHeaderImport,
+    #btnMainAppMenu,
+    #btnHeaderExportSrt,
+    #btnImportBgm,
+    #btnTimelineImport,
+    #btnToolAddText,
+    #btnToolAddOverlay,
+    #btnAutoPunchIn,
+    #btnSnapTimingPcm,
+    #btnMagicAutoStyle,
+    #btnUploadWatermark,
+    #btnApplyAdjustAllClips,
+    #btnSetPackFolder,
+    #btnHomeBackToEditor {
+      background-color: var(--v-surface) !important;
+      color: var(--v-ink) !important;
+      border-color: var(--v-border) !important;
+    }
+    #btnHeaderImport:hover,
+    #btnMainAppMenu:hover,
+    #btnHeaderExportSrt:hover,
+    #btnImportBgm:hover,
+    #btnTimelineImport:hover,
+    #btnToolAddText:hover,
+    #btnToolAddOverlay:hover,
+    #btnAutoPunchIn:hover,
+    #btnSnapTimingPcm:hover,
+    #btnMagicAutoStyle:hover,
+    #btnUploadWatermark:hover,
+    #btnApplyAdjustAllClips:hover,
+    #btnSetPackFolder:hover,
+    #btnHomeBackToEditor:hover {
+      background-color: var(--v-blush-soft) !important;
+      border-color: var(--v-accent) !important;
+      color: var(--v-accent-hover) !important;
+    }
+    html.veren-dark #btnHeaderImport,
+    html.veren-dark #btnMainAppMenu,
+    html.veren-dark #btnHeaderExportSrt,
+    html.veren-dark #btnImportBgm,
+    html.veren-dark #btnTimelineImport,
+    html.veren-dark #btnToolAddText,
+    html.veren-dark #btnToolAddOverlay,
+    html.veren-dark #btnAutoPunchIn,
+    html.veren-dark #btnSnapTimingPcm,
+    html.veren-dark #btnMagicAutoStyle,
+    html.veren-dark #btnUploadWatermark,
+    html.veren-dark #btnApplyAdjustAllClips,
+    html.veren-dark #btnSetPackFolder,
+    html.veren-dark #btnHomeBackToEditor {
+      background-color: #202028 !important;
+      color: #E4E4E7 !important;
+      border-color: #32323E !important;
+    }
+    html.veren-dark #btnHeaderImport:hover,
+    html.veren-dark #btnMainAppMenu:hover,
+    html.veren-dark #btnHeaderExportSrt:hover,
+    html.veren-dark #btnImportBgm:hover,
+    html.veren-dark #btnTimelineImport:hover,
+    html.veren-dark #btnToolAddText:hover,
+    html.veren-dark #btnToolAddOverlay:hover,
+    html.veren-dark #btnAutoPunchIn:hover,
+    html.veren-dark #btnSnapTimingPcm:hover,
+    html.veren-dark #btnMagicAutoStyle:hover,
+    html.veren-dark #btnUploadWatermark:hover,
+    html.veren-dark #btnApplyAdjustAllClips:hover,
+    html.veren-dark #btnSetPackFolder:hover,
+    html.veren-dark #btnHomeBackToEditor:hover {
+      background-color: #2A2A35 !important;
+      border-color: var(--v-accent) !important;
+      color: #FFFFFF !important;
+    }
+
+    /* 2. Primary CTA Buttons (Crisp solid rose accent + pure white label & icon) */
+    .bg-vaccent {
+      background-color: var(--v-accent) !important;
+      color: #FFFFFF !important;
+    }
+    .bg-vaccent:hover {
+      background-color: var(--v-accent-hover) !important;
+    }
+    .bg-vaccent svg.v-ico,
+    .v-pink-grad-btn svg.v-ico {
+      stroke: #FFFFFF !important;
+    }
+
+    /* 3. Danger Buttons (Consistent semantic crimson in Light & Dark Mode) */
+    html.veren-dark #btnDeleteSelectedOverlay,
+    html.veren-dark #btnDelManualText,
+    html.veren-dark #popTxtDel,
+    html.veren-dark #popSubDelPhrase,
+    html.veren-dark #popHookDisable,
+    html.veren-dark #popOvlDel,
+    html.veren-dark #popVidDel,
+    html.veren-dark #btnNpDiscard,
+    html.veren-dark #btnSetClearAutosave,
+    html.veren-dark #btnAllSilenceCut {
+      background-color: #2C151D !important;
+      border-color: #5C2335 !important;
+      color: #FDA4AF !important;
+    }
+    html.veren-dark #btnDeleteSelectedOverlay:hover,
+    html.veren-dark #btnDelManualText:hover,
+    html.veren-dark #popTxtDel:hover,
+    html.veren-dark #popSubDelPhrase:hover,
+    html.veren-dark #popHookDisable:hover,
+    html.veren-dark #popOvlDel:hover,
+    html.veren-dark #popVidDel:hover,
+    html.veren-dark #btnNpDiscard:hover,
+    html.veren-dark #btnSetClearAutosave:hover,
+    html.veren-dark #btnAllSilenceCut:hover,
+    html.veren-dark #btnToolDelete:hover,
+    html.veren-dark .btn-hp-del:hover,
+    html.veren-dark .btn-del-track:hover {
+      background-color: #451B29 !important;
+      border-color: #E11D48 !important;
+      color: #FFE4E6 !important;
+    }
+    html.veren-dark #btnApplyCut {
+      background-color: #E11D48 !important;
+      color: #FFFFFF !important;
+    }
+    html.veren-dark #btnApplyCut:hover {
+      background-color: #BE123C !important;
+    }
+
+    /* 4. Complete Dark Mode Polish for Home Page & All Dynamic Modals */
+    html.veren-dark #verenHomePageOverlay {
+      background-color: #111114 !important;
+      color: #F4F4F5 !important;
+    }
+    html.veren-dark #verenHomePageOverlay svg path[fill="#1D1820"] {
+      fill: #F4F4F5 !important;
+    }
+    html.veren-dark #modalVerenUpdate .v-pink-modal-card {
+      background-color: #18181E !important;
+      border-color: #323240 !important;
+    }
+    html.veren-dark #modalVerenUpdate .v-pink-modal-card > div:first-child {
+      background: linear-gradient(145deg, #211923 0%, #191820 100%) !important;
+    }
+    html.veren-dark #modalVerenUpdate .text-emerald-900 {
+      color: #A7F3D0 !important;
+    }
+    html.veren-dark #modalVerenSettings > div,
+    html.veren-dark #modalVerenShortcuts > div,
+    html.veren-dark #modalVerenAbout > div,
+    html.veren-dark #modalConfirmNewProj > div,
+    html.veren-dark #modalLocalFontPicker > div {
+      background-color: #18181E !important;
+      border-color: #30303C !important;
+      color: #F4F4F5 !important;
+    }
+    html.veren-dark #modalVerenSettings .bg-gradient-to-r,
+    html.veren-dark #modalConfirmNewProj .bg-gradient-to-r,
+    html.veren-dark #modalVerenAbout .bg-gradient-to-b {
+      background: #202028 !important;
+    }
+    html.veren-dark #modalVerenShortcuts kbd {
+      background-color: #252530 !important;
+      border-color: #3A3A48 !important;
+      color: #F472B6 !important;
+    }
+    html.veren-dark .text-amber-700,
+    html.veren-dark .text-amber-800 {
+      color: #FCD34D !important;
+    }
+    html.veren-dark .text-emerald-700 {
+      color: #6EE7B7 !important;
+    }
+    html.veren-dark .text-rose-600,
+    html.veren-dark .text-rose-700 {
+      color: #FDA4AF !important;
     }
   </style>
 </head>
@@ -688,8 +1378,8 @@
       <!-- Direct Save & Save As Buttons (Ctrl+S / Ctrl+Shift+S) -->
       <div class="flex items-center rounded-lg border border-vborder bg-white overflow-hidden">
         <button id="btnHeaderSave" type="button" title="Simpan Proyek ke File .veren (Ctrl+S)"
-          class="flex items-center gap-1 px-2.5 py-1.5 hover:bg-vblushsoft text-xs font-semibold text-vink transition">
-          <span>💾</span>
+          class="flex items-center gap-1.5 px-2.5 py-1.5 hover:bg-vblushsoft text-xs font-semibold text-vink transition">
+          <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
           <span class="hidden sm:inline">Save</span>
         </button>
         <div class="w-px h-4 bg-vborder"></div>
@@ -795,8 +1485,9 @@
             <!-- Auto Punch-In & Per-Clip Zoom (Fase 6) -->
             <div class="pt-2 border-t border-vborder space-y-2">
               <div class="flex items-center gap-1.5">
-                <button id="btnAutoPunchIn" type="button" class="flex-1 py-1.5 px-2 rounded-xl bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[11px] font-semibold transition" title="Terapkan zoom 100% ↔ 112% bergantian tiap klip untuk menyamarkan jump-cut">
-                  ⚡ Auto Punch-In (100↔112%)
+                <button id="btnAutoPunchIn" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[11px] font-semibold transition" title="Terapkan zoom 100% ↔ 112% bergantian tiap klip untuk menyamarkan jump-cut">
+                  <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  <span>Auto Punch-In (100-112%)</span>
                 </button>
                 <button id="btnClearPunchIn" type="button" class="px-2 py-1.5 rounded-xl border border-vborder bg-white hover:bg-vblushsoft text-[10px] font-semibold text-vmuted transition" title="Reset Zoom Per-Klip">
                   Reset
@@ -870,8 +1561,9 @@
             </div>
             <div class="flex gap-1.5">
               <button id="btnReanalyzePcm" type="button"
-                class="flex-1 py-2 px-3 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold shadow-sm transition">
-                🔍 Set Cut — Deteksi Silence
+                class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-semibold shadow-sm transition">
+                <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <span>Set Cut — Deteksi Silence</span>
               </button>
               <button id="btnClearSilences" type="button" title="Bersihkan semua tanda CUT/KEEP"
                 class="px-2.5 py-2 rounded-xl border border-vborder bg-white hover:bg-rose-50 hover:text-rose-600 text-[11px] font-semibold text-vmuted transition">
@@ -917,8 +1609,9 @@
 
           <!-- Destructive Apply Cut Button -->
           <button id="btnApplyCut" type="button"
-            class="w-full py-2.5 px-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-sm shadow-rose-500/25 transition">
-            ✂ Apply Cut — Hapus Area Silence
+            class="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold shadow-sm shadow-rose-500/25 transition">
+            <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+            <span>Apply Cut — Hapus Area Silence</span>
           </button>
 
           <!-- Audio Polish Anti-Click (Fase 6) -->
@@ -975,12 +1668,14 @@
             </div>
             <div class="flex gap-1.5">
               <button id="btnAiSubtitle" type="button"
-                class="flex-1 py-2 px-2.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-semibold shadow-sm transition">
-                ✨ Generate AI Subtitle
+                class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-semibold shadow-sm transition">
+                <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                <span>Generate AI Subtitle</span>
               </button>
               <button id="btnSnapTimingPcm" type="button" title="Kunci ulang seluruh timestamp subtitle memakai mesin Spektrum Suara FFT 5ms (tanpa API)"
-                class="px-2.5 py-2 rounded-xl border border-pink-200 bg-vblushsoft hover:bg-vblush text-vaccenthover text-[11px] font-bold transition whitespace-nowrap">
-                🎯 Snap Spektrum
+                class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-pink-200 bg-vblushsoft hover:bg-vblush text-vaccenthover text-[11px] font-semibold transition whitespace-nowrap">
+                <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+                <span>Snap Spektrum</span>
               </button>
             </div>
             <div id="aiSubProgressText" class="hidden text-[10px] font-data text-vaccenthover bg-vblushsoft/80 border border-pink-200 rounded-lg px-2.5 py-1.5"></div>
@@ -1034,12 +1729,14 @@
               <h3 class="text-xs font-bold text-vink">Mode Tampil Caption</h3>
               <span class="text-[9px] font-semibold text-vaccent bg-vblushsoft px-1.5 py-0.5 rounded-md">Live & Export</span>
             </div>
-            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-vblushsoft border border-pink-200">
-              <button type="button" id="btnStyleRevealWord" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold bg-vaccent text-white shadow-xs transition">
-                💬 Word for Word
+            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-vblushsoft border border-vborder">
+              <button type="button" id="btnStyleRevealWord" class="inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-vaccent text-white shadow-xs transition">
+                <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span>Word for Word</span>
               </button>
-              <button type="button" id="btnStyleRevealAll" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold text-vmuted hover:text-vink transition">
-                ⚡ All in Once
+              <button type="button" id="btnStyleRevealAll" class="inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold text-vmuted hover:text-vink transition">
+                <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>All in Once</span>
               </button>
             </div>
             <div id="styleRevealHint" class="text-[9.5px] font-data text-vmuted px-0.5 leading-snug">
@@ -1391,11 +2088,21 @@
             <button id="btnPreviewZoomIn" type="button" title="Perbesar Preview" class="w-6 h-6 rounded-md hover:bg-white text-xs font-bold text-vink transition">+</button>
           </div>
 
-          <!-- Safe-Zone, Clean Preview & Coverage Box Toggles -->
+          <!-- Dark Mode Switch + Safe-Zone, Clean Preview & Coverage Box Toggles -->
           <div class="flex items-center gap-1.5">
+            <button id="btnToggleDarkMode" type="button" role="switch" aria-checked="false"
+              title="Switch Mode Gelap / Terang di sekitar Preview agar video terlihat lebih jelas"
+              class="v-dark-switch">
+              <svg id="icoDarkMoon" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+              <svg id="icoDarkSun" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+              <span id="lblDarkModeSwitch" class="hidden xl:inline">Terang</span>
+              <span class="v-sw-track"><span class="v-sw-thumb"></span></span>
+            </button>
+            <div class="w-px h-4 bg-vborder mx-0.5"></div>
             <button id="btnToggleClean" type="button" title="Mode Preview Bersih tanpa kotak teks / garis panduan (otomatis aktif saat Play)"
               class="toggle-pill px-2.5 py-1 rounded-lg border border-vborder bg-white text-[11px] font-semibold text-vmuted hover:text-vink transition">
-              👁 Clean
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Clean</span>
             </button>
             <button id="btnToggleSafe" type="button" title="Tampilkan Panduan Safe-Zone Reels/TikTok"
               class="toggle-pill px-2.5 py-1 rounded-lg border border-vborder bg-white text-[11px] font-semibold text-vmuted hover:text-vink transition">
@@ -1420,20 +2127,24 @@
         <!-- Left NLE Tools -->
         <div class="flex items-center gap-1.5 flex-wrap">
           <button id="btnToolSplit" type="button" title="Potong klip / overlay / teks tepat di frame preview saat ini (B)"
-            class="px-2.5 py-1 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-[11px] font-semibold text-vink transition">
-            ✂ Cut <span class="text-vmuted font-data">(B)</span>
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-[11px] font-semibold text-vink transition">
+            <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+            <span>Cut</span><span class="text-vmuted font-data">(B)</span>
           </button>
           <button id="btnToolAddText" type="button" title="Tambah layer Teks Manual di posisi playhead"
-            class="px-2.5 py-1 rounded-lg border border-pink-200 bg-vblushsoft hover:bg-vblush text-[11px] font-semibold text-vaccenthover transition">
-            + Teks
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-pink-200 bg-vblushsoft hover:bg-vblush text-[11px] font-semibold text-vaccenthover transition">
+            <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            <span>Teks</span>
           </button>
           <button id="btnToolAddOverlay" type="button" title="Tumpuk video sebagai layer Overlay di posisi playhead"
-            class="px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-semibold text-purple-700 transition">
-            + Overlay
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-semibold text-purple-700 transition">
+            <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span>Overlay</span>
           </button>
           <button id="btnToolDelete" type="button" title="Hapus item / layer terpilih (Del)"
-            class="px-2.5 py-1 rounded-lg border border-vborder bg-white hover:bg-rose-50 hover:text-rose-600 text-[11px] font-semibold text-vink transition">
-            🗑 Hapus
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-vborder bg-white hover:bg-rose-50 hover:text-rose-600 text-[11px] font-semibold text-vink transition">
+            <svg class="v-ico w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            <span>Hapus</span>
           </button>
           <button id="btnToolRippleClose" type="button" title="Rapatkan semua celah kosong antar klip utama"
             class="px-2.5 py-1 rounded-lg border border-vborder bg-white hover:bg-vblushsoft text-[11px] font-semibold text-vink transition">
@@ -1579,7 +2290,7 @@
           <label class="block text-[10px] font-semibold text-vmuted mb-1">Rentang Render</label>
           <select id="expRange" class="w-full text-xs px-2.5 py-2 rounded-xl border border-vborder bg-vbg outline-none font-semibold">
             <option value="full" selected>Video Penuh (Semua Segmen Aktif)</option>
-            <option value="test5">⚡ Test Export 5 Detik dari Playhead (QC Cepat)</option>
+            <option value="test5">Test Export 5 Detik dari Playhead (QC Cepat)</option>
           </select>
         </div>
 
@@ -1876,6 +2587,10 @@
     VEREN.core.showToast = function (message, type = 'info') {
       const container = document.getElementById('toastContainer');
       if (!container) return;
+      const cleanMsg = String(message ?? '')
+        .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
       const el = document.createElement('div');
       const colors = {
         info: 'bg-white text-vink border-vborder',
@@ -1885,7 +2600,7 @@
       };
       el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-200 ${colors[type] || colors.info}`;
       el.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-rose-500' : type === 'success' ? 'bg-emerald-500' : type === 'warn' ? 'bg-amber-500' : 'bg-vaccent'}"></span><span></span>`;
-      el.querySelector('span:last-child').textContent = message;
+      el.querySelector('span:last-child').textContent = cleanMsg;
       container.appendChild(el);
       setTimeout(() => {
         el.style.opacity = '0';
@@ -3151,7 +3866,7 @@
       badge.style.fontWeight = '700';
       badge.style.boxShadow = '0 8px 20px rgba(236,72,153,0.4)';
       badge.style.whiteSpace = 'nowrap';
-      badge.textContent = `🎬 ${count} Video → Timeline`;
+      badge.textContent = `${count} Video → Timeline`;
       document.body.appendChild(badge);
       return badge;
     }
@@ -3638,7 +4353,8 @@
       const minorStep = majorStep / minorDivs;
       const firstMinor = Math.floor(tStart / minorStep) * minorStep;
 
-      ctx.strokeStyle = showFrames ? '#F3B8D3' : '#F3DCE6';
+      const _isDarkRuler = document.documentElement.classList.contains('veren-dark');
+      ctx.strokeStyle = showFrames ? (_isDarkRuler ? '#5B2B44' : '#F3B8D3') : (_isDarkRuler ? '#2B2B33' : '#E2E5EC');
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let t = firstMinor; t <= tEnd + minorStep; t += minorStep) {
@@ -3662,7 +4378,7 @@
         if (x < -40 || x > viewW + 40) continue;
 
         const isWholeSec = Math.abs(safeT - Math.round(safeT)) < 0.002;
-        ctx.strokeStyle = isWholeSec ? '#EC4899' : '#DFC3D1';
+        ctx.strokeStyle = isWholeSec ? '#EC4899' : (_isDarkRuler ? '#3B3B48' : '#CBD5E1');
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, 0);
@@ -3685,7 +4401,7 @@
           label = VEREN.core.formatDuration(Math.round(safeT));
         }
 
-        ctx.fillStyle = isWholeSec ? '#1F1820' : '#6E5D68';
+        ctx.fillStyle = isWholeSec ? (_isDarkRuler ? '#F4F4F5' : '#18181B') : (_isDarkRuler ? '#A1A1AA' : '#52525B');
         ctx.fillText(label, x + 3, 5);
       }
 
@@ -3716,7 +4432,7 @@
       ctx.clearRect(0, 0, viewW, viewH);
 
       const midY = viewH / 2;
-      ctx.strokeStyle = '#F3DCE6';
+      ctx.strokeStyle = document.documentElement.classList.contains('veren-dark') ? '#2B2B33' : '#E2E5EC';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, midY);
@@ -5285,14 +6001,14 @@
 
     const TAG_META = {
       normal:    { label: 'Normal',       short: '',        icon: 'Aa', cls: 'bg-white text-vink border-vborder' },
-      hero:      { label: 'Hero Besar',   short: 'HERO',    icon: '⭐', cls: 'bg-vaccent text-white border-vaccent' },
-      box:       { label: 'Stabilo',      short: 'STABILO', icon: '🖍', cls: 'bg-pink-200 text-pink-950 border-pink-400' },
-      circle:    { label: 'Lingkar Merah',short: 'LINGKAR', icon: '⭕', cls: 'bg-rose-50 text-rose-700 border-rose-400' },
-      strike:    { label: 'Coret Merah',  short: 'CORET',   icon: '✂',  cls: 'bg-rose-100 text-rose-700 border-rose-300 line-through' },
-      lime:      { label: 'Aksen Glow',   short: 'AKSEN',   icon: '⚡', cls: 'bg-lime-200 text-lime-950 border-lime-400' },
-      serif:     { label: 'Serif Italic', short: 'SERIF',   icon: '✍️', cls: 'bg-purple-100 text-purple-800 border-purple-300 italic' },
-      underline: { label: 'Garis Bawah',  short: 'GARIS',   icon: '＿', cls: 'bg-amber-100 text-amber-900 border-amber-300 underline' },
-      arrow:     { label: 'Ikon Panah',   short: 'PANAH',   icon: '➤',  cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+      hero:      { label: 'Hero Besar',   short: 'HERO',    icon: window.vSvg('star', 11), cls: 'bg-vaccent text-white border-vaccent' },
+      box:       { label: 'Stabilo',      short: 'STABILO', icon: window.vSvg('highlighter', 11), cls: 'bg-pink-200 text-pink-950 border-pink-400' },
+      circle:    { label: 'Lingkar Merah',short: 'LINGKAR', icon: window.vSvg('circle', 11), cls: 'bg-rose-50 text-rose-700 border-rose-400' },
+      strike:    { label: 'Coret Merah',  short: 'CORET',   icon: window.vSvg('strike', 11), cls: 'bg-rose-100 text-rose-700 border-rose-300 line-through' },
+      lime:      { label: 'Aksen Glow',   short: 'AKSEN',   icon: window.vSvg('zap', 11), cls: 'bg-lime-200 text-lime-950 border-lime-400' },
+      serif:     { label: 'Serif Italic', short: 'SERIF',   icon: window.vSvg('italic', 11), cls: 'bg-purple-100 text-purple-800 border-purple-300 italic' },
+      underline: { label: 'Garis Bawah',  short: 'GARIS',   icon: window.vSvg('underline', 11), cls: 'bg-amber-100 text-amber-900 border-amber-300 underline' },
+      arrow:     { label: 'Ikon Panah',   short: 'PANAH',   icon: window.vSvg('arrow', 11), cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
     };
 
     const STOPWORDS = new Set([
@@ -6132,7 +6848,7 @@
       const progEl = document.getElementById('aiSubProgressText');
       const origLabel = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = '⏳ Smart-Chunking...';
+      btn.innerHTML = 'Memproses...';
       if (progEl) {
         progEl.classList.remove('hidden');
         progEl.textContent = 'Menganalisis gelombang PCM 10ms...';
@@ -6878,13 +7594,13 @@
               </div>
               <div class="flex flex-wrap gap-1 pt-0.5">
                 <button type="button" class="btn-merge-active-word px-2 py-0.5 rounded-lg border border-pink-200 bg-vblushsoft hover:bg-vblush text-[10px] font-bold text-vaccenthover disabled:opacity-35 transition" ${canMergeNext ? '' : 'disabled'} title="Gabungkan kata ini dengan kata berikutnya jadi 1 efek (misal 1 lingkaran merah)">
-                  🔗 Gabung + Kata Berikutnya
+                  ${window.vSvg('link', 11)} Gabung + Kata Berikutnya
                 </button>
                 <button type="button" class="btn-split-active-word px-2 py-0.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700 disabled:opacity-35 transition" ${canSplitTok ? '' : 'disabled'} title="Pisah gabungan kata menjadi kata-kata terpisah">
                   ⫶ Pisah Kata
                 </button>
                 <button type="button" class="btn-split-active-phrase px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-semibold text-vink disabled:opacity-35 transition" ${canSplitPhr ? '' : 'disabled'} title="Pecah frasa menjadi 2 frasa terpisah mulai kata ini">
-                  ✂ Pecah Frasa
+                  ${window.vSvg('scissors', 11)} Pecah Frasa
                 </button>
               </div>
               <div class="flex flex-wrap gap-1" id="wordStyleBtnGrid"></div>
@@ -6953,9 +7669,9 @@
               <select class="sel-w-tag text-[9.5px] px-0.5 py-1 rounded-lg border border-vborder bg-white outline-none">
                 ${WORD_TAGS.map(t => `<option value="${t}" ${w.tag === t ? 'selected' : ''}>${TAG_META[t].label}</option>`).join('')}
               </select>
-              <button type="button" class="btn-merge-word text-[10px] text-vmuted hover:text-vaccent ${wIdx >= wordsArr.length - 1 ? 'opacity-20 pointer-events-none' : ''}" title="Gabung dengan kata berikutnya (1 tampilan)">🔗</button>
+              <button type="button" class="btn-merge-word text-[10px] text-vmuted hover:text-vaccent ${wIdx >= wordsArr.length - 1 ? 'opacity-20 pointer-events-none' : ''}" title="Gabung dengan kata berikutnya (1 tampilan)">${window.vSvg("link", 11)}</button>
               <button type="button" class="btn-split-token text-[10px] text-vmuted hover:text-sky-600 ${rowHasMulti ? '' : 'opacity-20 pointer-events-none'}" title="Pisah gabungan kata menjadi terpisah">⫶</button>
-              <button type="button" class="btn-split-word text-[10px] text-vmuted hover:text-vaccent ${wIdx === 0 ? 'opacity-20 pointer-events-none' : ''}" title="Pecah frasa mulai kata ini">✂</button>
+              <button type="button" class="btn-split-word text-[10px] text-vmuted hover:text-vaccent ${wIdx === 0 ? 'opacity-20 pointer-events-none' : ''}" title="Pecah frasa mulai kata ini">${window.vSvg("scissors", 11)}</button>
               <button type="button" class="btn-del-word text-[10px] text-vmuted hover:text-rose-600" title="Hapus kata">✕</button>
             `;
             const inpText = row.querySelector('.inp-w-text');
@@ -11327,7 +12043,7 @@
         const wrap = document.createElement('div');
         wrap.className = 'space-y-1';
         wrap.innerHTML = `
-          <label class="block text-[10px] font-semibold text-vaccenthover">✨ 10 Best Google Font Pairings (1-Klik)</label>
+          <label class="block text-[10px] font-semibold text-vaccenthover">10 Rekomendasi Font Pairings (1-Klik)</label>
           <select id="selFontPairing" class="w-full text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-pink-200 bg-vblushsoft/70 text-vink outline-none focus:border-vaccent">
             <option value="">— Pilih Kombinasi Font Gratis —</option>
             ${Object.entries(FONT_PAIRINGS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}
@@ -12015,7 +12731,7 @@
         blk.style.width = Math.max(28, dur * pps) + 'px';
         blk.innerHTML = `
           <div class="hk-trim-l absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/40"></div>
-          <span class="text-[10px] font-bold truncate pointer-events-none">✨ ${hk.template === 'behind-poster' ? (hk.posterTop + ' ' + hk.posterHero) : 'Editorial Hook'} (${dur.toFixed(1)}s)</span>
+          <span class="text-[10px] font-bold truncate pointer-events-none">${hk.template === 'behind-poster' ? (hk.posterTop + ' ' + hk.posterHero) : 'Editorial Hook'} (${dur.toFixed(1)}s)</span>
           <div class="hk-trim-r absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/40"></div>
         `;
 
@@ -12390,8 +13106,8 @@
 
           <div class="grid grid-cols-2 gap-1.5 pt-0.5">
             <button id="btnHookMaskPreview" type="button"
-              class="py-1.5 rounded-xl bg-vbg hover:bg-vblush text-vink border border-vborder text-[10.5px] font-semibold transition">
-              👁 Cek Mask
+              class="inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-vbg hover:bg-vblush text-vink border border-vborder text-[10.5px] font-semibold transition">
+              ${window.vSvg('eye', 12)}<span>Cek Mask</span>
             </button>
             <button id="btnHookRefreshMask" type="button"
               class="py-1.5 rounded-xl bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[10.5px] font-semibold transition">
@@ -12747,7 +13463,7 @@
 
       ctx.drawImage(fgCutoutCanvas, 0, 0, cw, ch);
 
-      // 6. Mode Diagnostik "👁 Cek Mask" (hanya tampil di Live Preview, tidak pernah ikut Export)
+      // 6. Mode Diagnostik Cek Mask (hanya tampil di Live Preview, tidak pernah ikut Export)
       if (hk.maskPreview && isPreview) {
         fctx.save();
         fctx.clearRect(0, 0, cw, ch);
@@ -13418,7 +14134,7 @@
         clips.forEach((c, idx) => {
           const media = VEREN.state.mediaBin.find(m => m.id === c.mediaId);
           const dur = Math.max(0, c.srcEnd - c.srcStart).toFixed(1);
-          const mark = hasActiveAdjust(c) ? ' 🎨' : '';
+          const mark = hasActiveAdjust(c) ? ' [Adjust]' : '';
           const opt = document.createElement('option');
           opt.value = c.id;
           opt.textContent = `#${idx + 1} · ${media?.name || 'Clip'} (${dur}s)${mark}`;
@@ -13454,7 +14170,7 @@
         }
       };
 
-      // 2. Tambahkan badge 🎨 pada klip bertanda Adjust + sinkron saat klip diklik di Timeline
+      // 2. Tambahkan badge Adjust pada klip bertanda Adjust + sinkron saat klip diklik di Timeline
       const origRenderTimeline = VEREN.timeline.renderTimeline;
       VEREN.timeline.renderTimeline = function () {
         origRenderTimeline();
@@ -13476,7 +14192,7 @@
               const badge = document.createElement('span');
               badge.className = 'adj-clip-badge ml-1 px-1 rounded bg-vaccent/15 text-vaccenthover text-[8.5px] font-bold';
               badge.title = 'Adjust aktif pada klip ini';
-              badge.textContent = '🎨';
+              badge.innerHTML = window.vSvg('sliders', 10);
               nameEl.appendChild(badge);
             }
           }
@@ -13748,7 +14464,7 @@
   function updateEngineModeBadge(isWebGL) {
     const lbl = document.getElementById('lblAdjEngineMode');
     if (!lbl) return;
-    lbl.textContent = isWebGL ? '⚡ GPU WebGL Aktif' : 'CPU 2D Fallback';
+    lbl.textContent = isWebGL ? 'GPU WebGL Aktif' : 'CPU 2D Fallback';
     lbl.className = isWebGL
       ? 'text-[9.5px] font-bold text-emerald-600 font-data'
       : 'text-[9.5px] font-semibold text-amber-600 font-data';
@@ -14863,8 +15579,8 @@
       <div id="curvePresetBtnRow" class="flex flex-wrap items-center justify-between gap-1 pt-0.5">
         <div class="flex flex-wrap gap-1">${buttonsHtml}</div>
         <button id="btnToggleCurveHist" type="button" title="Tampilkan / Sembunyikan Live Histogram"
-          class="px-1.5 py-0.5 rounded-md border border-pink-200 bg-vblushsoft text-[9px] font-bold text-vaccenthover transition">
-          📊 Hist
+          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-pink-200 bg-vblushsoft text-[9px] font-bold text-vaccenthover transition">
+          ${window.vSvg('chart', 11)}<span>Hist</span>
         </button>
       </div>
     `;
@@ -15148,16 +15864,16 @@
       mainSlot.innerHTML = `
         <div class="grid grid-cols-3 gap-1 pt-0.5">
           <button id="btnCopyAdjustAll" type="button" title="Copy seluruh Adjust (Preset + Cahaya + Warna + Kurva) dari klip ini"
-            class="py-1.5 px-1.5 rounded-lg bg-white hover:bg-vblush border border-vborder text-[10px] font-bold text-vink transition">
-            📋 Copy
+            class="inline-flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg bg-white hover:bg-vblush border border-vborder text-[10px] font-semibold text-vink transition">
+            ${window.vSvg('copy', 11)}<span>Copy</span>
           </button>
           <button id="btnPasteAdjustAll" type="button" disabled title="Paste setting Adjust dari clipboard ke klip ini"
-            class="py-1.5 px-1.5 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10px] font-bold disabled:opacity-40 transition">
-            📥 Paste
+            class="inline-flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10px] font-semibold disabled:opacity-40 transition">
+            ${window.vSvg('paste', 11)}<span>Paste</span>
           </button>
           <button id="btnApplyAdjustAllClips" type="button" title="Terapkan Adjust klip ini ke seluruh klip di Timeline"
-            class="py-1.5 px-1.5 rounded-lg bg-white hover:bg-vblush border border-pink-200 text-[10px] font-bold text-vaccenthover transition">
-            ✨ Semua
+            class="inline-flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg bg-white hover:bg-vblush border border-pink-200 text-[10px] font-semibold text-vaccenthover transition">
+            ${window.vSvg('layers', 11)}<span>Semua</span>
           </button>
         </div>
       `;
@@ -16083,7 +16799,7 @@
     el.className = 'hidden absolute z-20 cursor-move select-none px-2 py-1 rounded-lg border-2 border-dashed border-amber-400 bg-amber-400/15 text-[9px] font-bold text-white shadow';
     el.style.transform = 'translate(-50%, -50%)';
     el.style.touchAction = 'none';
-    el.textContent = '✥ Geser Teks';
+    el.textContent = 'Geser Teks';
     wrap.appendChild(el);
 
     el.addEventListener('pointerdown', (e) => {
@@ -16447,7 +17163,7 @@
 
       const pps = VEREN.timeline.getPixelsPerSecond();
 
-      // 1. Add Delete Layer (🗑) button to existing tracks (Visual Hook, Subtitles, Video Clips)
+      // 1. Add Delete Layer button to existing tracks (Visual Hook, Subtitles, Video Clips)
       Array.from(labelsCol.children).forEach((row) => {
         if (row.querySelector('.btn-del-track')) return;
         let kind = null;
@@ -16460,7 +17176,7 @@
           delBtn.type = 'button';
           delBtn.className = 'btn-del-track px-1 py-0.5 rounded hover:bg-rose-100 text-[10px] text-vmuted hover:text-rose-600 transition flex-shrink-0';
           delBtn.title = 'Hapus seluruh layer ini';
-          delBtn.textContent = '🗑';
+          delBtn.innerHTML = window.vSvg('trash', 11);
           delBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             deleteWholeTrack(kind);
@@ -16555,7 +17271,7 @@
               <div class="text-[10px] font-bold text-purple-800 truncate">Overlay ${tIdx + 1}</div>
               <div class="text-[9px] tabular-nums text-purple-600">${clipsInTrack.length} klip</div>
             </div>
-            <button type="button" class="btn-del-track px-1 py-0.5 rounded hover:bg-rose-100 text-[10px] text-vmuted hover:text-rose-600 transition" title="Hapus Layer Overlay ${tIdx + 1}">🗑</button>
+            <button type="button" class="btn-del-track px-1 py-0.5 rounded hover:bg-rose-100 text-[10px] text-vmuted hover:text-rose-600 transition" title="Hapus Layer Overlay ${tIdx + 1}">${window.vSvg("trash", 11)}</button>
           `;
           lbl.querySelector('.btn-del-track').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -16634,7 +17350,7 @@
             <span class="text-[10px] font-bold text-sky-800">Teks Manual</span>
             <span class="text-[9px] tabular-nums text-sky-600 ml-1">${textItems.length}</span>
           </div>
-          <button type="button" class="btn-del-track px-1 py-0.5 rounded hover:bg-rose-100 text-[10px] text-vmuted hover:text-rose-600 transition" title="Hapus seluruh layer Teks Manual">🗑</button>
+          <button type="button" class="btn-del-track px-1 py-0.5 rounded hover:bg-rose-100 text-[10px] text-vmuted hover:text-rose-600 transition" title="Hapus seluruh layer Teks Manual">${window.vSvg("trash", 11)}</button>
         `;
         lbl.querySelector('.btn-del-track').addEventListener('click', (e) => {
           e.stopPropagation();
@@ -16731,10 +17447,10 @@
     card.innerHTML = `
       <div class="flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-xs font-bold text-purple-900">▣ Pengaturan Video Overlay</h3>
+          <h3 class="text-xs font-bold text-purple-900 inline-flex items-center gap-1.5">${window.vSvg("layers", 13)}<span>Pengaturan Video Overlay</span></h3>
           <div id="lblOverlayName" class="text-[10px] text-purple-700 font-data truncate max-w-[180px]">—</div>
         </div>
-        <button id="btnDeleteSelectedOverlay" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-bold transition">🗑 Hapus</button>
+        <button id="btnDeleteSelectedOverlay" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-semibold transition">${window.vSvg("trash", 11)}<span>Hapus</span></button>
       </div>
       <div class="grid grid-cols-4 gap-1">
         <button type="button" class="ovl-preset-btn py-1 rounded-lg bg-white hover:bg-purple-100 border border-purple-200 text-[9.5px] font-bold text-purple-800" data-op="full">Full</button>
@@ -16894,7 +17610,7 @@
           <span class="text-[10px] font-bold text-sky-900">Edit Isi Teks Terpilih</span>
           <div class="flex items-center gap-1">
             <button id="btnDupManualText" type="button" class="px-1.5 py-0.5 rounded bg-white border border-vborder text-[10px] font-semibold text-vink hover:bg-sky-50">Duplikat</button>
-            <button id="btnDelManualText" type="button" class="px-1.5 py-0.5 rounded bg-white border border-rose-200 text-[10px] font-semibold text-rose-600 hover:bg-rose-50">🗑 Hapus</button>
+            <button id="btnDelManualText" type="button" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-rose-200 text-[10px] font-semibold text-rose-600 hover:bg-rose-50">${window.vSvg("trash", 11)}<span>Hapus</span></button>
           </div>
         </div>
         <textarea id="inpManualTextContent" rows="2" placeholder="Ketik isi teks di sini (bisa multi-baris)..."
@@ -17283,7 +17999,7 @@
 
     return {
       format: 'veren_project_v1',
-      version: VEREN.version || '2.5.0',
+      version: VEREN.version || '2.6.8',
       savedAt: new Date().toISOString(),
       projectName: s.projectName || 'Untitled Project',
       aspectRatio: s.aspectRatio || '9:16',
@@ -18395,7 +19111,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.5.0';
+  const CURRENT_VER = '2.6.8';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -18800,7 +19516,7 @@
 
     if (!snap || snap.schema !== 'veren_live_session_v1') {
       if (updateMeta) {
-        VEREN.core.showToast(`✨ Update VEREN v${CURRENT_VER} berhasil dipasang!`, 'success');
+        VEREN.core.showToast(`Update VEREN v${CURRENT_VER} berhasil dipasang.`, 'success');
       }
       return false;
     }
@@ -18815,7 +19531,7 @@
 
     if (!hasData) {
       if (updateMeta) {
-        VEREN.core.showToast(`✨ Update VEREN v${CURRENT_VER} berhasil dipasang!`, 'success');
+        VEREN.core.showToast(`Update VEREN v${CURRENT_VER} berhasil dipasang.`, 'success');
       }
       return false;
     }
@@ -18926,13 +19642,13 @@
 
       if (updateMeta) {
         VEREN.core.showToast(
-          `✨ Update ke v${CURRENT_VER} berhasil! Progress "${s.projectName}" tetap aman.`,
+          `Update ke v${CURRENT_VER} berhasil. Progress "${s.projectName}" tetap aman.`,
           'success'
         );
       } else if (offlineCount > 0) {
         VEREN.core.showToast(`Proyek "${s.projectName}" dipulihkan (${offlineCount} media perlu Relink)`, 'warn');
       } else {
-        VEREN.core.showToast(`🌸 Proyek "${s.projectName}" dilanjutkan otomatis`, 'success');
+        VEREN.core.showToast(`Proyek "${s.projectName}" dilanjutkan otomatis`, 'success');
       }
       return true;
     } catch (err) {
@@ -18990,7 +19706,7 @@
     btn.id = 'btnHeaderUpdateVeren';
     btn.title = 'Cek Update VEREN dari GitHub (Ctrl+Shift+U)';
     btn.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-pink-50 to-vblush hover:from-pink-100 hover:to-pink-200 border border-pink-200 text-[10px] font-bold text-vaccenthover transition cursor-pointer flex-shrink-0';
-    btn.innerHTML = `<span class="text-[11px]">✨</span><span>v${CURRENT_VER}</span>`;
+    btn.innerHTML = `${window.vSvg('refresh', 11)}<span>v${CURRENT_VER}</span>`;
     btn.addEventListener('click', () => triggerUpdateCheck());
     anchor.parentElement.insertBefore(btn, anchor.nextSibling);
   }
@@ -19011,7 +19727,7 @@
           <button type="button" id="btnCloseUpdateModal" class="absolute top-3.5 right-3.5 w-7 h-7 rounded-full bg-white/80 hover:bg-white text-vaccenthover font-bold text-xs flex items-center justify-center shadow-xs transition">✕</button>
 
           <div class="w-14 h-14 mx-auto rounded-2xl bg-white shadow-md shadow-pink-500/20 border border-pink-200 flex items-center justify-center text-2xl mb-3">
-            <span id="updHeroIcon">✨</span>
+            <span id="updHeroIcon" class="text-vaccent">${window.vSvg("refresh", 22)}</span>
           </div>
           <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/90 border border-pink-200 text-[10px] font-bold tracking-wide text-vaccenthover uppercase mb-1.5">
             <span>VEREN Hot-Patch</span>
@@ -19035,13 +19751,13 @@
 
           <!-- Changelog Card -->
           <div id="updNotesWrap" class="hidden rounded-2xl bg-vblushsoft/70 border border-pink-200/80 p-3.5 space-y-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-vaccenthover">🌸 Catatan Pembaruan</div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-vaccenthover">Catatan Pembaruan</div>
             <p id="updNotesText" class="text-xs font-data text-vink leading-relaxed"></p>
           </div>
 
           <!-- Progress Preservation Guarantee Pill -->
           <div class="flex items-center gap-2.5 rounded-2xl bg-emerald-50/75 border border-emerald-200/90 px-3.5 py-2.5">
-            <span class="text-base flex-shrink-0">🛡️</span>
+            <span class="flex-shrink-0 text-emerald-600">${window.vSvg("shield", 16)}</span>
             <div class="text-[11px] font-data text-emerald-900 leading-snug">
               <strong>Anti-Hilang Progress:</strong> Proyek, video, timeline & subtitle yang sedang kamu edit otomatis disimpan dan dilanjutkan setelah update.
             </div>
@@ -19067,8 +19783,8 @@
               Nanti Saja
             </button>
             <button type="button" id="btnConfirmUpdateNow"
-              class="v-pink-grad-btn flex-[1.4] py-2.5 px-4 rounded-2xl text-white text-xs font-extrabold transition disabled:opacity-45">
-              ✨ Update Sekarang
+              class="v-pink-grad-btn flex-[1.4] inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-2xl text-white text-xs font-semibold transition disabled:opacity-45">
+              ${window.vSvg('refresh', 13)}<span>Update Sekarang</span>
             </button>
           </div>
           <div id="updExtraFooter" class="hidden text-center pt-1">
@@ -19139,7 +19855,7 @@
     extraFoot.classList.toggle('hidden', !desktopBridgeReady);
 
     if (info?.loading) {
-      icon.textContent = '🌸';
+      icon.innerHTML = window.vSvg('refresh', 22);
       title.textContent = 'Mengecek Update...';
       sub.textContent = 'Mengambil manifest terbaru dari GitHub';
       vRow.classList.add('hidden');
@@ -19147,12 +19863,12 @@
       btnGo.disabled = true;
       btnGo.textContent = 'Mengecek...';
     } else if (info?.error) {
-      icon.textContent = '⚠️';
+      icon.innerHTML = window.vSvg('alert', 22);
       title.textContent = 'Gagal Cek Update';
       sub.textContent = info.error;
       vRow.classList.add('hidden');
       notesWrap.classList.add('hidden');
-      btnGo.textContent = '↻ Coba Lagi';
+      btnGo.innerHTML = `${window.vSvg('refresh', 13)}<span>Coba Lagi</span>`;
       btnGo.disabled = false;
     } else {
       const localV = info.localVersion || CURRENT_VER;
@@ -19167,15 +19883,15 @@
       notesWrap.classList.remove('hidden');
 
       if (isNewer) {
-        icon.textContent = '✨';
+        icon.innerHTML = window.vSvg('refresh', 22);
         title.textContent = 'Update VEREN Tersedia!';
         sub.textContent = 'Versi terbaru siap dipasang langsung dari GitHub';
-        btnGo.textContent = `✨ Update ke v${remoteV}`;
+        btnGo.innerHTML = `${window.vSvg('refresh', 13)}<span>Update ke v${remoteV}</span>`;
       } else {
-        icon.textContent = '💖';
+        icon.innerHTML = window.vSvg('check', 22);
         title.textContent = 'VEREN Sudah Versi Terbaru';
         sub.textContent = `Kamu sudah memakai versi v${localV}`;
-        btnGo.textContent = '↻ Tetap Unduh Ulang';
+        btnGo.innerHTML = `${window.vSvg('refresh', 13)}<span>Tetap Unduh Ulang</span>`;
       }
     }
 
@@ -19203,11 +19919,11 @@
     if (btnGo) { btnGo.disabled = true; btnGo.textContent = 'Memasang...'; }
     if (btnCancel) btnCancel.disabled = true;
 
-    setUpdateModalProgress(true, '🛡️ Menyimpan progress proyek & media kamu...', 25);
+    setUpdateModalProgress(true, 'Menyimpan progress proyek & media...', 25);
     await saveSnapshotNow({ markUpdatingTo: activeUpdatePayload.remoteVersion || CURRENT_VER });
 
     if (desktopBridgeReady && window.chrome?.webview) {
-      setUpdateModalProgress(true, `🌸 Mengunduh VEREN v${activeUpdatePayload.remoteVersion}...`, 55);
+      setUpdateModalProgress(true, `Mengunduh VEREN v${activeUpdatePayload.remoteVersion}...`, 55);
       window.chrome.webview.postMessage({
         type: 'confirm-update',
         entry: activeUpdatePayload.entry || 'index.html',
@@ -19219,7 +19935,7 @@
       setUpdateModalProgress(true, 'Progress sudah aman tersimpan!', 100);
       setTimeout(() => {
         isApplyingUpdate = false;
-        if (btnGo) { btnGo.disabled = false; btnGo.textContent = '✨ Update Sekarang'; }
+        if (btnGo) { btnGo.disabled = false; btnGo.innerHTML = `${window.vSvg('refresh', 13)}<span>Update Sekarang</span>`; }
         if (btnCancel) btnCancel.disabled = false;
         closeUpdateModal();
         VEREN.core.showToast('Progress tersimpan aman! Tekan Ctrl+Shift+U untuk menarik file terbaru.', 'success');
@@ -19385,14 +20101,14 @@
 
   const WORD_TAGS = [
     { key: 'normal',    icon: 'Aa', label: 'Normal' },
-    { key: 'hero',      icon: '⭐', label: 'Hero' },
-    { key: 'box',       icon: '🖍', label: 'Stabilo' },
-    { key: 'circle',    icon: '⭕', label: 'Lingkar' },
-    { key: 'strike',    icon: '✂',  label: 'Coret' },
-    { key: 'lime',      icon: '⚡', label: 'Glow' },
-    { key: 'serif',     icon: '✍️', label: 'Serif' },
-    { key: 'underline', icon: '＿', label: 'Garis' },
-    { key: 'arrow',     icon: '➤',  label: 'Panah' }
+    { key: 'hero',      icon: window.vSvg('star', 11), label: 'Hero' },
+    { key: 'box',       icon: window.vSvg('highlighter', 11), label: 'Stabilo' },
+    { key: 'circle',    icon: window.vSvg('circle', 11), label: 'Lingkar' },
+    { key: 'strike',    icon: window.vSvg('strike', 11), label: 'Coret' },
+    { key: 'lime',      icon: window.vSvg('zap', 11), label: 'Glow' },
+    { key: 'serif',     icon: window.vSvg('italic', 11), label: 'Serif' },
+    { key: 'underline', icon: window.vSvg('underline', 11), label: 'Garis' },
+    { key: 'arrow',     icon: window.vSvg('arrow', 11), label: 'Panah' }
   ];
 
   // Active selection on preview canvas: { type: 'text'|'subtitle'|'hook'|'overlay'|'video', id: string|null }
@@ -19493,6 +20209,10 @@
       .v203-ctx-item:hover { background: #FDF2F8; }
       .v203-ctx-item.danger { color: #E11D48; }
       .v203-ctx-item.danger:hover { background: #FFF1F2; }
+      html.veren-dark .v203-ctx-item { color: #E4E4E7; }
+      html.veren-dark .v203-ctx-item:hover { background: #262630; color: #FFFFFF; }
+      html.veren-dark .v203-ctx-item.danger { color: #FB7185; }
+      html.veren-dark .v203-ctx-item.danger:hover { background: #3B1822; color: #FDA4AF; }
     `;
     document.head.appendChild(style);
   }
@@ -19822,10 +20542,10 @@
     pop.innerHTML = `
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full">✏️ Teks Manual</span>
+          <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full">${window.vSvg("edit", 11)}<span>Teks Manual</span></span>
           <div class="flex items-center gap-1">
             <button type="button" id="popTxtDup" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold text-vink" title="Duplikat teks">Duplikat</button>
-            <button type="button" id="popTxtDel" class="px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600" title="Hapus teks">🗑</button>
+            <button type="button" id="popTxtDel" class="inline-flex items-center justify-center px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600" title="Hapus teks">${window.vSvg("trash", 11)}</button>
             <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
           </div>
         </div>
@@ -19850,9 +20570,9 @@
 
         <div class="flex items-center justify-between gap-1 flex-wrap pt-0.5">
           <div class="flex items-center gap-1">
-            <button type="button" data-align="left"   class="pop-align-btn px-2 py-1 rounded-lg border text-[10px] font-bold ${item.align === 'left' ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">⬅</button>
-            <button type="button" data-align="center" class="pop-align-btn px-2 py-1 rounded-lg border text-[10px] font-bold ${(!item.align || item.align === 'center') ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">⬌</button>
-            <button type="button" data-align="right"  class="pop-align-btn px-2 py-1 rounded-lg border text-[10px] font-bold ${item.align === 'right' ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">➡</button>
+            <button type="button" data-align="left" title="Rata Kiri" class="pop-align-btn inline-flex items-center justify-center px-2 py-1 rounded-lg border text-[10px] font-bold ${item.align === 'left' ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">${window.vSvg('alignLeft', 12)}</button>
+            <button type="button" data-align="center" title="Rata Tengah" class="pop-align-btn inline-flex items-center justify-center px-2 py-1 rounded-lg border text-[10px] font-bold ${(!item.align || item.align === 'center') ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">${window.vSvg('alignCenter', 12)}</button>
+            <button type="button" data-align="right" title="Rata Kanan" class="pop-align-btn inline-flex items-center justify-center px-2 py-1 rounded-lg border text-[10px] font-bold ${item.align === 'right' ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">${window.vSvg('alignRight', 12)}</button>
             <button type="button" id="popTxtItalic" class="px-2 py-1 rounded-lg border text-[10px] font-bold italic ${item.italic ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}" title="Miring (Italic)">I</button>
           </div>
 
@@ -19860,7 +20580,7 @@
             <button type="button" id="popTxtOutline" class="px-2 py-1 rounded-lg border text-[10px] font-bold ${(item.strokeWidth || 0) > 0 ? 'bg-vblush text-vaccenthover border-pink-300' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Outline Teks">Outline</button>
             <button type="button" id="popTxtBg" class="px-2 py-1 rounded-lg border text-[10px] font-bold ${item.bgEnabled ? 'bg-vblush text-vaccenthover border-pink-300' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Kotak Latar Belakang">BG</button>
             <input id="popTxtBgClr" type="color" value="${item.bgColor || '#000000'}" class="w-6 h-6 rounded-lg border border-vborder cursor-pointer bg-white p-0.5 ${item.bgEnabled ? '' : 'hidden'}" title="Warna Kotak BG" />
-            <button type="button" id="popTxtGrad" class="px-2 py-1 rounded-lg border text-[10px] font-bold ${tg.enabled ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Gradient Pelindung Teks">🌅 Grad</button>
+            <button type="button" id="popTxtGrad" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold ${tg.enabled ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Gradient Pelindung Teks">${window.vSvg("gradient", 11)}<span>Grad</span></button>
           </div>
         </div>
       </div>
@@ -19968,7 +20688,7 @@
     pop.innerHTML = `
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-extrabold uppercase tracking-wider text-vaccenthover bg-vblush border border-pink-200 px-2 py-0.5 rounded-full">💬 Subtitle #${pIdx + 1}</span>
+          <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-vaccenthover bg-vblush border border-pink-200 px-2 py-0.5 rounded-full">${window.vSvg("message", 11)}<span>Subtitle #${pIdx + 1}</span></span>
           <div class="flex items-center gap-1">
             <select id="popSubTpl" class="text-[10px] font-bold px-1.5 py-0.5 rounded-lg border border-vborder bg-vbg outline-none">
               <option value="helvetica" ${st.template === 'helvetica' ? 'selected' : ''}>#1 Helvetica</option>
@@ -19977,7 +20697,7 @@
               <option value="editorial-sketch" ${st.template === 'editorial-sketch' ? 'selected' : ''}>#4 Editorial</option>
               <option value="veren-hybrid" ${st.template === 'veren-hybrid' ? 'selected' : ''}>#5 Hybrid</option>
             </select>
-            <button type="button" id="popSubDelPhrase" class="px-1.5 py-0.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600" title="Hapus Frasa">🗑</button>
+            <button type="button" id="popSubDelPhrase" class="inline-flex items-center justify-center px-1.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600" title="Hapus Frasa">${window.vSvg("trash", 11)}</button>
             <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
           </div>
         </div>
@@ -19989,7 +20709,7 @@
         <div class="flex items-center gap-1">
           <input id="popSubWordInput" type="text" class="flex-1 text-xs font-semibold px-2.5 py-1 rounded-xl border border-pink-200 bg-vbg focus:bg-white focus:border-vaccent outline-none" />
           <button type="button" id="popSubMergeWord" ${canMerge ? '' : 'disabled'} title="Gabung dengan kata berikutnya jadi 1 tampilan (misal 1 lingkaran merah)"
-            class="px-2 py-1 rounded-xl border border-pink-200 bg-vblushsoft hover:bg-vblush text-[10px] font-bold text-vaccenthover disabled:opacity-35">🔗 Gabung</button>
+            class="inline-flex items-center gap-1 px-2 py-1 rounded-xl border border-pink-200 bg-vblushsoft hover:bg-vblush text-[10px] font-semibold text-vaccenthover disabled:opacity-35">${window.vSvg("link", 11)}<span>Gabung</span></button>
           <button type="button" id="popSubSplitWord" ${canSplit ? '' : 'disabled'} title="Pisah gabungan kata jadi terpisah"
             class="px-2 py-1 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700 disabled:opacity-35">⫶ Pisah</button>
         </div>
@@ -19997,11 +20717,11 @@
         <!-- 9 Tag Gaya Kata 1-Klik -->
         <div id="popSubTagRow" class="flex flex-wrap gap-1">
           ${WORD_TAGS.map(t => `
-            <button type="button" data-tag="${t.key}" class="pop-sub-tag px-1.5 py-0.5 rounded-lg border text-[9.5px] font-bold transition ${
+            <button type="button" data-tag="${t.key}" class="pop-sub-tag inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[9.5px] font-semibold transition ${
               (activeW?.tag || 'normal') === t.key
                 ? 'bg-vaccent text-white border-vaccent shadow-xs'
                 : 'bg-vbg hover:bg-vblushsoft text-vink border-vborder'
-            }">${t.icon} ${t.label}</button>
+            }">${t.icon}<span>${t.label}</span></button>
           `).join('')}
         </div>
 
@@ -20017,7 +20737,7 @@
           </div>
           <input id="popSubClrText" type="color" value="${st.textColor || '#FFFFFF'}" title="Warna Teks" class="w-6 h-6 rounded-lg border border-vborder bg-white p-0.5 cursor-pointer" />
           <input id="popSubClrHero" type="color" value="${st.heroColor || '#C2F83E'}" title="Warna Hero/Glow" class="w-6 h-6 rounded-lg border border-vborder bg-white p-0.5 cursor-pointer" />
-          <button type="button" id="popSubGrad" class="px-2 py-1 rounded-lg border text-[10px] font-bold ${tg.enabled ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Gradient Pelindung Teks">🌅 Grad</button>
+          <button type="button" id="popSubGrad" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold ${tg.enabled ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vmuted'}" title="Toggle Gradient Pelindung Teks">${window.vSvg("gradient", 11)}<span>Grad</span></button>
         </div>
       </div>
     `;
@@ -20124,13 +20844,13 @@
     pop.innerHTML = `
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">✨ Visual Text Hook</span>
+          <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">${window.vSvg("wand", 11)}<span>Visual Text Hook</span></span>
           <div class="flex items-center gap-1">
             <select id="popHookTpl" class="text-[10px] font-bold px-1.5 py-0.5 rounded-lg border border-vborder bg-vbg outline-none">
               <option value="editorial-collage" ${!isPoster ? 'selected' : ''}>#1 Editorial</option>
               <option value="behind-poster" ${isPoster ? 'selected' : ''}>#2 Poster</option>
             </select>
-            <button type="button" id="popHookDisable" class="px-1.5 py-0.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600" title="Matikan Hook">🗑</button>
+            <button type="button" id="popHookDisable" class="inline-flex items-center justify-center px-1.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600" title="Matikan Hook">${window.vSvg("trash", 11)}</button>
             <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
           </div>
         </div>
@@ -20145,8 +20865,8 @@
         `}
 
         <div class="flex items-center justify-between gap-1.5">
-          <button type="button" id="popHookAi" class="px-2.5 py-1 rounded-xl border text-[10px] font-bold transition ${hk.behindSubject ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">
-            🤖 Belakang Subjek: ${hk.behindSubject ? 'ON' : 'OFF'}
+          <button type="button" id="popHookAi" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[10px] font-semibold transition ${hk.behindSubject ? 'bg-vaccent text-white border-vaccent' : 'bg-vbg border-vborder text-vink'}">
+            ${window.vSvg('user', 11)}<span>Belakang Subjek: ${hk.behindSubject ? 'ON' : 'OFF'}</span>
           </button>
           <div class="flex items-center gap-1">
             <button type="button" id="popHookScMinus" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg font-bold text-xs">−</button>
@@ -20214,10 +20934,10 @@
     pop.innerHTML = `
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-extrabold uppercase tracking-wider text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">▣ Video Overlay</span>
+          <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">${window.vSvg("layers", 11)}<span>Video Overlay</span></span>
           <div class="flex items-center gap-1">
-            <button type="button" id="popOvlCut" class="px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold">✂ Cut (B)</button>
-            <button type="button" id="popOvlDel" class="px-2 py-0.5 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-600">🗑</button>
+            <button type="button" id="popOvlCut" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-semibold">${window.vSvg("scissors", 11)}<span>Cut (B)</span></button>
+            <button type="button" id="popOvlDel" class="inline-flex items-center justify-center px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-600" title="Hapus Overlay">${window.vSvg("trash", 11)}</button>
             <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
           </div>
         </div>
@@ -20225,7 +20945,7 @@
           <button type="button" id="popOvlFit" class="px-2 py-1 rounded-lg border border-purple-200 bg-purple-50 text-[10px] font-bold text-purple-800">${clip.fitMode === 'contain' ? 'Fit' : 'Fill'}</button>
           <button type="button" id="popOvlFull" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-purple-50 text-[10px] font-bold">Full</button>
           <button type="button" id="popOvlPip" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-purple-50 text-[10px] font-bold">PiP</button>
-          <button type="button" id="popOvlDemote" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold" title="Turunkan ke track Video Utama">⬇ Utama</button>
+          <button type="button" id="popOvlDemote" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-semibold" title="Turunkan ke track Video Utama">${window.vSvg("arrowDown", 11)}<span>Utama</span></button>
           <button type="button" id="popOvlReset" class="px-2 py-1 rounded-lg border border-vborder bg-vbg text-[10px] font-semibold text-vmuted">Reset</button>
         </div>
         <div class="flex items-center gap-2">
@@ -20274,7 +20994,7 @@
     pop.innerHTML = `
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-extrabold uppercase tracking-wider text-vaccenthover bg-vblush border border-pink-200 px-2 py-0.5 rounded-full">🎬 Video Utama (Drag untuk Geser)</span>
+          <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-vaccenthover bg-vblush border border-pink-200 px-2 py-0.5 rounded-full">${window.vSvg("film", 11)}<span>Video Utama (Drag untuk Geser)</span></span>
           <button type="button" id="popCloseBtn" class="w-5 h-5 rounded-full hover:bg-vblush text-vmuted font-bold text-[10px]">✕</button>
         </div>
         <div class="flex items-center gap-1 flex-wrap">
@@ -20284,11 +21004,11 @@
             <span id="popVidZVal" class="px-1 text-[10px] tabular-nums font-bold">${Math.round(f.scale || 100)}%</span>
             <button type="button" id="popVidZPlus" class="px-2 py-0.5 text-xs font-bold hover:bg-white">+</button>
           </div>
-          <button type="button" id="popVidCut" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold">✂ Cut (B)</button>
-          <button type="button" id="popVidPromote" class="px-2 py-1 rounded-lg border border-purple-200 bg-purple-50 text-[10px] font-bold text-purple-700" title="Pindah klip ini ke Layer Overlay">⬆ Overlay</button>
-          <button type="button" id="popVidAdj" class="px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-bold">🎨 Adjust</button>
+          <button type="button" id="popVidCut" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-semibold">${window.vSvg("scissors", 11)}<span>Cut (B)</span></button>
+          <button type="button" id="popVidPromote" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-purple-200 bg-purple-50 text-[10px] font-semibold text-purple-700" title="Pindah klip ini ke Layer Overlay">${window.vSvg("arrowUp", 11)}<span>Overlay</span></button>
+          <button type="button" id="popVidAdj" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-vborder bg-vbg hover:bg-vblushsoft text-[10px] font-semibold">${window.vSvg("sliders", 11)}<span>Adjust</span></button>
           <button type="button" id="popVidReset" class="px-2 py-1 rounded-lg border border-vborder bg-vbg text-[10px] font-semibold text-vmuted">Reset</button>
-          <button type="button" id="popVidDel" class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-600">🗑</button>
+          <button type="button" id="popVidDel" class="inline-flex items-center justify-center px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-600" title="Hapus Klip">${window.vSvg("trash", 11)}</button>
         </div>
       </div>
     `;
@@ -20620,21 +21340,22 @@
     menu.id = 'v203ContextMenu';
 
     const items = [];
-    items.push({ label: '✂ Cut di Playhead', hint: 'B', fn: () => VEREN.timeline?.splitSelectedAtPlayhead?.() });
+    items.push({ icon: 'scissors', label: 'Cut di Playhead', hint: 'B', fn: () => VEREN.timeline?.splitSelectedAtPlayhead?.() });
 
     if (kind === 'video' || kind === 'overlay' || kind === 'text') {
-      items.push({ label: '📋 Duplikat', hint: '', fn: () => duplicateClipById(kind, id) });
+      items.push({ icon: 'copy', label: 'Duplikat', hint: '', fn: () => duplicateClipById(kind, id) });
     }
     if (kind === 'video') {
-      items.push({ label: '⬆ Pindah ke Layer Overlay', hint: '', fn: () => promoteClipToOverlay(id, false) });
+      items.push({ icon: 'arrowUp', label: 'Pindah ke Layer Overlay', hint: '', fn: () => promoteClipToOverlay(id, false) });
       items.push({ sep: true });
-      items.push({ label: '🎨 Copy Warna (Adjust)', hint: '', fn: () => { VEREN.ui.selectedClipId = id; VEREN.adjust?.copyAdjust?.('all'); } });
-      items.push({ label: '📥 Paste Warna (Adjust)', hint: '', fn: () => { VEREN.ui.selectedClipId = id; VEREN.adjust?.pasteAdjust?.('all'); } });
+      items.push({ icon: 'sliders', label: 'Copy Warna (Adjust)', hint: '', fn: () => { VEREN.ui.selectedClipId = id; VEREN.adjust?.copyAdjust?.('all'); } });
+      items.push({ icon: 'paste', label: 'Paste Warna (Adjust)', hint: '', fn: () => { VEREN.ui.selectedClipId = id; VEREN.adjust?.pasteAdjust?.('all'); } });
     } else if (kind === 'overlay') {
       const ovl = (VEREN.state.overlayClips || []).find(c => c.id === id);
-      items.push({ label: '⬇ Turunkan ke Video Utama', hint: '', fn: () => demoteOverlayToMain(id) });
+      items.push({ icon: 'arrowDown', label: 'Turunkan ke Video Utama', hint: '', fn: () => demoteOverlayToMain(id) });
       items.push({
-        label: (ovl?.muted !== false) ? '🔊 Unmute Audio Overlay' : '🔇 Mute Audio Overlay',
+        icon: (ovl?.muted !== false) ? 'volume' : 'mute',
+        label: (ovl?.muted !== false) ? 'Unmute Audio Overlay' : 'Mute Audio Overlay',
         hint: '',
         fn: () => {
           if (!ovl) return;
@@ -20645,7 +21366,8 @@
       });
     } else if (kind === 'text') {
       items.push({
-        label: '✏️ Edit Teks di Preview',
+        icon: 'edit',
+        label: 'Edit Teks di Preview',
         hint: '',
         fn: () => {
           const tx = (VEREN.state.textLayers || []).find(t => t.id === id);
@@ -20658,7 +21380,7 @@
     }
 
     items.push({ sep: true });
-    items.push({ label: '🗑 Hapus', hint: 'Del', danger: true, fn: () => VEREN.v2?.deleteSelectedLayerItem?.() });
+    items.push({ icon: 'trash', label: 'Hapus', hint: 'Del', danger: true, fn: () => VEREN.v2?.deleteSelectedLayerItem?.() });
 
     items.forEach((it) => {
       if (it.sep) {
@@ -20670,7 +21392,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `v203-ctx-item ${it.danger ? 'danger' : ''}`;
-      btn.innerHTML = `<span>${it.label}</span>${it.hint ? `<span class="text-[9.5px] text-vmuted font-data">${it.hint}</span>` : ''}`;
+      btn.innerHTML = `<span class="inline-flex items-center gap-2">${it.icon ? window.vSvg(it.icon, 13) : ''}<span>${it.label}</span></span>${it.hint ? `<span class="text-[9.5px] text-vmuted font-data">${it.hint}</span>` : ''}`;
       btn.addEventListener('click', () => {
         hideContextMenu();
         it.fn();
@@ -20906,14 +21628,14 @@
     const btnC = document.getElementById('btnSubModeContextual');
     const hint = document.getElementById('v210CaptionModeHint');
     if (btnV) {
-      btnV.className = `py-1 px-2 rounded-lg text-[10.5px] font-bold transition ${
+      btnV.className = `inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg text-[11px] font-semibold transition ${
         mode === 'verbatim'
           ? 'bg-vaccent text-white shadow-xs'
           : 'text-vmuted hover:text-vink'
       }`;
     }
     if (btnC) {
-      btnC.className = `py-1 px-2 rounded-lg text-[10.5px] font-bold transition ${
+      btnC.className = `inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg text-[11px] font-semibold transition ${
         mode === 'contextual'
           ? 'bg-vaccent text-white shadow-xs'
           : 'text-vmuted hover:text-vink'
@@ -21449,7 +22171,7 @@
           }
 
           if (resp.status === 404) {
-            setStatus(`🔍 Mengecek ID model ${model} di API Key kamu...`);
+            setStatus(`Mengecek ID model ${model}...`);
             const available = await discoverAvailableFlashLiteModels(apiKey, signal);
             const exact35 = available.find(m => /^gemini-3\.5-flash-lite/i.test(m) && m !== model);
             if (!triedPreviewAlias && exact35) {
@@ -21466,7 +22188,7 @@
           if (resp.status === 429 || resp.status >= 500) {
             if (attempt < 2) {
               const waitMs = resp.status === 429 ? 4500 * (attempt + 1) : 2500 * (attempt + 1);
-              setStatus(`⏳ ${model} sibuk/limit (${resp.status}) — coba lagi ${Math.round(waitMs / 1000)} dtk...`);
+              setStatus(`${model} sibuk (${resp.status}) — mencoba ulang ${Math.round(waitMs / 1000)} dtk...`);
               await sleepAbortable(waitMs, signal);
               continue;
             }
@@ -21477,7 +22199,7 @@
         } catch (err) {
           if (err?.name === 'AbortError') throw err;
           if ((err.isTimeout || /Failed to fetch|NetworkError/i.test(err.message || '')) && attempt < 2) {
-            setStatus(`⏳ ${model} koneksi lambat — mencoba ulang (${attempt + 2}/3)...`);
+            setStatus(`${model} koneksi lambat — mencoba ulang (${attempt + 2}/3)...`);
             await sleepAbortable(2000, signal);
             continue;
           }
@@ -21527,8 +22249,8 @@
     const ms = Math.round(deltaSec * 1000);
     VEREN.core.showToast(
       ms < 0
-        ? `⏪ Caption dimundurkan ${ms}ms lebih awal!`
-        : `⏩ Caption digeser +${ms}ms`,
+        ? `Caption dimundurkan ${ms}ms lebih awal`
+        : `Caption digeser +${ms}ms`,
       'success'
     );
   }
@@ -21547,8 +22269,8 @@
         wrap.className = 'space-y-1 pt-0.5';
         wrap.innerHTML = `
           <div class="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-vblushsoft border border-pink-200">
-            <button type="button" id="btnSubModeVerbatim" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">📝 Verbatim</button>
-            <button type="button" id="btnSubModeContextual" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">💡 Kontekstual</button>
+            <button type="button" id="btnSubModeVerbatim" class="inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg text-[11px] font-semibold transition">${window.vSvg("filetext", 12)}<span>Verbatim</span></button>
+            <button type="button" id="btnSubModeContextual" class="inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg text-[11px] font-semibold transition">${window.vSvg("bulb", 12)}<span>Kontekstual</span></button>
           </div>
           <div id="v210CaptionModeHint" class="text-[9.5px] font-data text-vmuted px-0.5 leading-snug"></div>
         `;
@@ -21568,7 +22290,7 @@
     prog.innerHTML = `
       <div class="flex items-center justify-between gap-2">
         <span id="v207ProgMsg" class="text-[10px] font-bold text-vaccenthover leading-snug flex-1">Memproses...</span>
-        <button id="btnStopV207" type="button" class="px-2 py-0.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[9.5px] font-extrabold flex-shrink-0">⏹ Stop</button>
+        <button id="btnStopV207" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[10px] font-semibold flex-shrink-0">${window.vSvg("stop", 10)}<span>Stop</span></button>
       </div>
       <div class="w-full h-1.5 rounded-full bg-white border border-pink-200 overflow-hidden">
         <div id="v207ProgBar" class="h-full bg-vaccent rounded-full transition-all duration-200" style="width: 10%;"></div>
@@ -21582,13 +22304,13 @@
     shiftBar.className = 'hidden rounded-xl border border-pink-300 bg-gradient-to-r from-pink-50 to-vblushsoft p-2 space-y-1.5';
     shiftBar.innerHTML = `
       <div class="flex items-center justify-between gap-1.5">
-        <span class="text-[10px] font-bold text-vink">⏱️ Caption Terasa Telat?</span>
+        <span class="inline-flex items-center gap-1 text-[10.5px] font-bold text-vink">${window.vSvg("clock", 12)}<span>Caption Terasa Telat?</span></span>
         <span id="v207ShiftBadge" class="text-[9.5px] tabular-nums font-bold text-vaccenthover">0ms</span>
       </div>
       <div class="flex items-center gap-1.5">
         <button id="btnPostGenMinus200" type="button"
-          class="flex-1 py-1.5 px-2.5 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10.5px] font-extrabold shadow-xs transition">
-          ⏪ Mundurkan -200ms
+          class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[11px] font-semibold shadow-xs transition">
+          ${window.vSvg('rewind', 12)}<span>Mundurkan -200ms</span>
         </button>
         <button id="btnPostGenPlus200" type="button" title="Kembalikan +200ms"
           class="px-2 py-1.5 rounded-lg border border-pink-200 bg-white hover:bg-vblush text-[10px] font-bold text-vink transition">
@@ -21750,7 +22472,7 @@
     const origLabel = btn ? btn.innerHTML : '';
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '⏳ Memproses...';
+      btn.innerHTML = 'Memproses...';
     }
 
     let committedOnce = isResuming && (resumeJob?.rawPhrases?.length > 0);
@@ -21995,7 +22717,7 @@
       const totalWords = finalSentences.reduce((a, p) => a + (p.words?.length || 0), 0);
       const unitLabel = isFinalContextual ? 'poin kontekstual' : 'kalimat verbatim';
       if (!customOpts?.silentToast) {
-        VEREN.core.showToast(`✨ Selesai! ${finalSentences.length} ${unitLabel} (${totalWords} kata) · Word for Word`, 'success');
+        VEREN.core.showToast(`Selesai: ${finalSentences.length} ${unitLabel} (${totalWords} kata) · Word for Word`, 'success');
       }
       return { ok: true, phrases: finalSentences, modelUsed: lastModel };
     } catch (err) {
@@ -22053,7 +22775,7 @@
         ? ` · koreksi drift ${stats.globalLagMs > 0 ? '+' : ''}${stats.globalLagMs}ms`
         : '';
       VEREN.core.showToast(
-        `🎯 Spektrum FFT 5ms: ${stats?.alignedWords || 0} kata disinkronkan${lagTxt}!`,
+        `Spektrum FFT 5ms: ${stats?.alignedWords || 0} kata disinkronkan${lagTxt}`,
         'success'
       );
       return;
@@ -22065,7 +22787,7 @@
     VEREN.subtitles?.renderList?.();
     VEREN.timeline?.renderTimeline?.();
     VEREN.renderer?.renderFrame?.();
-    VEREN.core.showToast('🎯 Timing dikunci ke gelombang suara PCM 5ms!', 'success');
+    VEREN.core.showToast('Timing dikunci ke spektrum suara 5ms', 'success');
   }
 
   /* ==================== 7. WORD-LEVEL TIMELINE DRAG WHEN ZOOMED IN (>= 2X) ==================== */
@@ -22232,14 +22954,14 @@
   const WORD_TAGS = ['normal', 'hero', 'box', 'circle', 'strike', 'lime', 'serif', 'underline', 'arrow'];
   const TAG_META = {
     normal:    { label: 'Normal',        short: '',        icon: 'Aa', cls: 'bg-white text-vink border-vborder' },
-    hero:      { label: 'Hero Besar',    short: 'HERO',    icon: '⭐', cls: 'bg-vaccent text-white border-vaccent' },
-    box:       { label: 'Stabilo',       short: 'STABILO', icon: '🖍', cls: 'bg-pink-200 text-pink-950 border-pink-400' },
-    circle:    { label: 'Lingkar Merah', short: 'LINGKAR', icon: '⭕', cls: 'bg-rose-50 text-rose-700 border-rose-400' },
-    strike:    { label: 'Coret Merah',   short: 'CORET',   icon: '✂',  cls: 'bg-rose-100 text-rose-700 border-rose-300 line-through' },
-    lime:      { label: 'Aksen Glow',    short: 'AKSEN',   icon: '⚡', cls: 'bg-lime-200 text-lime-950 border-lime-400' },
-    serif:     { label: 'Serif Italic',  short: 'SERIF',   icon: '✍️', cls: 'bg-purple-100 text-purple-800 border-purple-300 italic' },
-    underline: { label: 'Garis Bawah',   short: 'GARIS',   icon: '＿', cls: 'bg-amber-100 text-amber-900 border-amber-300 underline' },
-    arrow:     { label: 'Ikon Panah',    short: 'PANAH',   icon: '➤',  cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+    hero:      { label: 'Hero Besar',    short: 'HERO',    icon: window.vSvg('star', 11), cls: 'bg-vaccent text-white border-vaccent' },
+    box:       { label: 'Stabilo',       short: 'STABILO', icon: window.vSvg('highlighter', 11), cls: 'bg-pink-200 text-pink-950 border-pink-400' },
+    circle:    { label: 'Lingkar Merah', short: 'LINGKAR', icon: window.vSvg('circle', 11), cls: 'bg-rose-50 text-rose-700 border-rose-400' },
+    strike:    { label: 'Coret Merah',   short: 'CORET',   icon: window.vSvg('strike', 11), cls: 'bg-rose-100 text-rose-700 border-rose-300 line-through' },
+    lime:      { label: 'Aksen Glow',    short: 'AKSEN',   icon: window.vSvg('zap', 11), cls: 'bg-lime-200 text-lime-950 border-lime-400' },
+    serif:     { label: 'Serif Italic',  short: 'SERIF',   icon: window.vSvg('italic', 11), cls: 'bg-purple-100 text-purple-800 border-purple-300 italic' },
+    underline: { label: 'Garis Bawah',   short: 'GARIS',   icon: window.vSvg('underline', 11), cls: 'bg-amber-100 text-amber-900 border-amber-300 underline' },
+    arrow:     { label: 'Ikon Panah',    short: 'PANAH',   icon: window.vSvg('arrow', 11), cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
   };
 
   const STOPWORDS = new Set([
@@ -22373,7 +23095,7 @@
     }
     syncManualSubtitleUI();
     VEREN.renderer?.renderFrame?.();
-    VEREN.core.showToast('✨ Magic Style diterapkan ke teks manual!', 'success');
+    VEREN.core.showToast('Magic Style diterapkan ke teks manual', 'success');
   }
 
   /* ==================== 1. UPGRADE MANUAL TEXT RENDERER (SUPPORTS BOTH SUBTITLE-STYLE & CLASSIC) ==================== */
@@ -22572,8 +23294,8 @@
     modeBar.id = 'mtStyleModeBar';
     modeBar.className = 'grid grid-cols-2 gap-1 p-1 rounded-xl bg-white border border-sky-200';
     modeBar.innerHTML = `
-      <button type="button" id="btnMtModeSubtitle" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">✨ Gaya Auto-Subtitle</button>
-      <button type="button" id="btnMtModeClassic" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">Aa Teks Polos</button>
+      <button type="button" id="btnMtModeSubtitle" class="inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg text-[11px] font-semibold transition">${window.vSvg('wand', 12)}<span>Gaya Auto-Subtitle</span></button>
+      <button type="button" id="btnMtModeClassic" class="inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg text-[11px] font-semibold transition">${window.vSvg('type', 12)}<span>Teks Polos</span></button>
     `;
 
     // Full Subtitle-Style Panel for Manual Text
@@ -22587,8 +23309,8 @@
           <input id="chkMtUseGlobalStyle" type="checkbox" class="accent-pink-500 w-3.5 h-3.5" />
           <span>Ikuti Style Tab 4</span>
         </label>
-        <button id="btnMtCopyGlobalStyle" type="button" class="px-2 py-0.5 rounded-lg bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[9.5px] font-bold transition">
-          📋 Salin Style Auto
+        <button id="btnMtCopyGlobalStyle" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[10px] font-semibold transition">
+          ${window.vSvg('copy', 11)}<span>Salin Style Auto</span>
         </button>
       </div>
 
@@ -22597,7 +23319,7 @@
         <div class="flex items-center justify-between gap-1">
           <span class="text-[10px] font-bold text-vink">Gaya Per Kata <span id="lblMtActiveWord" class="text-vaccent"></span></span>
           <div class="flex items-center gap-1">
-            <button id="btnMtMagicStyle" type="button" class="px-1.5 py-0.5 rounded-md bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[9.5px] font-bold">✨ Magic</button>
+            <button id="btnMtMagicStyle" type="button" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[10px] font-semibold">${window.vSvg("wand", 10)}<span>Magic</span></button>
             <button id="btnMtResetWordsNormal" type="button" class="text-[9.5px] text-vmuted hover:text-vaccent underline decoration-dotted">Normal</button>
           </div>
         </div>
@@ -23006,12 +23728,12 @@
 
     const isSubMode = cur.styleMode === 'subtitle';
     if (btnSub) {
-      btnSub.className = `py-1 px-2 rounded-lg text-[10.5px] font-bold transition ${
+      btnSub.className = `inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg text-[11px] font-semibold transition ${
         isSubMode ? 'bg-vaccent text-white shadow-xs' : 'text-vmuted hover:text-vink'
       }`;
     }
     if (btnCls) {
-      btnCls.className = `py-1 px-2 rounded-lg text-[10.5px] font-bold transition ${
+      btnCls.className = `inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg text-[11px] font-semibold transition ${
         !isSubMode ? 'bg-sky-600 text-white shadow-xs' : 'text-vmuted hover:text-vink'
       }`;
     }
@@ -23105,7 +23827,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.5.0';
+    VEREN.version = '2.6.8';
   }
 
   if (document.readyState === 'loading') {
@@ -23328,7 +24050,7 @@
     VEREN.renderer?.renderFrame?.();
 
     if (!silent && (packSfxList.length !== prevSfxCount || packFontList.length !== prevFontCount)) {
-      VEREN.core.showToast(`📦 Pack diperbarui realtime: ${packSfxList.length} SFX · ${packFontList.length} Font`, 'success');
+      VEREN.core.showToast(`Pack diperbarui realtime: ${packSfxList.length} SFX · ${packFontList.length} Font`, 'success');
     }
   }
 
@@ -23531,7 +24253,7 @@
       row.classList.toggle('bg-vblushsoft', playing);
       row.classList.toggle('border-vaccent', playing);
       const ico = row.querySelector('.sfx-play-ico');
-      if (ico) ico.textContent = playing ? '🔊' : '▶';
+      if (ico) ico.innerHTML = playing ? window.vSvg('volume', 12) : window.vSvg('play', 10);
     });
   }
 
@@ -23560,7 +24282,7 @@
     VEREN.ui.selectedSfxId = clip.id;
     VEREN.core.updateEmptyStates();
     VEREN.timeline?.renderTimeline?.();
-    VEREN.core.showToast(`🔊 SFX "${item.name}" ditambahkan di ${VEREN.core.formatTimecode(st)}`, 'success');
+    VEREN.core.showToast(`SFX "${item.name}" ditambahkan di ${VEREN.core.formatTimecode(st)}`, 'success');
     return clip;
   }
 
@@ -23768,7 +24490,7 @@
       }
     }
     if (btnFolder) {
-      btnFolder.textContent = packSourceMode === 'desktop' ? '📂 Buka Folder' : '📂 Pilih Folder';
+      btnFolder.innerHTML = `${window.vSvg('folder', 11)}<span>${packSourceMode === 'desktop' ? 'Buka Folder' : 'Pilih Folder'}</span>`;
     }
   }
 
@@ -23783,7 +24505,7 @@
       listEl.innerHTML = `
         <div class="p-3 text-center text-[10.5px] font-data text-vmuted">
           ${packSourceMode === 'none'
-            ? 'Klik <strong>📂 Pilih Folder</strong> lalu paste file .mp3/.wav ke subfolder <strong>Sound Effects</strong>.'
+            ? 'Klik <strong>Pilih Folder</strong> lalu paste file .mp3/.wav ke subfolder <strong>Sound Effects</strong>.'
             : (q ? 'Sound effect tidak ditemukan.' : 'Belum ada file audio di folder <strong>Sound Effects</strong>. Langsung paste .mp3/.wav ke sana — otomatis muncul realtime!')}
         </div>`;
       return;
@@ -23804,7 +24526,7 @@
 
       row.innerHTML = `
         <button type="button" class="btn-sfx-audition flex-1 min-w-0 flex items-center gap-1.5 text-left">
-          <span class="sfx-play-ico text-[11px] flex-shrink-0">${playing ? '🔊' : '▶'}</span>
+          <span class="sfx-play-ico inline-flex items-center justify-center flex-shrink-0 text-vmuted">${playing ? window.vSvg('volume', 12) : window.vSvg('play', 10)}</span>
           <span class="text-[11px] font-semibold text-vink truncate"></span>
         </button>
         <button type="button" class="btn-sfx-add w-6 h-6 rounded-lg bg-vblushsoft hover:bg-vaccent hover:text-white text-vaccenthover border border-pink-200 text-xs font-extrabold flex items-center justify-center flex-shrink-0 transition" title="Tambahkan ke Timeline di playhead">+</button>
@@ -23830,7 +24552,7 @@
         e.dataTransfer.setData('application/x-veren-sfx', item.id);
         const ghost = document.createElement('div');
         ghost.style.cssText = 'position:fixed;top:-200px;left:-200px;padding:6px 12px;border-radius:999px;background:#EC4899;color:#fff;font-family:Poppins,sans-serif;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 8px 18px rgba(236,72,153,0.4);';
-        ghost.textContent = `🔊 ${item.name} → Timeline`;
+        ghost.textContent = `SFX: ${item.name} → Timeline`;
         document.body.appendChild(ghost);
         e.dataTransfer.setDragImage(ghost, 20, 14);
         setTimeout(() => ghost.remove(), 0);
@@ -23876,7 +24598,7 @@
       listEl.innerHTML = `
         <div class="p-3 text-center text-[10.5px] font-data text-vmuted">
           ${packSourceMode === 'none'
-            ? 'Klik <strong>📂 Pilih Folder</strong> lalu paste file .ttf/.otf/.woff2 ke subfolder <strong>Fonts</strong>.'
+            ? 'Klik <strong>Pilih Folder</strong> lalu paste file .ttf/.otf/.woff2 ke subfolder <strong>Fonts</strong>.'
             : (q ? 'Font tidak ditemukan.' : 'Belum ada file font di folder <strong>Fonts</strong>. Langsung paste .ttf/.otf ke sana — otomatis muncul realtime!')}
         </div>`;
       return;
@@ -23938,12 +24660,12 @@
       card.innerHTML = `
         <div class="flex items-center justify-between gap-1.5">
           <div class="flex items-center gap-1.5 min-w-0">
-            <h3 class="text-xs font-bold text-vink truncate">📦 Asset Pack</h3>
+            <h3 class="text-xs font-bold text-vink truncate inline-flex items-center gap-1.5">${window.vSvg("package", 13)}<span>Asset Pack</span></h3>
             <span id="packLiveBadge" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200">BELUM TERHUBUNG</span>
           </div>
           <div class="flex items-center gap-1 flex-shrink-0">
-            <button id="btnPackOpenFolder" type="button" class="px-2 py-1 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10px] font-bold shadow-xs transition whitespace-nowrap">
-              📂 Pilih Folder
+            <button id="btnPackOpenFolder" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-vaccent hover:bg-vaccenthover text-white text-[10px] font-semibold shadow-xs transition whitespace-nowrap">
+              ${window.vSvg('folder', 11)}<span>Pilih Folder</span>
             </button>
           </div>
         </div>
@@ -23957,7 +24679,7 @@
         <!-- Sound Effect Dropdown -->
         <div class="border border-vborder rounded-xl bg-white overflow-hidden">
           <button id="btnTogglePackSfx" type="button" class="w-full px-2.5 py-2 flex items-center justify-between text-left hover:bg-vblushsoft/50 transition">
-            <span class="text-[11px] font-bold text-vink">🔊 Sound Effects</span>
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-vink">${window.vSvg("volume", 12)}<span>Sound Effects</span></span>
             <div class="flex items-center gap-1.5">
               <span id="lblPackSfxCount" class="text-[10px] tabular-nums font-semibold text-vaccent">0 sound</span>
               <span id="icoPackSfxChev" class="text-[10px] text-vmuted transition-transform">▾</span>
@@ -23973,7 +24695,7 @@
         <!-- Font Pack Dropdown (Live Preview Sesuai Kata Tertulis) -->
         <div class="border border-vborder rounded-xl bg-white overflow-hidden">
           <button id="btnTogglePackFont" type="button" class="w-full px-2.5 py-2 flex items-center justify-between text-left hover:bg-vblushsoft/50 transition">
-            <span class="text-[11px] font-bold text-vink">🔤 Font Pack (Live Preview)</span>
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-vink">${window.vSvg("type", 12)}<span>Font Pack (Live Preview)</span></span>
             <div class="flex items-center gap-1.5">
               <span id="lblPackFontCount" class="text-[10px] tabular-nums font-semibold text-vaccent">0 font</span>
               <span id="icoPackFontChev" class="text-[10px] text-vmuted transition-transform">▾</span>
@@ -24047,7 +24769,7 @@
         wrap.className = 'border border-pink-200 rounded-xl bg-vblushsoft/45 overflow-hidden';
         wrap.innerHTML = `
           <button id="btnToggleTab4PackFont" type="button" class="w-full px-2.5 py-1.5 flex items-center justify-between text-left hover:bg-vblush/60 transition">
-            <span class="text-[10.5px] font-bold text-vaccenthover">📦 Pilih dari Font Pack (Preview Kata)</span>
+            <span class="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-vaccenthover">${window.vSvg("package", 12)}<span>Pilih dari Font Pack (Preview Kata)</span></span>
             <div class="flex items-center gap-1">
               <span id="lblTab4PackFontCount" class="text-[9.5px] tabular-nums font-bold text-vaccent">0 font</span>
               <span id="icoTab4PackFontChev" class="text-[10px] text-vmuted transition-transform">▾</span>
@@ -24095,7 +24817,7 @@
         sfxDropTime = Math.max(0, relX / pps);
         if (dropLine && dropBadge) {
           dropLine.style.left = (sfxDropTime * pps) + 'px';
-          dropBadge.textContent = `🔊 ${VEREN.core.formatTimecode(sfxDropTime)}`;
+          dropBadge.textContent = `SFX ${VEREN.core.formatTimecode(sfxDropTime)}`;
           dropLine.classList.remove('hidden');
         }
       });
@@ -24239,7 +24961,7 @@
       blk.style.left = ((Number(clip.timelineStart) || 0) * pps) + 'px';
       blk.style.width = Math.max(30, dur * pps) + 'px';
       blk.innerHTML = `
-        <span class="text-[9.5px] font-bold truncate pointer-events-none flex-1">🔊 ${clip.name}</span>
+        <span class="inline-flex items-center gap-1 text-[9.5px] font-bold truncate pointer-events-none flex-1 min-w-0">${window.vSvg("volume", 10)}<span class="truncate">${clip.name}</span></span>
         <button type="button" class="sfx-del-btn z-20 text-[9px] font-bold opacity-75 hover:opacity-100 px-1 rounded hover:bg-rose-500 hover:text-white" title="Hapus SFX">✕</button>
         <div class="sfx-trim-r absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-amber-600/40 z-20" title="Potong durasi akhir SFX"></div>
       `;
@@ -24728,7 +25450,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.5.0',
+      version: VEREN.version || '2.6.8',
       score,
       grade,
       auditDurationMs,
@@ -24791,7 +25513,7 @@
 
         <div id="selfTestBody" class="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
           <div class="py-12 text-center space-y-2">
-            <div class="text-pink-400 font-bold text-sm animate-pulse">⚡ Menjalankan Benchmark 60-Frame 1080p + Audit PCM + Scanner Bug/Glitch...</div>
+            <div class="inline-flex items-center justify-center gap-2 text-pink-400 font-bold text-sm animate-pulse">${window.vSvg("zap", 15)}<span>Menjalankan Benchmark 60-Frame 1080p + Audit PCM + Scanner Bug/Glitch...</span></div>
             <div class="text-[11px] text-white/50 font-data">Mengukur metrik performa riil dan integritas seluruh modul VEREN...</div>
           </div>
         </div>
@@ -24799,7 +25521,7 @@
         <div class="px-5 py-3 border-t border-white/10 bg-[#140F17] flex items-center justify-between gap-2">
           <span id="selfTestFooterMeta" class="text-[10px] text-white/50 tabular-nums">Mengukur...</span>
           <div class="flex items-center gap-2">
-            <button id="btnCopySelfTestReport" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold transition">📋 Salin JSON</button>
+            <button id="btnCopySelfTestReport" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold transition">${window.vSvg("copy", 12)}<span>Salin JSON</span></button>
             <button id="btnRerunSelfTest" type="button" class="px-3.5 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-[11px] font-bold shadow-sm transition">↻ Jalankan Ulang</button>
           </div>
         </div>
@@ -24874,7 +25596,7 @@
       <!-- Detailed Quantitative Panels -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-1">
-          <div class="text-[11px] font-bold text-pink-300 mb-1.5">⚡ Performa Render & Audio PCM</div>
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-pink-300 mb-1.5">${window.vSvg("zap", 12)}<span>Performa Render & Audio PCM</span></div>
           ${rowMetric('Frame Time Rata-rata (60f)', `${r.render.avgMs.toFixed(2)} ms`, r.render.avgMs <= 16.67)}
           ${rowMetric('Frame Time P95 / Peak', `${r.render.p95Ms.toFixed(2)} / ${r.render.peakMs.toFixed(2)} ms`, r.render.p95Ms <= 22)}
           ${rowMetric('Budget 60 FPS Terpakai', `${r.render.budgetPct.toFixed(1)}%`, r.render.budgetPct <= 100)}
@@ -24884,7 +25606,7 @@
         </div>
 
         <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-1">
-          <div class="text-[11px] font-bold text-pink-300 mb-1.5">🧪 Memori, Export & Asset Pack</div>
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-pink-300 mb-1.5">${window.vSvg("cpu", 12)}<span>Memori, Export & Asset Pack</span></div>
           ${rowMetric('JS Heap Memory', r.system.heapUsedMB !== null ? `${r.system.heapUsedMB.toFixed(1)} / ${r.system.heapLimitMB.toFixed(0)} MB (${r.system.heapPct.toFixed(1)}%)` : 'N/A (WebView)', (r.system.heapPct || 0) < 80)}
           ${rowMetric('LocalStorage Quota', `${r.system.lsKB.toFixed(1)} / 5120 KB (${r.system.lsPct.toFixed(1)}%)`, r.system.lsPct < 80)}
           ${rowMetric('WebCodecs H.264 1080p60', `${r.system.h264Ok ? 'READY' : 'FALLBACK'} (${r.system.codecProbeMs.toFixed(1)} ms)`, r.system.h264Ok)}
@@ -24896,7 +25618,7 @@
 
       <!-- Bug & Glitch Matrix -->
       <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5">
-        <div class="text-[11px] font-bold text-pink-300 mb-2">🔍 Matriks Deteksi Bug & Glitch (Angka Riil)</div>
+        <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-pink-300 mb-2">${window.vSvg("search", 12)}<span>Matriks Deteksi Bug & Glitch (Angka Riil)</span></div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10.5px] tabular-nums">
           <div class="bg-black/25 rounded-xl px-2.5 py-1.5 flex justify-between"><span>JS Error</span><strong class="${r.anomalies.runtimeErrors ? 'text-rose-400' : 'text-emerald-300'}">${r.anomalies.runtimeErrors}</strong></div>
           <div class="bg-black/25 rounded-xl px-2.5 py-1.5 flex justify-between"><span>Promise Err</span><strong class="${r.anomalies.unhandledRejections ? 'text-rose-400' : 'text-emerald-300'}">${r.anomalies.unhandledRejections}</strong></div>
@@ -24911,7 +25633,7 @@
 
       <!-- Findings List -->
       <div class="space-y-1.5">
-        <div class="text-[11px] font-bold text-pink-300">📋 Temuan & Diagnosa (${r.issues.length})</div>
+        <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-pink-300">${window.vSvg("filetext", 12)}<span>Temuan & Diagnosa (${r.issues.length})</span></div>
         ${issuesHtml}
       </div>
     `;
@@ -25094,7 +25816,7 @@
     VEREN.renderer?.renderFrame?.();
     closeHomePage();
     VEREN.core.switchTab('media');
-    VEREN.core.showToast(`✨ Proyek baru "${s.projectName}" siap digunakan!`, 'success');
+    VEREN.core.showToast(`Proyek baru "${s.projectName}" siap digunakan`, 'success');
 
     // 5. Clear persisted localStorage + IndexedDB session in background (timeout-safe, cannot block UI)
     VEREN.session?.clearSession?.();
@@ -25138,7 +25860,7 @@
         <div class="px-5 py-3.5 bg-vblushsoft/60 border-t border-vborder flex flex-wrap justify-end gap-2">
           <button type="button" class="btn-close-np px-3 py-1.5 rounded-xl border border-vborder bg-white text-xs font-semibold text-vink hover:bg-vbg transition">Batal</button>
           <button id="btnNpDiscard" type="button" class="px-3.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">Buat Baru Saja</button>
-          <button id="btnNpSaveFirst" type="button" class="px-4 py-1.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold shadow-sm transition">💾 Simpan Dulu & Baru</button>
+          <button id="btnNpSaveFirst" type="button" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-semibold shadow-sm transition">${window.vSvg("save", 13)}<span>Simpan Dulu & Baru</span></button>
         </div>
       </div>
     `;
@@ -25265,7 +25987,7 @@
             <span class="px-2 py-0.5 rounded-full bg-vblushsoft border border-pink-200 text-[10px] font-bold text-vaccenthover">v${ver}</span>
           </div>
           <div class="flex items-center gap-2">
-            <button id="btnHomeSettings" type="button" class="px-3 py-1.5 rounded-xl border border-vborder bg-white hover:bg-vblushsoft text-xs font-semibold text-vink transition">⚙ Settings</button>
+            <button id="btnHomeSettings" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-vborder bg-white hover:bg-vblushsoft text-xs font-semibold text-vink transition">${window.vSvg("settings", 13)}<span>Settings</span></button>
             <button id="btnHomeBackToEditor" type="button" class="px-3.5 py-1.5 rounded-xl bg-vblush hover:bg-pink-200/80 text-vaccenthover border border-pink-200 text-xs font-bold transition">
               ${hasCurrent ? '← Lanjutkan Editor' : 'Masuk ke Editor →'}
             </button>
@@ -25288,7 +26010,7 @@
 
               <button id="btnHomeOpenVeren" type="button"
                 class="p-6 rounded-3xl bg-white hover:bg-vblushsoft border border-vborder hover:border-pink-300 text-left shadow-xs transition flex flex-col justify-between">
-                <div class="w-10 h-10 rounded-xl bg-vblush text-vaccenthover flex items-center justify-center text-lg">📂</div>
+                <div class="w-10 h-10 rounded-xl bg-vblush text-vaccenthover flex items-center justify-center">${window.vSvg("folder", 18)}</div>
                 <div class="mt-3">
                   <div class="text-sm font-extrabold text-vink">Open Project (.veren)</div>
                   <div class="text-[11px] text-vmuted font-data mt-0.5">Buka file proyek dari komputer.</div>
@@ -25305,7 +26027,7 @@
                 <div class="text-[11px] text-vmuted font-data">${VEREN.state.aspectRatio} · ${(VEREN.state.videoClips || []).length} klip · ${(VEREN.state.phrases || []).length} subtitle</div>
               </div>
               <div class="flex items-center gap-2 flex-shrink-0">
-                <button id="btnHomeSaveCurrent" type="button" class="px-3 py-1.5 rounded-xl border border-vborder bg-vbg hover:bg-vblushsoft text-xs font-semibold text-vink transition">💾 Simpan</button>
+                <button id="btnHomeSaveCurrent" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-vborder bg-vbg hover:bg-vblushsoft text-xs font-semibold text-vink transition">${window.vSvg("save", 13)}<span>Simpan</span></button>
                 <button id="btnHomeResumeCurrent" type="button" class="px-3.5 py-1.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold transition">Buka Editor</button>
               </div>
             </div>` : ''}
@@ -25364,7 +26086,7 @@
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-vborder">
               <button type="button" class="btn-hp-open flex-1 py-1.5 rounded-xl bg-vblushsoft hover:bg-vaccent hover:text-white text-vaccenthover text-[11px] font-bold transition">Buka Proyek</button>
-              <button type="button" class="btn-hp-del px-2.5 py-1.5 rounded-xl border border-vborder hover:bg-rose-50 hover:text-rose-600 text-vmuted text-[11px] font-semibold transition" title="Hapus">🗑</button>
+              <button type="button" class="btn-hp-del inline-flex items-center justify-center px-2.5 py-1.5 rounded-xl border border-vborder hover:bg-rose-50 hover:text-rose-600 text-vmuted text-[11px] font-semibold transition" title="Hapus">${window.vSvg("trash", 12)}</button>
             </div>
           `;
           card.querySelector('.truncate').textContent = item.name || 'Untitled Project';
@@ -25404,7 +26126,7 @@
         <div class="px-5 py-4 bg-gradient-to-r from-vbg to-vblush border-b border-vborder flex items-center justify-between">
           <div>
             <div class="text-[10px] font-bold uppercase tracking-wider text-vaccenthover">Pengaturan Aplikasi</div>
-            <h2 class="text-sm font-extrabold text-vink mt-0.5">⚙ Settings VEREN</h2>
+            <h2 class="inline-flex items-center gap-1.5 text-sm font-extrabold text-vink mt-0.5">${window.vSvg("settings", 15)}<span>Settings VEREN</span></h2>
           </div>
           <button type="button" class="btn-close-set w-7 h-7 rounded-full bg-white/80 hover:bg-white text-vmuted font-bold text-xs">✕</button>
         </div>
@@ -25412,7 +26134,7 @@
         <div class="p-5 space-y-4 max-h-[72vh] overflow-y-auto text-xs">
           <!-- Canvas & Export Defaults -->
           <div class="rounded-2xl border border-vborder bg-vbg/60 p-3.5 space-y-2.5">
-            <div class="text-[11px] font-extrabold text-vink">🎬 Kanvas & Default Export</div>
+            <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-vink">${window.vSvg("film", 13)}<span>Kanvas & Default Export</span></div>
             <div class="grid grid-cols-3 gap-2">
               <div>
                 <label class="block text-[10px] text-vmuted font-semibold mb-1">Aspect Ratio</label>
@@ -25446,7 +26168,7 @@
 
           <!-- AI Subtitle Settings -->
           <div class="rounded-2xl border border-vborder bg-vbg/60 p-3.5 space-y-2.5">
-            <div class="text-[11px] font-extrabold text-vink">✨ AI Auto-Caption</div>
+            <div class="inline-flex items-center gap-1.5 text-[11px] font-bold text-vink">${window.vSvg("mic", 13)}<span>AI Auto-Caption</span></div>
             <div>
               <label class="block text-[10px] text-vmuted font-semibold mb-1">Gemini API Key</label>
               <input id="setGeminiKey" type="password" placeholder="Masukkan Gemini API Key..."
@@ -25455,8 +26177,8 @@
             <div>
               <label class="block text-[10px] text-vmuted font-semibold mb-1">Mode Default Caption</label>
               <select id="setCaptionMode" class="w-full px-2 py-1.5 rounded-lg border border-vborder bg-white font-semibold outline-none">
-                <option value="verbatim" ${curMode === 'verbatim' ? 'selected' : ''}>📝 Verbatim (Transkrip setiap kata per kalimat)</option>
-                <option value="contextual" ${curMode === 'contextual' ? 'selected' : ''}>💡 Kontekstual (Poin-poin penting saja)</option>
+                <option value="verbatim" ${curMode === 'verbatim' ? 'selected' : ''}>Verbatim (Transkrip setiap kata per kalimat)</option>
+                <option value="contextual" ${curMode === 'contextual' ? 'selected' : ''}>Kontekstual (Poin-poin penting saja)</option>
               </select>
             </div>
           </div>
@@ -25464,12 +26186,12 @@
           <!-- Asset Pack & Storage -->
           <div class="rounded-2xl border border-vborder bg-vbg/60 p-3.5 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-[11px] font-extrabold text-vink">📦 Asset Pack Realtime</span>
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-vink">${window.vSvg("package", 13)}<span>Asset Pack Realtime</span></span>
               <span class="text-[10px] font-bold text-vaccent">${packInfo.sfxCount} SFX · ${packInfo.fontCount} Font</span>
             </div>
             <div class="text-[10.5px] text-vmuted font-data truncate">${packInfo.folder || 'Belum terhubung — klik tombol di bawah untuk memilih folder Pack'}</div>
             <div class="flex gap-2 pt-1">
-              <button id="btnSetPackFolder" type="button" class="flex-1 py-1.5 rounded-xl bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[11px] font-bold transition">📂 Buka / Pilih Folder Pack</button>
+              <button id="btnSetPackFolder" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-vblushsoft hover:bg-vblush text-vaccenthover border border-pink-200 text-[11px] font-semibold transition">${window.vSvg("folder", 12)}<span>Buka / Pilih Folder Pack</span></button>
               <button id="btnSetClearAutosave" type="button" class="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition">Hapus Cache Sesi</button>
             </div>
           </div>
@@ -25543,7 +26265,7 @@
     m.innerHTML = `
       <div class="bg-white border-2 border-pink-200 rounded-3xl shadow-2xl w-full max-w-md overflow-hidden">
         <div class="px-5 py-3.5 bg-vblushsoft border-b border-vborder flex items-center justify-between">
-          <h2 class="text-sm font-extrabold text-vink">⌨ Pintasan Keyboard VEREN</h2>
+          <h2 class="inline-flex items-center gap-1.5 text-sm font-extrabold text-vink">${window.vSvg("keyboard", 15)}<span>Pintasan Keyboard VEREN</span></h2>
           <button type="button" class="btn-close-sc w-7 h-7 rounded-full bg-white text-vmuted font-bold text-xs">✕</button>
         </div>
         <div class="p-4 max-h-[65vh] overflow-y-auto divide-y divide-vborder">
@@ -25789,7 +26511,7 @@
     const activeCls = 'bg-vaccent text-white shadow-xs';
     const inactiveCls = 'text-vmuted hover:text-vink';
 
-    const base = 'py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition';
+    const base = 'inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition';
     const btnW = document.getElementById('btnStyleRevealWord');
     const btnA = document.getElementById('btnStyleRevealAll');
     if (btnW) btnW.className = `${base} ${clean === 'word' ? activeCls : inactiveCls}`;
@@ -25818,8 +26540,8 @@
     if (!opts.silent) {
       VEREN.core?.showToast?.(
         clean === 'all'
-          ? '⚡ Mode Caption: All in Once (1 kalimat langsung muncul bersamaan)'
-          : '💬 Mode Caption: Word for Word (kata demi kata)',
+          ? 'Mode Caption: All in Once (1 kalimat muncul bersamaan)'
+          : 'Mode Caption: Word for Word (kata demi kata)',
         'success'
       );
     }
@@ -25965,9 +26687,9 @@
     if (subHint) {
       const phrCount = (VEREN.state?.phrases || []).length;
       if (phrCount > 0) {
-        subHint.innerHTML = `✅ Subtitle sudah ada (<strong>${phrCount} kalimat</strong>) — langsung dianalisis AI tanpa transkrip ulang.`;
+        subHint.innerHTML = `${window.vSvg('check', 12)} Subtitle sudah ada (<strong>${phrCount} kalimat</strong>) — langsung dianalisis AI tanpa transkrip ulang.`;
       } else {
-        subHint.innerHTML = `🎙️ Subtitle belum ada — AI akan otomatis <strong>transkrip dulu</strong> lalu memilih bagian penting sesuai target durasi.`;
+        subHint.innerHTML = `${window.vSvg('mic', 12)} Subtitle belum ada — AI akan otomatis <strong>transkrip dulu</strong> lalu memilih bagian penting sesuai target durasi.`;
       }
     }
   }
@@ -25991,7 +26713,7 @@
       return;
     }
     box.classList.remove('hidden');
-    box.textContent = '⚠️ ' + msg;
+    box.textContent = msg;
   }
 
   /* ==================== 1. BUILD MERGED KEEP INTERVALS & TIMELINE CUT OVERLAYS ==================== */
@@ -26167,7 +26889,7 @@
     const origBtnHtml = btnRun ? btnRun.innerHTML : '';
     if (btnRun) {
       btnRun.disabled = true;
-      btnRun.innerHTML = '⏳ Memproses AI Time Limiter...';
+      btnRun.innerHTML = 'Memproses AI Time Limiter...';
     }
 
     try {
@@ -26355,7 +27077,7 @@
 
       const keptCount = planItems.filter(x => x.keep).length;
       VEREN.core.showToast(
-        `⏱️ AI Time Limiter siap! ${keptCount}/${planItems.length} kalimat dipilih (${formatMMSS(totalDur)} → ${formatMMSS(currentPlan.estimatedDur)}). Tekan Play untuk preview atau klik Apply Cut!`,
+        `AI Time Limiter siap: ${keptCount}/${planItems.length} kalimat dipilih (${formatMMSS(totalDur)} → ${formatMMSS(currentPlan.estimatedDur)}). Tekan Spasi untuk preview atau klik Apply Cut.`,
         'success'
       );
     } catch (err) {
@@ -26494,8 +27216,8 @@
     const btnTl = document.getElementById('btnAutoCutModeTl');
     const activeCls = 'bg-vaccent text-white shadow-xs';
     const inactiveCls = 'text-vmuted hover:text-vink';
-    if (btnPcm) btnPcm.className = `py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition ${!isTl ? activeCls : inactiveCls}`;
-    if (btnTl) btnTl.className = `py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition ${isTl ? activeCls : inactiveCls}`;
+    if (btnPcm) btnPcm.className = `inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition ${!isTl ? activeCls : inactiveCls}`;
+    if (btnTl) btnTl.className = `inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition ${isTl ? activeCls : inactiveCls}`;
 
     const pcmCard = document.getElementById('v240PcmSilenceCard');
     const silListCard = document.getElementById('silenceListCard');
@@ -26510,9 +27232,9 @@
     if (tlReview) tlReview.classList.toggle('hidden', !isTl || !currentPlan);
 
     if (applyBtn) {
-      applyBtn.textContent = isTl
-        ? '✂ Apply Time Limiter — Potong ke Durasi Target'
-        : '✂ Apply Cut — Hapus Area Silence';
+      applyBtn.innerHTML = isTl
+        ? `${window.vSvg('scissors', 13)}<span>Apply Time Limiter — Potong ke Durasi Target</span>`
+        : `${window.vSvg('scissors', 13)}<span>Apply Cut — Hapus Area Silence</span>`;
     }
 
     if (isTl) {
@@ -26537,11 +27259,11 @@
     switcher.id = 'v240AutoCutModeSwitch';
     switcher.className = 'grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-vblushsoft border border-pink-200 flex-shrink-0';
     switcher.innerHTML = `
-      <button type="button" id="btnAutoCutModePcm" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold bg-vaccent text-white shadow-xs transition">
-        🔇 Silence (PCM)
+      <button type="button" id="btnAutoCutModePcm" class="inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-vaccent text-white shadow-xs transition">
+        ${window.vSvg('mute', 12)}<span>Silence (PCM)</span>
       </button>
-      <button type="button" id="btnAutoCutModeTl" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold text-vmuted hover:text-vink transition">
-        ⏱️ Time Limiter AI
+      <button type="button" id="btnAutoCutModeTl" class="inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold text-vmuted hover:text-vink transition">
+        ${window.vSvg('clock', 12)}<span>Time Limiter AI</span>
       </button>
     `;
     tab.insertBefore(switcher, tab.firstChild);
@@ -26592,10 +27314,10 @@
       <div class="space-y-1">
         <label class="block text-[10px] font-bold text-vmuted">Fokus Pemotongan AI</label>
         <select id="selTlCutStyle" class="w-full text-[11px] font-semibold px-2.5 py-1.5 rounded-xl border border-vborder bg-vbg outline-none focus:border-vaccent">
-          <option value="balanced" selected>🎯 Padat & Utuh (Hook → Inti → Penutup)</option>
-          <option value="viral">🔥 Viral / Retention (Poin Paling Nendang)</option>
-          <option value="education">📚 Edukasi / Tutorial (Langkah Kunci)</option>
-          <option value="podcast">🎙️ Podcast / Cerita (Alur Natural)</option>
+          <option value="balanced" selected>Padat & Utuh (Hook → Inti → Penutup)</option>
+          <option value="viral">Viral / Retention (Poin Paling Kuat)</option>
+          <option value="education">Edukasi / Tutorial (Langkah Kunci)</option>
+          <option value="podcast">Podcast / Cerita (Alur Natural)</option>
         </select>
       </div>
 
@@ -26616,8 +27338,8 @@
 
       <div class="flex gap-1.5">
         <button id="btnRunTimeLimiter" type="button"
-          class="flex-1 py-2 px-3 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold shadow-sm transition">
-          ✨ Analisis & Pilih Bagian Penting
+          class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-semibold shadow-sm transition">
+          ${window.vSvg('wand', 13)}<span>Analisis & Pilih Bagian Penting</span>
         </button>
         <button id="btnResetTimeLimiter" type="button" title="Reset tanda Time Limiter"
           class="px-2.5 py-2 rounded-xl border border-vborder bg-white hover:bg-rose-50 hover:text-rose-600 text-[11px] font-semibold text-vmuted transition">
@@ -26629,7 +27351,7 @@
       <div id="tlProgressBox" class="hidden rounded-xl border border-pink-200 bg-vblushsoft/90 p-2.5 space-y-1.5">
         <div class="flex items-center justify-between gap-2">
           <span id="tlProgressText" class="text-[10px] font-bold text-vaccenthover leading-snug flex-1">Memproses...</span>
-          <button id="btnStopTimeLimiter" type="button" class="px-2 py-0.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[9.5px] font-extrabold flex-shrink-0">⏹ Stop</button>
+          <button id="btnStopTimeLimiter" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[10px] font-semibold flex-shrink-0">${window.vSvg("stop", 10)}<span>Stop</span></button>
         </div>
         <div class="w-full h-1.5 rounded-full bg-white border border-pink-200 overflow-hidden">
           <div id="tlProgressBar" class="h-full bg-vaccent rounded-full transition-all duration-200" style="width: 10%;"></div>
@@ -27440,6 +28162,423 @@
     document.addEventListener('DOMContentLoaded', initV250SpectralSync);
   } else {
     initV250SpectralSync();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.6.1 (STAGE 1/5): STUDIO DARK MODE & READABILITY CONTROLLER ==================== -->
+<script data-module="v2.6.1-studio-theme">
+(function () {
+  'use strict';
+
+  const DARK_MODE_KEY = 'veren_dark_mode_v1';
+
+  function applyDarkMode(enabled, persist = true) {
+    const isDark = !!enabled;
+    document.documentElement.classList.toggle('veren-dark', isDark);
+
+    const btn = document.getElementById('btnToggleDarkMode');
+    const icoMoon = document.getElementById('icoDarkMoon');
+    const icoSun = document.getElementById('icoDarkSun');
+    const lbl = document.getElementById('lblDarkModeSwitch');
+
+    if (btn) btn.setAttribute('aria-checked', String(isDark));
+    if (icoMoon) icoMoon.classList.toggle('hidden', !isDark);
+    if (icoSun) icoSun.classList.toggle('hidden', isDark);
+    if (lbl) lbl.textContent = isDark ? 'Gelap' : 'Terang';
+
+    if (persist) {
+      try { localStorage.setItem(DARK_MODE_KEY, isDark ? '1' : '0'); } catch (e) {}
+    }
+
+    VEREN.timeline?.redrawVisibleCanvases?.();
+  }
+
+  function toggleDarkMode() {
+    const next = !document.documentElement.classList.contains('veren-dark');
+    applyDarkMode(next, true);
+  }
+
+  function initV261StudioTheme() {
+    if (!window.VEREN || window.VEREN._v261ThemeLoaded) return;
+    window.VEREN._v261ThemeLoaded = true;
+
+    let saved = null;
+    try { saved = localStorage.getItem(DARK_MODE_KEY); } catch (e) {}
+    applyDarkMode(saved === '1', false);
+
+    document.getElementById('btnToggleDarkMode')?.addEventListener('click', toggleDarkMode);
+
+    VEREN.theme = {
+      setDarkMode: applyDarkMode,
+      toggleDarkMode,
+      isDarkMode: () => document.documentElement.classList.contains('veren-dark')
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV261StudioTheme);
+  } else {
+    initV261StudioTheme();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.6.2 (STAGE 2/5): COLLAPSIBLE FEATURE CARDS (EXPAND / CONTRACT) ==================== -->
+<script data-module="v2.6.2-collapsible-cards">
+(function () {
+  'use strict';
+
+  const ACC_STATE_KEY = 'veren_acc_state_v1';
+  let accState = {};
+  try {
+    accState = JSON.parse(localStorage.getItem(ACC_STATE_KEY) || '{}') || {};
+  } catch (e) {
+    accState = {};
+  }
+
+  function saveAccState() {
+    try { localStorage.setItem(ACC_STATE_KEY, JSON.stringify(accState)); } catch (e) {}
+  }
+
+  function makeSvg(pathHtml, cls = '', size = 14) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.1');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    if (cls) svg.setAttribute('class', cls);
+    svg.innerHTML = pathHtml;
+    return svg;
+  }
+
+  function slugify(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 38) || 'card';
+  }
+
+  const SKIP_IDS = new Set([
+    'mediaSelectBar',
+    'mediaBinList',
+    'subtitleList',
+    'v240AutoCutModeSwitch',
+    'hookAiBehindSlot',
+    'adjustCurvesSlot',
+    'adjustFineSlidersSlot',
+    'phraseExtrasBox'
+  ]);
+
+  function isCollapsibleCandidate(el) {
+    if (!el || el.nodeType !== 1 || el.tagName !== 'DIV') return false;
+    if (el.dataset.vAccReady === '1' || el.dataset.vAccSkip === '1') return false;
+    if (el.id && SKIP_IDS.has(el.id)) return false;
+
+    const cls = el.className || '';
+    if (!cls.includes('rounded-2xl') || !cls.includes('border')) return false;
+    if (el.children.length < 2) return false;
+
+    const first = el.firstElementChild;
+    if (!first) return false;
+    if (first.tagName === 'H3') return true;
+    return !!first.querySelector('h3, .uppercase.tracking-wider, span.font-bold');
+  }
+
+  function setCardCollapsed(card, collapsed, persist = true) {
+    if (!card) return;
+    const isCol = !!collapsed;
+    card.classList.toggle('v-acc-collapsed', isCol);
+    const head = card.querySelector(':scope > .v-acc-head');
+    if (head) head.setAttribute('aria-expanded', String(!isCol));
+    if (persist && card.dataset.vAccKey) {
+      accState[card.dataset.vAccKey] = isCol;
+      saveAccState();
+    }
+    if (!isCol && card.querySelector('#toneCurveCanvas')) {
+      requestAnimationFrame(() => VEREN.adjust?.drawCurveEditor?.());
+    }
+    updateActiveTabSummary();
+  }
+
+  function upgradeCard(card, tabId, orderIdx) {
+    if (!isCollapsibleCandidate(card)) return;
+    card.dataset.vAccReady = '1';
+
+    const first = card.firstElementChild;
+    const titleSlot = document.createElement('div');
+    titleSlot.className = 'v-acc-title-slot';
+
+    const actionsSlot = document.createElement('div');
+    actionsSlot.className = 'v-acc-head-actions';
+
+    const liftedSubtitles = [];
+
+    if (first.tagName === 'H3') {
+      titleSlot.appendChild(first);
+    } else {
+      const h3 = first.querySelector('h3');
+      if (h3) {
+        // Move each child of the original header row safely (preserving all bound listeners!)
+        const rowChildren = Array.from(first.children);
+        rowChildren.forEach((ch) => {
+          if (ch === h3) {
+            titleSlot.appendChild(h3);
+          } else if (ch.contains(h3)) {
+            // Left wrapper that holds h3 + optional badge or subtitle paragraph
+            Array.from(ch.children).forEach((sub) => {
+              if (sub === h3 || sub.contains(h3)) {
+                titleSlot.appendChild(sub);
+              } else if (sub.tagName === 'P' || (sub.tagName === 'DIV' && sub.className.includes('text-vmuted'))) {
+                liftedSubtitles.push(sub);
+              } else {
+                // Inline badge (e.g. BELUM TERHUBUNG) stays right beside title
+                titleSlot.appendChild(sub);
+              }
+            });
+          } else {
+            actionsSlot.appendChild(ch);
+          }
+        });
+      } else {
+        const rowChildren = Array.from(first.children);
+        if (rowChildren.length) {
+          titleSlot.appendChild(rowChildren[0]);
+          rowChildren.slice(1).forEach((ch) => actionsSlot.appendChild(ch));
+        } else {
+          const sp = document.createElement('span');
+          sp.textContent = first.textContent.trim();
+          titleSlot.appendChild(sp);
+        }
+      }
+      first.remove();
+    }
+
+    const plainTitle = (titleSlot.textContent || '').replace(/\s+/g, ' ').trim();
+    const accKey = `${tabId}__${card.id || slugify(plainTitle)}_${orderIdx}`;
+    card.dataset.vAccKey = accKey;
+
+    // Build body wrapper and move all remaining child nodes (preserves every listener & DOM ref!)
+    const body = document.createElement('div');
+    body.className = 'v-acc-body';
+    liftedSubtitles.forEach((sub) => {
+      sub.classList.add('!mt-0');
+      body.appendChild(sub);
+    });
+    while (card.firstChild) {
+      body.appendChild(card.firstChild);
+    }
+
+    // Build clickable header bar with monochrome chevron SVG
+    const head = document.createElement('div');
+    head.className = 'v-acc-head';
+    head.setAttribute('role', 'button');
+    head.setAttribute('tabindex', '0');
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'v-acc-title-wrap';
+    titleWrap.appendChild(makeSvg('<polyline points="6 9 12 15 18 9"/>', 'v-acc-chev', 14));
+    titleWrap.appendChild(titleSlot);
+    head.appendChild(titleWrap);
+
+    if (actionsSlot.children.length > 0) {
+      actionsSlot.addEventListener('click', (e) => e.stopPropagation());
+      actionsSlot.addEventListener('pointerdown', (e) => e.stopPropagation());
+      head.appendChild(actionsSlot);
+
+      // Smart Auto-Expand: turning ON an enable checkbox or clicking "+ Teks" in a collapsed card opens it automatically
+      actionsSlot.querySelectorAll('input[type="checkbox"]').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          if (chk.checked && card.classList.contains('v-acc-collapsed')) {
+            setCardCollapsed(card, false, true);
+          }
+        });
+      });
+      const addManualBtn = actionsSlot.querySelector('#btnSidebarAddManualText');
+      if (addManualBtn) {
+        addManualBtn.addEventListener('click', () => {
+          if (card.classList.contains('v-acc-collapsed')) setCardCollapsed(card, false, true);
+        });
+      }
+    }
+
+    card.classList.add('v-acc-card');
+    card.appendChild(head);
+    card.appendChild(body);
+
+    head.addEventListener('click', (e) => {
+      if (e.target.closest('button, input, select, label, a')) return;
+      setCardCollapsed(card, !card.classList.contains('v-acc-collapsed'), true);
+    });
+    head.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setCardCollapsed(card, !card.classList.contains('v-acc-collapsed'), true);
+      }
+    });
+
+    // Restore persisted collapse state (default expanded)
+    setCardCollapsed(card, accState[accKey] === true, false);
+  }
+
+  function scanAndUpgradeCards() {
+    const sidebar = document.getElementById('sidebarPanel');
+    if (!sidebar) return;
+
+    sidebar.querySelectorAll('.tab-pane').forEach((pane) => {
+      const tabId = pane.id || 'tab';
+      let order = 0;
+      const targets = [];
+
+      Array.from(pane.children).forEach((ch) => {
+        if (['hookAiBehindSlot', 'adjustCurvesSlot', 'adjustFineSlidersSlot'].includes(ch.id)) {
+          Array.from(ch.children).forEach((sub) => targets.push(sub));
+        } else {
+          targets.push(ch);
+        }
+      });
+
+      targets.forEach((card) => {
+        upgradeCard(card, tabId, order++);
+      });
+    });
+
+    updateActiveTabSummary();
+  }
+
+  function getVisibleCardsInActiveTab() {
+    const pane = document.querySelector('#sidebarPanel .tab-pane:not(.hidden)');
+    if (!pane) return [];
+    return Array.from(pane.querySelectorAll('.v-acc-card')).filter((c) => !c.classList.contains('hidden'));
+  }
+
+  function updateActiveTabSummary() {
+    const lbl = document.getElementById('lblSidebarAccCount');
+    if (!lbl) return;
+    const cards = getVisibleCardsInActiveTab();
+    if (!cards.length) {
+      lbl.textContent = '';
+      return;
+    }
+    const openCnt = cards.filter((c) => !c.classList.contains('v-acc-collapsed')).length;
+    lbl.textContent = `${openCnt}/${cards.length} terbuka`;
+  }
+
+  function setAllInActiveTab(collapse) {
+    const cards = getVisibleCardsInActiveTab();
+    cards.forEach((card) => setCardCollapsed(card, collapse, true));
+    updateActiveTabSummary();
+  }
+
+  function injectSidebarAccBar() {
+    const sidebar = document.getElementById('sidebarPanel');
+    const nav = sidebar?.querySelector('nav');
+    if (!sidebar || !nav || document.getElementById('vSidebarAccBar')) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'vSidebarAccBar';
+
+    const left = document.createElement('div');
+    left.className = 'flex items-center gap-2 min-w-0';
+    left.innerHTML = `
+      <span id="lblSidebarAccTab" class="text-[11px] font-semibold text-vink truncate">Media & Framing</span>
+      <span id="lblSidebarAccCount" class="text-[10.5px] tabular-nums text-vmuted"></span>
+    `;
+
+    const right = document.createElement('div');
+    right.className = 'flex items-center gap-1 flex-shrink-0';
+
+    const btnOpen = document.createElement('button');
+    btnOpen.id = 'btnAccExpandAll';
+    btnOpen.type = 'button';
+    btnOpen.className = 'v-acc-bar-btn';
+    btnOpen.title = 'Buka (Expand) semua bagian fitur di tab ini';
+    btnOpen.appendChild(makeSvg('<polyline points="7 13 12 18 17 13"/><polyline points="7 6 12 11 17 6"/>', '', 11));
+    btnOpen.appendChild(document.createTextNode('Buka'));
+
+    const btnClose = document.createElement('button');
+    btnClose.id = 'btnAccCollapseAll';
+    btnClose.type = 'button';
+    btnClose.className = 'v-acc-bar-btn';
+    btnClose.title = 'Ringkas (Contract) semua bagian fitur di tab ini';
+    btnClose.appendChild(makeSvg('<polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/>', '', 11));
+    btnClose.appendChild(document.createTextNode('Ringkas'));
+
+    btnOpen.addEventListener('click', () => setAllInActiveTab(false));
+    btnClose.addEventListener('click', () => setAllInActiveTab(true));
+
+    right.appendChild(btnOpen);
+    right.appendChild(btnClose);
+    bar.appendChild(left);
+    bar.appendChild(right);
+    nav.insertAdjacentElement('afterend', bar);
+
+    const TAB_TITLES = {
+      media: 'Media & Framing',
+      autocut: 'Auto-Cut & Time Limiter',
+      subtitles: 'Subtitles & Teks Manual',
+      adjust: 'Color Grading',
+      hook: 'Visual Hook',
+      style: 'Style & Layout'
+    };
+
+    const syncTabTitle = (tabName) => {
+      const el = document.getElementById('lblSidebarAccTab');
+      if (el) el.textContent = TAB_TITLES[tabName] || 'Panel Fitur';
+      setTimeout(() => {
+        scanAndUpgradeCards();
+        updateActiveTabSummary();
+      }, 20);
+    };
+
+    syncTabTitle(VEREN.ui?.activeTab || 'media');
+    VEREN.core?.on?.('tab:changed', syncTabTitle);
+  }
+
+  function initV262CollapsibleCards() {
+    if (!window.VEREN || window.VEREN._v262AccLoaded) return;
+    window.VEREN._v262AccLoaded = true;
+
+    injectSidebarAccBar();
+
+    // Run after all earlier modules' DOMContentLoaded injections have settled
+    setTimeout(scanAndUpgradeCards, 0);
+    setTimeout(scanAndUpgradeCards, 250);
+    setTimeout(scanAndUpgradeCards, 800);
+
+    const sidebar = document.getElementById('sidebarPanel');
+    if (sidebar && typeof MutationObserver !== 'undefined') {
+      let timer = null;
+      const obs = new MutationObserver(() => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          scanAndUpgradeCards();
+          updateActiveTabSummary();
+        }, 90);
+      });
+      obs.observe(sidebar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    }
+
+    VEREN.accordion = {
+      expandAll: () => setAllInActiveTab(false),
+      collapseAll: () => setAllInActiveTab(true),
+      rescan: scanAndUpgradeCards,
+      setCardCollapsed
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV262CollapsibleCards);
+  } else {
+    initV262CollapsibleCards();
   }
 })();
 </script>

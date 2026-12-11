@@ -1,5 +1,5 @@
 {
-  "version": "2.5.0",
+  "version": "2.6.8",
   "entry": "index.html",
-  "notes": "Update v2.5.0: perbaiki mode All in Once agar tampil penuh & akurat di seluruh 9 template (fix object identity & anti-invisible saat pause), perbaiki tombol Spasi Play/Pause di capture-phase agar selalu responsif meski habis klik tombol/slider, serta hadirkan mesin Spectral Speech Sync Pro (256-pt FFT 5ms + Multi-Band Vocal VAD + Cross-Correlation Drift + Viterbi DP Word Alignment) untuk presisi waktu caption berbasis spektrum suara."
+  "notes": "Tahap 8/8 Final Pembaruan UI/UX (v2.6.8): penyelarasan hirarki warna tombol (Primary solid accent, Secondary netral studio, Danger merah konsisten), penyempurnaan Mode Gelap untuk Home Page & seluruh modal (Update, Settings, Shortcuts, About, New Project, Font Picker), Toast sanitizer anti-emoji runtime, serta audit final 0 emoji di seluruh aplikasi."
 }
