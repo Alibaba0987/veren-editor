@@ -1,5 +1,5 @@
 {
-  "version": "2.3.4",
+  "version": "2.4.0",
   "entry": "index.html",
-  "notes": "Hotfix kritis v2.3.4: perbaiki SyntaxError blok else pada Template #4 di fase-4-renderer-templates yang sebelumnya memblokir seluruh renderer preview & memutus event drag scrubbing frame di timeline."
+  "notes": "Fitur baru v2.4.0: Mode AI Time Limiter di tab Auto-Cut (otomatis transkrip dulu lalu AI memahami konteks keseluruhan dialog/monolog untuk memangkas footage panjang ke target durasi misal 8 menit → 2 menit secara presisi + review KEEP/CUT per kalimat), serta rapikan pengaturan Word for Word & All in Once khusus di tab Style dengan default selalu Word for Word tiap generate subtitle."
 }

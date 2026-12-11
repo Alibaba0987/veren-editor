@@ -5530,13 +5530,16 @@
 
           const exactSrcStart = clip.srcStart + srcOffset;
           const exactSrcEnd = exactSrcStart + segDur;
-          newClips.push({
+          const clonedClip = {
             id: VEREN.core.uid('clip'),
             mediaId: clip.mediaId,
             timelineStart: newStart,
             srcStart: exactSrcStart,
             srcEnd: exactSrcEnd
-          });
+          };
+          if (clip.punchScale !== undefined) clonedClip.punchScale = clip.punchScale;
+          if (clip.adjust) clonedClip.adjust = JSON.parse(JSON.stringify(clip.adjust));
+          newClips.push(clonedClip);
 
           keptMap.push({
             origStart: seg.t0,
@@ -5596,10 +5599,30 @@
         }
       }
 
+      // Also remap manual textLayers & sfxClips cleanly onto compacted timeline
+      if (Array.isArray(VEREN.state.textLayers) && VEREN.state.textLayers.length) {
+        VEREN.state.textLayers = VEREN.state.textLayers
+          .map(tl => {
+            const ns = mapOldTimeToNew(tl.start);
+            const ne = mapOldTimeToNew(tl.end);
+            if (ne - ns < 0.08) return null;
+            return { ...tl, start: Number(ns.toFixed(3)), end: Number(ne.toFixed(3)) };
+          })
+          .filter(Boolean);
+      }
+      if (Array.isArray(VEREN.state.sfxClips) && VEREN.state.sfxClips.length) {
+        VEREN.state.sfxClips = VEREN.state.sfxClips
+          .map(sf => {
+            const ns = mapOldTimeToNew(sf.timelineStart);
+            return { ...sf, timelineStart: Number(ns.toFixed(3)) };
+          });
+      }
+
       VEREN.state.videoClips = newClips;
       VEREN.state.phrases = remappedPhrases;
       VEREN.state.silences = [];
       VEREN.state.autoCut.armed = false;
+      VEREN.core.emit('autocut:applied', { oldTotal, newTotal: compactCursor });
       VEREN.ui.selectedClipId = newClips[0]?.id || null;
       VEREN.ui.playhead = VEREN.core.clamp(mapOldTimeToNew(VEREN.ui.playhead), 0, Math.max(0, compactCursor - 0.01));
 
@@ -6261,6 +6284,10 @@
         }
 
         VEREN.core.pushUndo('AI Smart-Chunk Subtitle');
+        if (VEREN.state?.style) {
+          VEREN.state.style.revealMode = 'word';
+          VEREN.subtitles?.syncRevealModeUI?.('word');
+        }
         VEREN.state.phrases = allNormalized;
         VEREN.ui.selectedPhraseId = allNormalized[0].id;
         VEREN.ui.selectedWordIndex = 0;
@@ -6454,6 +6481,10 @@
       }
 
       VEREN.core.pushUndo(isSrt ? 'Import .SRT' : 'Auto-Sync Script');
+      if (VEREN.state?.style) {
+        VEREN.state.style.revealMode = 'word';
+        VEREN.subtitles?.syncRevealModeUI?.('word');
+      }
       VEREN.state.phrases = parsed;
       VEREN.ui.selectedPhraseId = parsed[0].id;
 
@@ -17200,7 +17231,7 @@
 
     return {
       format: 'veren_project_v1',
-      version: VEREN.version || '2.3.4',
+      version: VEREN.version || '2.4.0',
       savedAt: new Date().toISOString(),
       projectName: s.projectName || 'Untitled Project',
       aspectRatio: s.aspectRatio || '9:16',
@@ -18312,7 +18343,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.3.4';
+  const CURRENT_VER = '2.4.0';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -21468,19 +21499,11 @@
             <button type="button" id="btnSubModeContextual" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">💡 Kontekstual</button>
           </div>
           <div id="v210CaptionModeHint" class="text-[9.5px] font-data text-vmuted px-0.5 leading-snug"></div>
-          <div class="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-vblushsoft border border-pink-200 mt-1">
-            <button type="button" id="btnSubRevealWord" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">💬 Word for Word</button>
-            <button type="button" id="btnSubRevealAll" class="py-1 px-2 rounded-lg text-[10.5px] font-bold transition">⚡ All in Once</button>
-          </div>
-          <div id="v230RevealModeHint" class="text-[9.5px] font-data text-vmuted px-0.5 leading-snug"></div>
         `;
         btnRow.insertAdjacentElement('beforebegin', wrap);
         document.getElementById('btnSubModeVerbatim').addEventListener('click', () => setCaptionMode('verbatim'));
         document.getElementById('btnSubModeContextual').addEventListener('click', () => setCaptionMode('contextual'));
-        document.getElementById('btnSubRevealWord').addEventListener('click', () => VEREN.subtitles?.setRevealMode?.('word'));
-        document.getElementById('btnSubRevealAll').addEventListener('click', () => VEREN.subtitles?.setRevealMode?.('all'));
         syncCaptionModeUI();
-        VEREN.subtitles?.syncRevealModeUI?.();
       }
     }
 
@@ -21629,22 +21652,42 @@
   }
 
   /* ==================== 6. STABLE GEMINI SENTENCE-GROUPED SUBTITLE ENGINE ==================== */
-  async function runGeminiSentenceSubtitle(isResuming = false) {
-    if (isRunning) return;
-    const apiKey = (document.getElementById('geminiApiKey')?.value || '').trim();
+  async function runGeminiSentenceSubtitle(isResuming = false, customOpts = null) {
+    if (isRunning) return { ok: false, error: 'Sedang memproses subtitle...' };
+    const apiKey = (customOpts?.apiKey || document.getElementById('geminiApiKey')?.value || '').trim();
     if (!apiKey) {
       showErrorBox('Isi Gemini API Key terlebih dahulu.');
       VEREN.core.showToast('Gemini API Key belum diisi', 'warn');
-      return;
+      return { ok: false, error: 'Gemini API Key belum diisi' };
     }
     if (!VEREN.state.videoClips.length) {
       VEREN.core.showToast('Tambahkan video ke Timeline terlebih dahulu', 'warn');
-      return;
+      return { ok: false, error: 'Belum ada video di Timeline' };
     }
     try { localStorage.setItem(GEMINI_KEY_STORAGE, apiKey); } catch (e) {}
 
+    // Always default newly generated subtitles to Word for Word (configurable afterwards in Style tab)
+    if (VEREN.state?.style) {
+      VEREN.state.style.revealMode = 'word';
+      VEREN.subtitles?.syncRevealModeUI?.('word');
+    }
+
+    const reportProgress = (msg, pct) => {
+      showProgressPanel(true, msg, pct);
+      if (typeof customOpts?.onProgress === 'function') {
+        try { customOpts.onProgress(msg, pct); } catch (e) {}
+      }
+    };
+
     isRunning = true;
     activeAbortCtrl = new AbortController();
+    const extSig = customOpts?.signal || null;
+    const onExtAbort = () => { try { activeAbortCtrl?.abort(); } catch (e) {} };
+    if (extSig) {
+      if (extSig.aborted) onExtAbort();
+      else extSig.addEventListener('abort', onExtAbort, { once: true });
+    }
+
     showErrorBox(null);
     if (!isResuming) {
       postGenShiftAccumMs = 0;
@@ -21652,16 +21695,18 @@
     }
 
     const btn = document.getElementById('btnAiSubtitle');
-    const origLabel = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '⏳ Memproses...';
+    const origLabel = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Memproses...';
+    }
 
     let committedOnce = isResuming && (resumeJob?.rawPhrases?.length > 0);
 
     try {
       let job = isResuming && resumeJob ? resumeJob : null;
       if (!job) {
-        showProgressPanel(true, 'Menganalisis audio PCM...', 6);
+        reportProgress('Menganalisis audio PCM...', 6);
         const composite = VEREN.timeline.getCompositeAudioPCM(16000);
         if (!composite || composite.duration <= 0.1) {
           throw new Error('Audio timeline kosong. Pastikan video memiliki suara.');
@@ -21678,7 +21723,7 @@
           composite,
           prevTail: '',
           opts: {
-            captionMode: getCaptionMode(),
+            captionMode: customOpts?.forceMode || getCaptionMode(),
             langMode: document.getElementById('subLangSelect')?.value || 'id-mix',
             glossary: (document.getElementById('subContextGlossary')?.value || '').trim(),
             cleanFillers: !!document.getElementById('chkCleanFillers')?.checked,
@@ -21734,9 +21779,8 @@
         const ch = job.chunks[cIdx];
         const chunkDur = Math.max(0.2, ch.end - ch.start);
         const basePct = 10 + (cIdx / totalChunks) * 84;
-        showProgressPanel(
-          true,
-          `Segmen ${cIdx + 1}/${totalChunks} (${VEREN.core.formatTimecode(ch.start)}–${VEREN.core.formatTimecode(ch.end)}) · Mengirim ke ${getActiveGeminiModel()}...`,
+        reportProgress(
+          `Transkrip segmen ${cIdx + 1}/${totalChunks} (${VEREN.core.formatTimecode(ch.start)}–${VEREN.core.formatTimecode(ch.end)}) · ${getActiveGeminiModel()}...`,
           basePct
         );
 
@@ -21807,7 +21851,7 @@
           apiKey,
           payload,
           activeAbortCtrl.signal,
-          (st) => showProgressPanel(true, `Segmen ${cIdx + 1}/${totalChunks} · ${st}`, basePct + 4)
+          (st) => reportProgress(`Segmen ${cIdx + 1}/${totalChunks} · ${st}`, basePct + 4)
         );
         lastModel = modelUsed;
 
@@ -21854,7 +21898,7 @@
         }
 
         job.nextIdx = cIdx + 1;
-        showProgressPanel(true, `✓ Segmen ${cIdx + 1}/${totalChunks} selesai (${modelUsed})`, 10 + ((cIdx + 1) / totalChunks) * 88);
+        reportProgress(`✓ Segmen ${cIdx + 1}/${totalChunks} selesai (${modelUsed})`, 10 + ((cIdx + 1) / totalChunks) * 88);
 
         if (cIdx + 1 < totalChunks) {
           await sleepAbortable(900, activeAbortCtrl.signal);
@@ -21878,9 +21922,18 @@
       showProgressPanel(false);
       updatePostGenShiftBar(true);
 
+      // Re-assert default Word for Word on generated subtitles
+      if (VEREN.state?.style) {
+        VEREN.state.style.revealMode = 'word';
+        VEREN.subtitles?.syncRevealModeUI?.('word');
+      }
+
       const totalWords = finalSentences.reduce((a, p) => a + (p.words?.length || 0), 0);
       const unitLabel = isFinalContextual ? 'poin kontekstual' : 'kalimat verbatim';
-      VEREN.core.showToast(`✨ Selesai! ${finalSentences.length} ${unitLabel} (${totalWords} kata) via ${lastModel}`, 'success');
+      if (!customOpts?.silentToast) {
+        VEREN.core.showToast(`✨ Selesai! ${finalSentences.length} ${unitLabel} (${totalWords} kata) · Word for Word`, 'success');
+      }
+      return { ok: true, phrases: finalSentences, modelUsed: lastModel };
     } catch (err) {
       showProgressPanel(false);
       if (err?.name === 'AbortError') {
@@ -21890,7 +21943,8 @@
           showErrorBox(`Dihentikan di segmen ${done}/${tot}. Kalimat dari segmen 1–${done} tetap aman.`, true);
           updatePostGenShiftBar(true);
         }
-        VEREN.core.showToast('Proses AI Subtitle dihentikan', 'warn');
+        if (!customOpts?.silentToast) VEREN.core.showToast('Proses AI Subtitle dihentikan', 'warn');
+        return { ok: false, aborted: true, error: 'Dibatalkan' };
       } else {
         const done = resumeJob?.nextIdx || 0;
         const tot = resumeJob?.chunks?.length || 0;
@@ -21898,13 +21952,17 @@
         const keepNote = done > 0 ? ` (Segmen 1–${done} sudah tersimpan)` : '';
         showErrorBox(`Gagal di segmen ${done + 1}/${Math.max(1, tot)}: ${err.message || 'Error jaringan'}${keepNote}`, canRes, err?.availableModels || []);
         if (done > 0) updatePostGenShiftBar(true);
-        VEREN.core.showToast(err.message || 'Gagal membuat AI Subtitle', 'error');
+        if (!customOpts?.silentToast) VEREN.core.showToast(err.message || 'Gagal membuat AI Subtitle', 'error');
+        return { ok: false, error: err.message || 'Gagal membuat AI Subtitle' };
       }
     } finally {
+      if (extSig) extSig.removeEventListener('abort', onExtAbort);
       isRunning = false;
       activeAbortCtrl = null;
-      btn.disabled = false;
-      btn.innerHTML = origLabel;
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origLabel;
+      }
     }
   }
 
@@ -22066,6 +22124,10 @@
       VEREN.subtitles.regroupBySentence = regroupPhrasesBySentence;
       VEREN.subtitles.getCaptionMode = getCaptionMode;
       VEREN.subtitles.setCaptionMode = setCaptionMode;
+      VEREN.subtitles.callGeminiResilient = callGeminiResilient;
+      VEREN.subtitles.getActiveGeminiModel = getActiveGeminiModel;
+      VEREN.subtitles.runVerbatimTranscript = (opts) => runGeminiSentenceSubtitle(false, { ...(opts || {}), forceMode: 'verbatim' });
+      VEREN.subtitles.isGeminiRunning = () => isRunning;
     }
 
     VEREN.version = '2.0.7';
@@ -22961,7 +23023,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.3.4';
+    VEREN.version = '2.4.0';
   }
 
   if (document.readyState === 'loading') {
@@ -24584,7 +24646,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.3.4',
+      version: VEREN.version || '2.4.0',
       score,
       grade,
       auditDurationMs,
@@ -25645,43 +25707,39 @@
     const activeCls = 'bg-vaccent text-white shadow-xs';
     const inactiveCls = 'text-vmuted hover:text-vink';
 
-    const pairs = [
-      ['btnSubRevealWord', 'btnSubRevealAll', 'py-1 px-2 rounded-lg text-[10.5px] font-bold transition'],
-      ['btnStyleRevealWord', 'btnStyleRevealAll', 'py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition']
-    ];
-
-    pairs.forEach(([wId, aId, base]) => {
-      const btnW = document.getElementById(wId);
-      const btnA = document.getElementById(aId);
-      if (btnW) btnW.className = `${base} ${clean === 'word' ? activeCls : inactiveCls}`;
-      if (btnA) btnA.className = `${base} ${clean === 'all' ? activeCls : inactiveCls}`;
-    });
+    const base = 'py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition';
+    const btnW = document.getElementById('btnStyleRevealWord');
+    const btnA = document.getElementById('btnStyleRevealAll');
+    if (btnW) btnW.className = `${base} ${clean === 'word' ? activeCls : inactiveCls}`;
+    if (btnA) btnA.className = `${base} ${clean === 'all' ? activeCls : inactiveCls}`;
 
     const hintText = clean === 'all'
       ? '1 kalimat langsung muncul bersamaan secara serentak sejak awal frasa.'
-      : 'Kata demi kata muncul bertahap mengikuti waktu ucapan pembicara.';
+      : 'Kata demi kata muncul bertahap mengikuti waktu ucapan pembicara (default saat generate subtitle).';
 
-    const h1 = document.getElementById('v230RevealModeHint');
     const h2 = document.getElementById('styleRevealHint');
-    if (h1) h1.textContent = hintText;
     if (h2) h2.textContent = hintText;
   }
 
-  function setRevealMode(mode) {
+  function setRevealMode(mode, opts = {}) {
     const clean = mode === 'all' ? 'all' : 'word';
     if (!VEREN.state?.style) return clean;
     if (VEREN.state.style.revealMode !== clean) {
-      VEREN.core?.pushUndo?.(clean === 'all' ? 'Caption: All in Once' : 'Caption: Word for Word');
+      if (!opts.noUndo) {
+        VEREN.core?.pushUndo?.(clean === 'all' ? 'Caption: All in Once' : 'Caption: Word for Word');
+      }
       VEREN.state.style.revealMode = clean;
     }
     syncRevealModeUI(clean);
     VEREN.renderer?.renderFrame?.();
-    VEREN.core?.showToast?.(
-      clean === 'all'
-        ? '⚡ Mode Caption: All in Once (1 kalimat langsung muncul bersamaan)'
-        : '💬 Mode Caption: Word for Word (kata demi kata)',
-      'success'
-    );
+    if (!opts.silent) {
+      VEREN.core?.showToast?.(
+        clean === 'all'
+          ? '⚡ Mode Caption: All in Once (1 kalimat langsung muncul bersamaan)'
+          : '💬 Mode Caption: Word for Word (kata demi kata)',
+        'success'
+      );
+    }
     return clean;
   }
 
@@ -25704,6 +25762,933 @@
     document.addEventListener('DOMContentLoaded', initV230RevealMode);
   } else {
     initV230RevealMode();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.4.0: AI TIME LIMITER (TRANSCRIPT-FIRST FULL-CONTEXT SMART AUTO-CUT) ==================== -->
+<script data-module="v2.4.0-ai-time-limiter">
+(function () {
+  'use strict';
+
+  const GEMINI_KEY_STORAGE = 'veren_gemini_api_key_v1';
+  const TL_PREFS_KEY = 'veren_time_limiter_prefs_v1';
+
+  let activeAutoCutMode = 'pcm'; // 'pcm' | 'timelimiter'
+  let isAnalyzing = false;
+  let activeAbortCtrl = null;
+  let currentPlan = null; // { summary, targetSec, totalOrigSec, items: [{ idx, phraseId, start, end, dur, text, keep, priority, role, reason }] }
+  let activeFilter = 'all'; // 'all' | 'keep' | 'cut'
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function formatClockTenth(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const m = Math.floor(s / 60);
+    const r = s - m * 60;
+    const w = Math.floor(r);
+    const t = Math.floor((r - w) * 10);
+    return `${String(m).padStart(2, '0')}:${String(w).padStart(2, '0')}.${t}`;
+  }
+
+  function getClipsDuration() {
+    let maxEnd = 0;
+    for (const c of (VEREN.state?.videoClips || [])) {
+      const end = (Number(c.timelineStart) || 0) + Math.max(0, (Number(c.srcEnd) || 0) - (Number(c.srcStart) || 0));
+      if (end > maxEnd) maxEnd = end;
+    }
+    return maxEnd;
+  }
+
+  function getTargetSeconds() {
+    const m = Math.max(0, parseInt(document.getElementById('inpTlTargetMin')?.value || '0', 10) || 0);
+    const s = Math.max(0, Math.min(59, parseInt(document.getElementById('inpTlTargetSec')?.value || '0', 10) || 0));
+    return Math.max(10, m * 60 + s);
+  }
+
+  function setTargetSeconds(totalSec) {
+    const clean = Math.max(10, Math.round(Number(totalSec) || 120));
+    const m = Math.floor(clean / 60);
+    const s = clean % 60;
+    const inpM = document.getElementById('inpTlTargetMin');
+    const inpS = document.getElementById('inpTlTargetSec');
+    if (inpM) inpM.value = String(m);
+    if (inpS) inpS.value = String(s);
+    syncTargetMetaUI();
+    savePrefs();
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(TL_PREFS_KEY, JSON.stringify({
+        targetSec: getTargetSeconds(),
+        style: document.getElementById('selTlCutStyle')?.value || 'balanced',
+        instruction: document.getElementById('inpTlInstruction')?.value || '',
+        reuseSubs: !!document.getElementById('chkTlReuseSubs')?.checked
+      }));
+    } catch (e) {}
+  }
+
+  function loadPrefs() {
+    try {
+      const raw = localStorage.getItem(TL_PREFS_KEY);
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (p.targetSec) setTargetSeconds(p.targetSec);
+      if (p.style && document.getElementById('selTlCutStyle')) document.getElementById('selTlCutStyle').value = p.style;
+      if (p.instruction !== undefined && document.getElementById('inpTlInstruction')) document.getElementById('inpTlInstruction').value = p.instruction;
+      if (p.reuseSubs !== undefined && document.getElementById('chkTlReuseSubs')) document.getElementById('chkTlReuseSubs').checked = !!p.reuseSubs;
+    } catch (e) {}
+  }
+
+  function syncTargetMetaUI() {
+    const totalDur = getClipsDuration();
+    const targetSec = getTargetSeconds();
+    const badge = document.getElementById('lblTlDurationRatio');
+    if (badge) {
+      if (totalDur <= 0.1) {
+        badge.textContent = `Target: ${formatMMSS(targetSec)} (belum ada video)`;
+      } else if (targetSec >= totalDur) {
+        badge.textContent = `Footage ${formatMMSS(totalDur)} ≤ Target ${formatMMSS(targetSec)} (sudah cukup pendek)`;
+      } else {
+        const pct = Math.max(1, Math.round((targetSec / totalDur) * 100));
+        badge.textContent = `Footage ${formatMMSS(totalDur)} → Target ${formatMMSS(targetSec)} (~${pct}% inti)`;
+      }
+    }
+
+    // Highlight matching quick-preset pill
+    document.querySelectorAll('.tl-preset-pill').forEach((btn) => {
+      const sec = parseInt(btn.dataset.sec || '0', 10);
+      const active = sec === targetSec;
+      btn.className = `tl-preset-pill py-1 px-1.5 rounded-lg text-[10px] font-bold border transition ${
+        active
+          ? 'bg-vaccent text-white border-vaccent shadow-xs'
+          : 'bg-vbg hover:bg-vblushsoft text-vink border-vborder'
+      }`;
+    });
+
+    // Update transcript status hint
+    const subHint = document.getElementById('lblTlSubStatus');
+    if (subHint) {
+      const phrCount = (VEREN.state?.phrases || []).length;
+      if (phrCount > 0) {
+        subHint.innerHTML = `✅ Subtitle sudah ada (<strong>${phrCount} kalimat</strong>) — langsung dianalisis AI tanpa transkrip ulang.`;
+      } else {
+        subHint.innerHTML = `🎙️ Subtitle belum ada — AI akan otomatis <strong>transkrip dulu</strong> lalu memilih bagian penting sesuai target durasi.`;
+      }
+    }
+  }
+
+  function setTlProgress(visible, text = '', pct = 10) {
+    const box = document.getElementById('tlProgressBox');
+    const lbl = document.getElementById('tlProgressText');
+    const bar = document.getElementById('tlProgressBar');
+    if (!box) return;
+    box.classList.toggle('hidden', !visible);
+    if (lbl && text) lbl.textContent = text;
+    if (bar) bar.style.width = clamp(Math.round(pct), 4, 100) + '%';
+  }
+
+  function setTlError(msg) {
+    const box = document.getElementById('tlErrorBox');
+    if (!box) return;
+    if (!msg) {
+      box.classList.add('hidden');
+      box.textContent = '';
+      return;
+    }
+    box.classList.remove('hidden');
+    box.textContent = '⚠️ ' + msg;
+  }
+
+  /* ==================== 1. BUILD MERGED KEEP INTERVALS & TIMELINE CUT OVERLAYS ==================== */
+  function computeMergedKeepIntervals(items, totalDur) {
+    const PAD = 0.09;       // natural breath padding around kept sentences
+    const MERGE_GAP = 0.36; // merge tiny adjacent gaps so speech sounds smooth, not choppy
+
+    const kept = (items || [])
+      .filter(it => it.keep)
+      .map(it => ({
+        start: clamp(it.start - PAD, 0, totalDur),
+        end: clamp(it.end + PAD, 0, totalDur)
+      }))
+      .filter(iv => iv.end > iv.start + 0.04)
+      .sort((a, b) => a.start - b.start);
+
+    const merged = [];
+    for (const iv of kept) {
+      if (!merged.length || iv.start > merged[merged.length - 1].end + MERGE_GAP) {
+        merged.push({ ...iv });
+      } else {
+        merged[merged.length - 1].end = Math.max(merged[merged.length - 1].end, iv.end);
+      }
+    }
+
+    const keptDur = merged.reduce((acc, iv) => acc + (iv.end - iv.start), 0);
+    return { merged, keptDur };
+  }
+
+  function syncPlanToTimelineSilences(plan) {
+    if (!plan) return;
+    const totalDur = getClipsDuration();
+    if (totalDur <= 0.1) return;
+
+    const { merged, keptDur } = computeMergedKeepIntervals(plan.items, totalDur);
+
+    // Complement of KEEP intervals = CUT segments on VEREN.state.silences
+    const cuts = [];
+    let cursor = 0;
+    for (const iv of merged) {
+      if (iv.start > cursor + 0.04) {
+        cuts.push({
+          id: VEREN.core.uid('tlcut'),
+          start: Number(cursor.toFixed(3)),
+          end: Number(iv.start.toFixed(3)),
+          cut: true,
+          source: 'timelimiter'
+        });
+      }
+      cursor = Math.max(cursor, iv.end);
+    }
+    if (totalDur > cursor + 0.04) {
+      cuts.push({
+        id: VEREN.core.uid('tlcut'),
+        start: Number(cursor.toFixed(3)),
+        end: Number(totalDur.toFixed(3)),
+        cut: true,
+        source: 'timelimiter'
+      });
+    }
+
+    VEREN.state.silences = cuts;
+    VEREN.state.autoCut.armed = true;
+    VEREN.state.autoCut.liveSkip = true;
+    const chkSkip = document.getElementById('chkLiveAutoSkip');
+    if (chkSkip) chkSkip.checked = true;
+
+    plan.estimatedDur = keptDur;
+    VEREN.autocut?.updateStats?.();
+    VEREN.timeline?.renderTimeline?.();
+    renderReviewPanel();
+  }
+
+  /* ==================== 2. DETERMINISTIC DURATION BUDGET SOLVER ==================== */
+  function enforceTargetDurationBudget(items, targetSec, totalDur) {
+    if (!items.length) return items;
+
+    // Protect first & last kept anchor only if there are multiple items
+    let { keptDur } = computeMergedKeepIntervals(items, totalDur);
+
+    // 1. If OVER target (+6%), drop lowest-priority kept items until within budget
+    const maxBudget = targetSec * 1.05;
+    let guard = 0;
+    while (keptDur > maxBudget && guard++ < items.length) {
+      const keptList = items.filter(x => x.keep);
+      if (keptList.length <= 1) break;
+
+      // Sort candidates to drop: lowest priority first; avoid dropping hook/closing unless necessary
+      const droppable = keptList.slice().sort((a, b) => {
+        const bonusA = (a.role === 'hook' || a.role === 'closing') ? 2.5 : 0;
+        const bonusB = (b.role === 'hook' || b.role === 'closing') ? 2.5 : 0;
+        const scoreA = (a.priority || 5) + bonusA;
+        const scoreB = (b.priority || 5) + bonusB;
+        if (scoreA !== scoreB) return scoreA - scoreB;
+        return b.dur - a.dur; // drop longer rambling line first on tie
+      });
+
+      droppable[0].keep = false;
+      ({ keptDur } = computeMergedKeepIntervals(items, totalDur));
+    }
+
+    // 2. If UNDER target (< 86% of target), promote highest-priority non-kept items until close to target
+    const minBudget = Math.min(totalDur * 0.92, targetSec * 0.88);
+    guard = 0;
+    while (keptDur < minBudget && guard++ < items.length) {
+      const candidates = items
+        .filter(x => !x.keep && (keptDur + x.dur) <= targetSec * 1.12)
+        .sort((a, b) => {
+          const pDiff = (b.priority || 0) - (a.priority || 0);
+          if (pDiff !== 0) return pDiff;
+          return b.text.length - a.text.length;
+        });
+      if (!candidates.length) break;
+      candidates[0].keep = true;
+      ({ keptDur } = computeMergedKeepIntervals(items, totalDur));
+    }
+
+    return items;
+  }
+
+  /* ==================== 3. FULL-CONTEXT GEMINI AI CURATION ENGINE ==================== */
+  function safeParseLimiterJson(rawText) {
+    const cleaned = String(rawText || '').replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    try {
+      return JSON.parse(cleaned);
+    } catch (e) {
+      const m = cleaned.match(/\{[\s\S]*\}/);
+      if (m) {
+        try { return JSON.parse(m[0]); } catch (e2) {}
+      }
+      return null;
+    }
+  }
+
+  async function runAiTimeLimiter() {
+    if (isAnalyzing) return;
+    if (VEREN.subtitles?.isGeminiRunning?.()) {
+      VEREN.core.showToast('Proses AI Subtitle sedang berjalan, tunggu selesai dulu', 'warn');
+      return;
+    }
+
+    const totalDur = getClipsDuration();
+    if (!VEREN.state.videoClips.length || totalDur <= 0.2) {
+      VEREN.core.showToast('Tambahkan video ke Timeline terlebih dahulu', 'warn');
+      return;
+    }
+
+    const targetSec = getTargetSeconds();
+    if (targetSec >= totalDur - 1.5) {
+      VEREN.core.showToast(`Durasi footage (${formatMMSS(totalDur)}) sudah lebih pendek dari target (${formatMMSS(targetSec)})`, 'warn');
+      return;
+    }
+
+    // Sync API key between Time Limiter input & Subtitles input
+    const tlKeyInp = document.getElementById('inpTlApiKey');
+    const subKeyInp = document.getElementById('geminiApiKey');
+    const apiKey = (tlKeyInp?.value || subKeyInp?.value || '').trim();
+    if (!apiKey) {
+      setTlError('Isi Gemini API Key terlebih dahulu.');
+      VEREN.core.showToast('Gemini API Key belum diisi', 'warn');
+      return;
+    }
+    if (tlKeyInp && !tlKeyInp.value) tlKeyInp.value = apiKey;
+    if (subKeyInp && subKeyInp.value !== apiKey) subKeyInp.value = apiKey;
+    try { localStorage.setItem(GEMINI_KEY_STORAGE, apiKey); } catch (e) {}
+    savePrefs();
+
+    isAnalyzing = true;
+    activeAbortCtrl = new AbortController();
+    setTlError(null);
+
+    const btnRun = document.getElementById('btnRunTimeLimiter');
+    const origBtnHtml = btnRun ? btnRun.innerHTML : '';
+    if (btnRun) {
+      btnRun.disabled = true;
+      btnRun.innerHTML = '⏳ Memproses AI Time Limiter...';
+    }
+
+    try {
+      const reuseSubs = !!document.getElementById('chkTlReuseSubs')?.checked;
+      let phrases = (VEREN.state.phrases || []).filter(p => (p.words || []).length > 0);
+
+      // STEP 1: Transcript first (Verbatim + Word for Word default) if no subtitle yet or user chose fresh transcript
+      if (!reuseSubs || phrases.length === 0) {
+        setTlProgress(true, 'Langkah 1/2: Mentranskrip keseluruhan audio (Verbatim)...', 8);
+        if (typeof VEREN.subtitles?.runVerbatimTranscript !== 'function') {
+          throw new Error('Modul transkrip Gemini belum siap.');
+        }
+        const trRes = await VEREN.subtitles.runVerbatimTranscript({
+          apiKey,
+          signal: activeAbortCtrl.signal,
+          silentToast: true,
+          onProgress: (msg, pct) => {
+            // Map transcript 0..100% into overall 8..65%
+            const mapped = 8 + (clamp(pct || 10, 0, 100) * 0.57);
+            setTlProgress(true, `Langkah 1/2 (Transkrip): ${msg}`, mapped);
+          }
+        });
+
+        if (activeAbortCtrl.signal.aborted || trRes?.aborted) {
+          throw new DOMException('Dibatalkan', 'AbortError');
+        }
+        if (!trRes?.ok) {
+          throw new Error(trRes?.error || 'Gagal membuat transkrip audio');
+        }
+        phrases = (VEREN.state.phrases || []).filter(p => (p.words || []).length > 0);
+        syncTargetMetaUI();
+      }
+
+      if (!phrases.length) {
+        throw new Error('Transkrip kosong — tidak ada ucapan yang bisa dianalisis.');
+      }
+
+      // Build clean indexed transcript table from exact subtitle sentences
+      const indexedLines = phrases.map((p, idx) => {
+        const text = (p.words || []).map(w => w.text).join(' ').trim();
+        const st = Number(p.start) || 0;
+        const en = Math.max(st + 0.1, Number(p.end) || (st + 0.5));
+        return {
+          idx,
+          phraseId: p.id,
+          start: st,
+          end: en,
+          dur: Number((en - st).toFixed(2)),
+          text
+        };
+      });
+
+      // STEP 2: Full-Context AI Story Director Selection
+      const modelName = VEREN.subtitles?.getActiveGeminiModel?.() || 'gemini-2.5-flash';
+      setTlProgress(
+        true,
+        `Langkah 2/2: AI membaca seluruh ${indexedLines.length} kalimat (${formatMMSS(totalDur)}) & menyaring ke ${formatMMSS(targetSec)} via ${modelName}...`,
+        72
+      );
+
+      const cutStyle = document.getElementById('selTlCutStyle')?.value || 'balanced';
+      const customNote = (document.getElementById('inpTlInstruction')?.value || '').trim();
+
+      const styleGuide = {
+        balanced: 'Pertahankan alur cerita yang utuh dan nyambung dari awal sampai akhir: Hook pembuka yang kuat → poin-poin inti paling berbobot → bukti/contoh penting → kesimpulan/closing yang rapi. Buang basa-basi, pengulangan kalimat, kesalahan bicara (retake), dan obrolan melantur.',
+        viral: 'Fokus retensi maksimal ala video viral Reels/TikTok/Shorts: pilih hook paling menghentak, fakta/angka/statement paling kontras atau bernilai tinggi, dan punchline/CTA terkuat. Buang semua pengantar lambat dan penjelas bertele-tele.',
+        education: 'Fokus tutorial/edukasi: pertahankan masalah utama, langkah-langkah penting secara runtut, tips kunci, dan rangkuman. Buang cerita sampingan yang tidak esensial.',
+        podcast: 'Fokus dialog/monolog natural: jaga kesinambungan percakapan agar perpindahan antar potongan terasa mulus, tidak lompat konteks, sambil membuang pengulangan dan bagian berputar-putar.'
+      }[cutStyle] || 'Pertahankan alur utuh dan bagian paling penting saja.';
+
+      const transcriptText = indexedLines
+        .map(x => `[${x.idx}] ${x.start.toFixed(2)}-${x.end.toFixed(2)} (${x.dur.toFixed(1)}s): ${x.text}`)
+        .join('\n');
+
+      const systemText = [
+        'Anda adalah Senior Video Editor & Story Producer profesional.',
+        'Tugas Anda: baca dan pahami KONTEKS KESELURUHAN dialog/monolog dari transkrip bernomor di bawah, lalu kurasi HANYA kalimat-kalimat paling penting sehingga total durasi gabungan mendekati TARGET DURASI yang diminta user.',
+        'Gaya pemotongan: ' + styleGuide,
+        customNote ? `Instruksi khusus dari user (PRIORITAS TINGGI): ${customNote}` : '',
+        'ATURAN WAJIB:',
+        `1. Total durasi footage asli: ${totalDur.toFixed(1)} detik (${formatMMSS(totalDur)}).`,
+        `2. TARGET DURASI AKHIR: ${targetSec} detik (${formatMMSS(targetSec)}). Usahakan total jumlah durasi kalimat dengan keep=true berada di kisaran ${Math.round(targetSec * 0.92)}–${Math.round(targetSec * 1.04)} detik.`,
+        '3. Pastikan kalimat-kalimat yang dipilih (keep=true) TETAP NYAMBUNG secara logika & konteks bila diputar berurutan dari awal ke akhir (hindari memotong separuh ide penting tanpa kesimpulannya).',
+        '4. Jika pembicara mengulang/retake kalimat yang sama, pilih HANYA versi yang paling lancar dan buang retake-nya.',
+        '5. Kembalikan JSON dengan:',
+        '   - "summary": ringkasan singkat 1-2 kalimat tentang isi keseluruhan video.',
+        '   - "decisions": array keputusan untuk kalimat-kalimat penting (keep=true) DAN beberapa kalimat cadangan terbaik (keep=false dengan priority 6-8) agar editor bisa menyesuaikan durasi secara presisi. Setiap item berisi: idx (nomor indeks asli), keep (boolean), priority (1-10, 10=paling wajib dipertahankan), role ("hook"|"inti"|"bukti"|"closing"|"skip"), reason (alasan singkat max 8 kata dalam bahasa Indonesia).'
+      ].filter(Boolean).join('\n');
+
+      const userPrompt = [
+        `Berikut transkrip lengkap berjumlah ${indexedLines.length} kalimat (total ${totalDur.toFixed(1)} detik).`,
+        `Pilih bagian-bagian terbaik agar total durasi hasil potong mendekati ${targetSec} detik (${formatMMSS(targetSec)}):`,
+        '',
+        transcriptText
+      ].join('\n');
+
+      const responseSchema = {
+        type: 'OBJECT',
+        properties: {
+          summary: { type: 'STRING' },
+          decisions: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                idx: { type: 'INTEGER' },
+                keep: { type: 'BOOLEAN' },
+                priority: { type: 'INTEGER' },
+                role: { type: 'STRING' },
+                reason: { type: 'STRING' }
+              },
+              required: ['idx', 'keep', 'priority', 'role', 'reason']
+            }
+          }
+        },
+        required: ['summary', 'decisions']
+      };
+
+      const payload = {
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents: [{ parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 8192,
+          responseMimeType: 'application/json',
+          responseSchema
+        }
+      };
+
+      if (typeof VEREN.subtitles?.callGeminiResilient !== 'function') {
+        throw new Error('Koneksi Gemini tidak ditemukan.');
+      }
+
+      const { json, modelUsed } = await VEREN.subtitles.callGeminiResilient(
+        apiKey,
+        payload,
+        activeAbortCtrl.signal,
+        (st) => setTlProgress(true, `Langkah 2/2 (Analisis AI): ${st}`, 82)
+      );
+
+      const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const parsed = safeParseLimiterJson(rawText);
+      if (!parsed || !Array.isArray(parsed.decisions)) {
+        throw new Error('Respons AI tidak valid. Coba ulangi analisis.');
+      }
+
+      const decMap = new Map();
+      for (const d of parsed.decisions) {
+        const idx = parseInt(d?.idx, 10);
+        if (!isNaN(idx) && idx >= 0 && idx < indexedLines.length) {
+          decMap.set(idx, {
+            keep: !!d.keep,
+            priority: clamp(parseInt(d.priority, 10) || (d.keep ? 7 : 3), 1, 10),
+            role: ['hook', 'inti', 'bukti', 'closing', 'skip'].includes(d.role) ? d.role : (d.keep ? 'inti' : 'skip'),
+            reason: String(d.reason || '').trim()
+          });
+        }
+      }
+
+      const planItems = indexedLines.map((line) => {
+        const dec = decMap.get(line.idx);
+        return {
+          ...line,
+          keep: dec ? dec.keep : false,
+          priority: dec ? dec.priority : 2,
+          role: dec ? dec.role : 'skip',
+          reason: dec ? dec.reason : 'Bagian kurang esensial / dipersingkat'
+        };
+      });
+
+      // Deterministic budget solver so output duration truly hits target!
+      enforceTargetDurationBudget(planItems, targetSec, totalDur);
+
+      VEREN.core.pushUndo('AI Time Limiter — Tandai Cut');
+      currentPlan = {
+        summary: String(parsed.summary || '').trim(),
+        targetSec,
+        totalOrigSec: totalDur,
+        modelUsed,
+        items: planItems
+      };
+
+      syncPlanToTimelineSilences(currentPlan);
+      setTlProgress(false);
+
+      const keptCount = planItems.filter(x => x.keep).length;
+      VEREN.core.showToast(
+        `⏱️ AI Time Limiter siap! ${keptCount}/${planItems.length} kalimat dipilih (${formatMMSS(totalDur)} → ${formatMMSS(currentPlan.estimatedDur)}). Tekan Play untuk preview atau klik Apply Cut!`,
+        'success'
+      );
+    } catch (err) {
+      setTlProgress(false);
+      if (err?.name === 'AbortError') {
+        VEREN.core.showToast('AI Time Limiter dibatalkan', 'warn');
+      } else {
+        console.error('[VEREN Time Limiter]', err);
+        setTlError(err.message || 'Gagal menjalankan AI Time Limiter');
+        VEREN.core.showToast(err.message || 'Gagal menjalankan AI Time Limiter', 'error');
+      }
+    } finally {
+      isAnalyzing = false;
+      activeAbortCtrl = null;
+      if (btnRun) {
+        btnRun.disabled = false;
+        btnRun.innerHTML = origBtnHtml;
+      }
+    }
+  }
+
+  /* ==================== 4. INTERACTIVE REVIEW PANEL (KEEP / CUT PER SENTENCE) ==================== */
+  const ROLE_BADGES = {
+    hook:    { label: 'HOOK',    cls: 'bg-pink-100 text-pink-700 border-pink-300' },
+    inti:    { label: 'INTI',    cls: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
+    bukti:   { label: 'BUKTI',   cls: 'bg-sky-100 text-sky-700 border-sky-300' },
+    closing: { label: 'CLOSING', cls: 'bg-purple-100 text-purple-700 border-purple-300' },
+    skip:    { label: 'SKIP',    cls: 'bg-slate-100 text-slate-500 border-slate-200' }
+  };
+
+  function renderReviewPanel() {
+    const card = document.getElementById('tlReviewCard');
+    if (!card) return;
+    if (!currentPlan || !currentPlan.items?.length) {
+      card.classList.add('hidden');
+      return;
+    }
+
+    card.classList.remove('hidden');
+    const keptItems = currentPlan.items.filter(x => x.keep);
+    const cutItems = currentPlan.items.filter(x => !x.keep);
+    const est = currentPlan.estimatedDur || 0;
+    const target = currentPlan.targetSec || 120;
+    const diffRatio = Math.abs(est - target) / Math.max(1, target);
+
+    const sumEl = document.getElementById('lblTlSummary');
+    if (sumEl) {
+      sumEl.textContent = currentPlan.summary || 'AI telah memilih bagian paling penting sesuai target durasi.';
+    }
+
+    const estEl = document.getElementById('lblTlEstimated');
+    if (estEl) {
+      estEl.textContent = `${formatClockTenth(currentPlan.totalOrigSec)} → ${formatClockTenth(est)}`;
+      estEl.className = `text-xs font-extrabold tabular-nums ${diffRatio <= 0.15 ? 'text-emerald-600' : 'text-amber-600'}`;
+    }
+
+    const tgtEl = document.getElementById('lblTlTargetCompare');
+    if (tgtEl) {
+      tgtEl.textContent = `Target ${formatMMSS(target)} · ${keptItems.length} KEEP / ${cutItems.length} CUT`;
+    }
+
+    // Update filter buttons
+    ['all', 'keep', 'cut'].forEach((f) => {
+      const b = document.getElementById(`btnTlFilter_${f}`);
+      if (!b) return;
+      const isAct = activeFilter === f;
+      b.className = `px-2 py-0.5 rounded-md text-[9.5px] font-bold border transition ${
+        isAct
+          ? 'bg-vaccent text-white border-vaccent'
+          : 'bg-white text-vmuted border-vborder hover:text-vink'
+      }`;
+      if (f === 'all') b.textContent = `Semua (${currentPlan.items.length})`;
+      else if (f === 'keep') b.textContent = `KEEP (${keptItems.length})`;
+      else b.textContent = `CUT (${cutItems.length})`;
+    });
+
+    const listEl = document.getElementById('tlSegmentList');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    const filtered = currentPlan.items.filter((it) => {
+      if (activeFilter === 'keep') return it.keep;
+      if (activeFilter === 'cut') return !it.keep;
+      return true;
+    });
+
+    filtered.forEach((it) => {
+      const roleMeta = ROLE_BADGES[it.keep ? (it.role === 'skip' ? 'inti' : it.role) : 'skip'] || ROLE_BADGES.skip;
+      const row = document.createElement('div');
+      row.className = `rounded-xl border p-2 space-y-1 cursor-pointer transition ${
+        it.keep
+          ? 'border-emerald-200 bg-emerald-50/45 hover:border-emerald-400'
+          : 'border-vborder bg-vbg/70 opacity-75 hover:opacity-100 hover:border-rose-300'
+      }`;
+      row.innerHTML = `
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1 min-w-0">
+            <span class="px-1.5 py-0.2 rounded text-[8.5px] font-extrabold border ${roleMeta.cls}">${roleMeta.label}</span>
+            <span class="text-[9.5px] tabular-nums font-semibold text-vmuted">${VEREN.core.formatTimecode(it.start)} – ${VEREN.core.formatTimecode(it.end)} (${it.dur.toFixed(1)}s)</span>
+          </div>
+          <button type="button" class="btn-tl-tog px-2 py-0.5 rounded-md text-[9.5px] font-extrabold border transition flex-shrink-0 ${
+            it.keep
+              ? 'bg-emerald-500 text-white border-emerald-600 hover:bg-emerald-600'
+              : 'bg-rose-500 text-white border-rose-600 hover:bg-rose-600'
+          }">${it.keep ? 'KEEP' : 'CUT'}</button>
+        </div>
+        <div class="text-[10.5px] font-medium text-vink leading-snug line-clamp-2 tl-txt"></div>
+        ${it.reason ? `<div class="text-[9.5px] font-data text-vmuted italic tl-rsn"></div>` : ''}
+      `;
+      row.querySelector('.tl-txt').textContent = it.text;
+      const rsnEl = row.querySelector('.tl-rsn');
+      if (rsnEl) rsnEl.textContent = `AI: ${it.reason}`;
+
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.btn-tl-tog')) return;
+        VEREN.timeline?.seekTo?.(it.start + 0.02);
+      });
+
+      row.querySelector('.btn-tl-tog').addEventListener('click', (e) => {
+        e.stopPropagation();
+        VEREN.core.pushUndo('Toggle Segmen Time Limiter');
+        it.keep = !it.keep;
+        syncPlanToTimelineSilences(currentPlan);
+      });
+
+      listEl.appendChild(row);
+    });
+  }
+
+  /* ==================== 5. INJECT MODE SWITCHER & TIME LIMITER CARD INTO #tab-autocut ==================== */
+  function setAutoCutMode(mode) {
+    activeAutoCutMode = mode === 'timelimiter' ? 'timelimiter' : 'pcm';
+    const isTl = activeAutoCutMode === 'timelimiter';
+
+    const btnPcm = document.getElementById('btnAutoCutModePcm');
+    const btnTl = document.getElementById('btnAutoCutModeTl');
+    const activeCls = 'bg-vaccent text-white shadow-xs';
+    const inactiveCls = 'text-vmuted hover:text-vink';
+    if (btnPcm) btnPcm.className = `py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition ${!isTl ? activeCls : inactiveCls}`;
+    if (btnTl) btnTl.className = `py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition ${isTl ? activeCls : inactiveCls}`;
+
+    const pcmCard = document.getElementById('v240PcmSilenceCard');
+    const silListCard = document.getElementById('silenceListCard');
+    const tlCard = document.getElementById('v240TimeLimiterCard');
+    const tlReview = document.getElementById('tlReviewCard');
+    const applyBtn = document.getElementById('btnApplyCut');
+
+    if (pcmCard) pcmCard.classList.toggle('hidden', isTl);
+    if (silListCard && isTl) silListCard.classList.add('hidden');
+    if (silListCard && !isTl) silListCard.classList.toggle('hidden', !(VEREN.state.silences || []).length);
+    if (tlCard) tlCard.classList.toggle('hidden', !isTl);
+    if (tlReview) tlReview.classList.toggle('hidden', !isTl || !currentPlan);
+
+    if (applyBtn) {
+      applyBtn.textContent = isTl
+        ? '✂ Apply Time Limiter — Potong ke Durasi Target'
+        : '✂ Apply Cut — Hapus Area Silence';
+    }
+
+    if (isTl) {
+      // Mirror saved API key from Subtitles tab
+      const subKey = document.getElementById('geminiApiKey')?.value || '';
+      const tlKey = document.getElementById('inpTlApiKey');
+      if (tlKey && !tlKey.value && subKey) tlKey.value = subKey;
+      syncTargetMetaUI();
+      renderReviewPanel();
+    }
+  }
+
+  function injectTimeLimiterUI() {
+    const tab = document.getElementById('tab-autocut');
+    if (!tab || document.getElementById('v240AutoCutModeSwitch')) return;
+
+    const firstCard = tab.firstElementChild;
+    if (firstCard) firstCard.id = 'v240PcmSilenceCard';
+
+    // 1. Mode Switcher (Silence PCM vs AI Time Limiter)
+    const switcher = document.createElement('div');
+    switcher.id = 'v240AutoCutModeSwitch';
+    switcher.className = 'grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-vblushsoft border border-pink-200 flex-shrink-0';
+    switcher.innerHTML = `
+      <button type="button" id="btnAutoCutModePcm" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold bg-vaccent text-white shadow-xs transition">
+        🔇 Silence (PCM)
+      </button>
+      <button type="button" id="btnAutoCutModeTl" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold text-vmuted hover:text-vink transition">
+        ⏱️ Time Limiter AI
+      </button>
+    `;
+    tab.insertBefore(switcher, tab.firstChild);
+
+    // 2. AI Time Limiter Card
+    const tlCard = document.createElement('div');
+    tlCard.id = 'v240TimeLimiterCard';
+    tlCard.className = 'hidden border border-pink-200 rounded-2xl p-3 bg-white space-y-2.5';
+    tlCard.innerHTML = `
+      <div class="flex items-center justify-between gap-1.5">
+        <h3 class="text-xs font-bold text-vink">AI Time Limiter <span class="text-[9px] font-bold text-vaccent bg-vblushsoft px-1.5 py-0.5 rounded-md ml-0.5">Smart Cut</span></h3>
+        <span class="text-[9px] font-semibold text-vmuted font-data">Transkrip → Kurasi AI</span>
+      </div>
+
+      <p class="text-[10px] font-data text-vmuted leading-relaxed">
+        AI mentranskrip dialog/monolog lebih dulu, memahami konteks keseluruhan, lalu memotong durasi otomatis hanya ke bagian paling penting sesuai target.
+      </p>
+
+      <!-- Target Duration Presets & Custom M:S -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10.5px] font-bold text-vink">Target Durasi Akhir</span>
+          <span id="lblTlDurationRatio" class="text-[9.5px] font-bold tabular-nums text-vaccenthover">Target: 02:00</span>
+        </div>
+        <div class="grid grid-cols-6 gap-1">
+          <button type="button" class="tl-preset-pill" data-sec="30">30d</button>
+          <button type="button" class="tl-preset-pill" data-sec="60">1m</button>
+          <button type="button" class="tl-preset-pill" data-sec="90">90d</button>
+          <button type="button" class="tl-preset-pill" data-sec="120">2m</button>
+          <button type="button" class="tl-preset-pill" data-sec="180">3m</button>
+          <button type="button" class="tl-preset-pill" data-sec="300">5m</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <label class="flex items-center gap-1.5 bg-vbg border border-vborder rounded-xl px-2.5 py-1.5">
+            <input id="inpTlTargetMin" type="number" min="0" max="60" value="2"
+              class="w-full text-xs font-bold tabular-nums text-vink bg-transparent outline-none text-center" />
+            <span class="text-[10px] font-semibold text-vmuted">menit</span>
+          </label>
+          <label class="flex items-center gap-1.5 bg-vbg border border-vborder rounded-xl px-2.5 py-1.5">
+            <input id="inpTlTargetSec" type="number" min="0" max="59" value="0"
+              class="w-full text-xs font-bold tabular-nums text-vink bg-transparent outline-none text-center" />
+            <span class="text-[10px] font-semibold text-vmuted">detik</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Cut Focus / Style -->
+      <div class="space-y-1">
+        <label class="block text-[10px] font-bold text-vmuted">Fokus Pemotongan AI</label>
+        <select id="selTlCutStyle" class="w-full text-[11px] font-semibold px-2.5 py-1.5 rounded-xl border border-vborder bg-vbg outline-none focus:border-vaccent">
+          <option value="balanced" selected>🎯 Padat & Utuh (Hook → Inti → Penutup)</option>
+          <option value="viral">🔥 Viral / Retention (Poin Paling Nendang)</option>
+          <option value="education">📚 Edukasi / Tutorial (Langkah Kunci)</option>
+          <option value="podcast">🎙️ Podcast / Cerita (Alur Natural)</option>
+        </select>
+      </div>
+
+      <!-- Optional Custom Instruction -->
+      <input id="inpTlInstruction" type="text" placeholder="Instruksi fokus (opsional, misal: utamakan bahas harga & promo)..."
+        class="w-full text-[11px] px-2.5 py-1.5 rounded-xl border border-vborder bg-vbg focus:bg-white focus:border-vaccent outline-none" />
+
+      <!-- Synced Gemini API Key -->
+      <input id="inpTlApiKey" type="password" placeholder="Gemini API Key (otomatis sinkron dengan tab Subtitles)..."
+        class="w-full text-[11px] px-2.5 py-1.5 rounded-xl border border-vborder bg-vbg focus:bg-white focus:border-vaccent outline-none" />
+
+      <label class="flex items-center gap-1.5 text-[10px] font-semibold text-vink cursor-pointer">
+        <input id="chkTlReuseSubs" type="checkbox" checked class="accent-pink-500 w-3.5 h-3.5" />
+        <span>Pakai subtitle yang sudah ada (jika sudah ditranskrip)</span>
+      </label>
+
+      <div id="lblTlSubStatus" class="text-[9.5px] font-data text-vmuted bg-vblushsoft/70 border border-vborder rounded-xl px-2.5 py-1.5 leading-snug"></div>
+
+      <div class="flex gap-1.5">
+        <button id="btnRunTimeLimiter" type="button"
+          class="flex-1 py-2 px-3 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-bold shadow-sm transition">
+          ✨ Analisis & Pilih Bagian Penting
+        </button>
+        <button id="btnResetTimeLimiter" type="button" title="Reset tanda Time Limiter"
+          class="px-2.5 py-2 rounded-xl border border-vborder bg-white hover:bg-rose-50 hover:text-rose-600 text-[11px] font-semibold text-vmuted transition">
+          Reset
+        </button>
+      </div>
+
+      <!-- Progress Bar -->
+      <div id="tlProgressBox" class="hidden rounded-xl border border-pink-200 bg-vblushsoft/90 p-2.5 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="tlProgressText" class="text-[10px] font-bold text-vaccenthover leading-snug flex-1">Memproses...</span>
+          <button id="btnStopTimeLimiter" type="button" class="px-2 py-0.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[9.5px] font-extrabold flex-shrink-0">⏹ Stop</button>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-white border border-pink-200 overflow-hidden">
+          <div id="tlProgressBar" class="h-full bg-vaccent rounded-full transition-all duration-200" style="width: 10%;"></div>
+        </div>
+      </div>
+
+      <!-- Error Box -->
+      <div id="tlErrorBox" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-[10px] font-semibold text-rose-700 leading-snug"></div>
+    `;
+
+    // 3. Interactive Review & Override Card
+    const reviewCard = document.createElement('div');
+    reviewCard.id = 'tlReviewCard';
+    reviewCard.className = 'hidden border border-pink-200 rounded-2xl p-2.5 bg-white space-y-2';
+    reviewCard.innerHTML = `
+      <div class="rounded-xl bg-vblushsoft/75 border border-vborder p-2 space-y-1">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[10px] font-extrabold text-vaccenthover uppercase tracking-wide">Hasil Kurasi AI</span>
+          <span id="lblTlEstimated" class="text-xs font-extrabold tabular-nums text-emerald-600">00:00.0 → 00:00.0</span>
+        </div>
+        <div id="lblTlTargetCompare" class="text-[9.5px] font-semibold text-vmuted tabular-nums"></div>
+        <p id="lblTlSummary" class="text-[10px] font-data text-vink leading-snug pt-0.5"></p>
+      </div>
+
+      <div class="flex items-center justify-between gap-1">
+        <div class="flex items-center gap-1">
+          <button type="button" id="btnTlFilter_all">Semua</button>
+          <button type="button" id="btnTlFilter_keep">KEEP</button>
+          <button type="button" id="btnTlFilter_cut">CUT</button>
+        </div>
+        <span class="text-[9px] text-vmuted font-data">Klik baris = preview</span>
+      </div>
+
+      <div id="tlSegmentList" class="max-h-56 overflow-y-auto space-y-1.5 pr-0.5"></div>
+    `;
+
+    if (firstCard) {
+      firstCard.insertAdjacentElement('afterend', tlCard);
+      tlCard.insertAdjacentElement('afterend', reviewCard);
+    } else {
+      tab.appendChild(tlCard);
+      tab.appendChild(reviewCard);
+    }
+
+    // Bind events
+    document.getElementById('btnAutoCutModePcm')?.addEventListener('click', () => setAutoCutMode('pcm'));
+    document.getElementById('btnAutoCutModeTl')?.addEventListener('click', () => setAutoCutMode('timelimiter'));
+
+    tlCard.querySelectorAll('.tl-preset-pill').forEach((b) => {
+      b.addEventListener('click', () => setTargetSeconds(parseInt(b.dataset.sec || '120', 10)));
+    });
+
+    ['inpTlTargetMin', 'inpTlTargetSec'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', () => {
+        syncTargetMetaUI();
+        savePrefs();
+      });
+    });
+
+    ['selTlCutStyle', 'inpTlInstruction', 'chkTlReuseSubs'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', savePrefs);
+    });
+
+    // Two-way sync Gemini API key between Subtitles tab & Time Limiter
+    const tlKeyEl = document.getElementById('inpTlApiKey');
+    const subKeyEl = document.getElementById('geminiApiKey');
+    if (tlKeyEl) {
+      try {
+        const savedK = localStorage.getItem(GEMINI_KEY_STORAGE);
+        if (savedK) tlKeyEl.value = savedK;
+      } catch (e) {}
+      tlKeyEl.addEventListener('input', () => {
+        if (subKeyEl) subKeyEl.value = tlKeyEl.value;
+      });
+    }
+    if (subKeyEl && tlKeyEl) {
+      subKeyEl.addEventListener('input', () => {
+        tlKeyEl.value = subKeyEl.value;
+      });
+    }
+
+    document.getElementById('btnRunTimeLimiter')?.addEventListener('click', runAiTimeLimiter);
+    document.getElementById('btnStopTimeLimiter')?.addEventListener('click', () => {
+      try { activeAbortCtrl?.abort(); } catch (e) {}
+    });
+    document.getElementById('btnResetTimeLimiter')?.addEventListener('click', () => {
+      currentPlan = null;
+      VEREN.state.silences = [];
+      VEREN.state.autoCut.armed = false;
+      setTlError(null);
+      renderReviewPanel();
+      VEREN.autocut?.updateStats?.();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.core.showToast('Tanda Time Limiter dibersihkan');
+    });
+
+    ['all', 'keep', 'cut'].forEach((f) => {
+      document.getElementById(`btnTlFilter_${f}`)?.addEventListener('click', () => {
+        activeFilter = f;
+        renderReviewPanel();
+      });
+    });
+
+    // Keep UI synced when clips/waveform/tab/cut change
+    VEREN.core.on('waveform:rebuilt', syncTargetMetaUI);
+    VEREN.core.on('tab:changed', (t) => {
+      if (t === 'autocut') syncTargetMetaUI();
+    });
+    VEREN.core.on('autocut:applied', () => {
+      currentPlan = null;
+      renderReviewPanel();
+      syncTargetMetaUI();
+    });
+    VEREN.core.on('state:restored', () => {
+      syncTargetMetaUI();
+      renderReviewPanel();
+    });
+
+    loadPrefs();
+    syncTargetMetaUI();
+    setAutoCutMode('pcm');
+  }
+
+  function initV240TimeLimiter() {
+    if (!window.VEREN || window.VEREN._v240TimeLimiterLoaded) return;
+    window.VEREN._v240TimeLimiterLoaded = true;
+
+    injectTimeLimiterUI();
+
+    VEREN.timeLimiter = {
+      setMode: setAutoCutMode,
+      setTargetSeconds,
+      getTargetSeconds,
+      run: runAiTimeLimiter,
+      getPlan: () => currentPlan
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV240TimeLimiter);
+  } else {
+    initV240TimeLimiter();
   }
 })();
 </script>
