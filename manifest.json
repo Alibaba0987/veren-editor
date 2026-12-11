@@ -1,5 +1,5 @@
 {
-  "version": "2.3.3",
+  "version": "2.3.4",
   "entry": "index.html",
-  "notes": "Fix preview playback hitam polos & drag scrubbing frame: aktifkan Hardware Video Stage + DOM Media Dock agar WebView2 selalu menampilkan gambar .MOV/.MP4 mulus 60 FPS, tambah pegangan Playhead langsung bisa di-drag, perbaiki drag scrub ruler/waveform/klip dengan pointer capture & edge auto-scroll, serta rapikan Text Coverage Box agar tidak menghalangi drag frame di preview."
+  "notes": "Hotfix kritis v2.3.4: perbaiki SyntaxError blok else pada Template #4 di fase-4-renderer-templates yang sebelumnya memblokir seluruh renderer preview & memutus event drag scrubbing frame di timeline."
 }
