@@ -2128,8 +2128,13 @@
       const hasSfx = (VEREN.state.sfxClips?.length || 0) > 0;
       const hasAnyTimeline = hasClips || hasOverlay || hasText || hasSfx || VEREN.state.phrases.length > 0 || !!VEREN.state.bgm;
 
+      const hasVisual = hasClips || hasOverlay || hasText || VEREN.state.phrases.length > 0;
       const prevEmpty = document.getElementById('previewEmptyState');
-      if (prevEmpty) prevEmpty.classList.toggle('hidden', hasClips || hasOverlay || hasText || VEREN.state.phrases.length > 0);
+      if (prevEmpty) prevEmpty.classList.toggle('hidden', hasVisual);
+      const prevWrap = document.getElementById('previewCanvasWrap');
+      if (prevWrap) {
+        prevWrap.style.backgroundColor = hasVisual ? '#120E14' : '#FFFFFF';
+      }
 
       const tlEmpty = document.getElementById('timelineEmptyState');
       const tlArea = document.getElementById('timelineTracksArea');
@@ -3397,7 +3402,8 @@
       const fitPps = Math.max(22, Math.min(70, viewW / totalDur));
       const z = Math.max(1, Number(VEREN.workspace.timelineZoom) || 1);
       // Nonlinear curve: stretches smoothly from full-project overview (1x) down to individual frames (40x)
-      return fitPps * Math.pow(z, 1.38);
+      const computed = fitPps * Math.pow(z, 1.38);
+      return computed;
     }
 
     function snapTime(rawTime, excludeClipId = null) {
@@ -3422,7 +3428,15 @@
       return best;
     }
 
+    let cachedTimelinePps = 40;
+    let cachedWaveformCanvas = null;
+    let cachedRulerCanvas = null;
     let _cachedPhEl = null;
+
+    function getActivePps() {
+      return (cachedTimelinePps && cachedTimelinePps > 0) ? cachedTimelinePps : getPixelsPerSecond();
+    }
+
     function updatePlayheadPosition(forceTimecode = false) {
       if (!_cachedPhEl || !_cachedPhEl.isConnected) {
         _cachedPhEl = document.getElementById('timelinePlayhead');
@@ -3432,15 +3446,11 @@
         }
       }
       if (!_cachedPhEl) return;
-      const pps = VEREN.ui.isPlaying ? (cachedTimelinePps || getPixelsPerSecond()) : getPixelsPerSecond();
-      const x = VEREN.ui.playhead * pps;
+      const pps = getActivePps();
+      const x = Math.max(0, (Number(VEREN.ui.playhead) || 0) * pps);
       _cachedPhEl.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
       VEREN.core.updateTimecodeUI(forceTimecode);
     }
-
-    let cachedTimelinePps = 40;
-    let cachedWaveformCanvas = null;
-    let cachedRulerCanvas = null;
 
     function drawVisibleRuler() {
       const canvas = cachedRulerCanvas;
@@ -4275,9 +4285,10 @@
         }
       }
 
-      if (drawVid && drawVid.readyState >= 2 && (!isPreviewDraw || !drawVid.seeking)) {
-        const vw = drawVid.videoWidth || cw;
-        const vh = drawVid.videoHeight || ch;
+      const hasDecodedDims = !!(drawVid && drawVid.videoWidth > 0 && drawVid.videoHeight > 0);
+      if (drawVid && drawVid.readyState >= 2 && hasDecodedDims && (!isPreviewDraw || !drawVid.seeking)) {
+        const vw = drawVid.videoWidth;
+        const vh = drawVid.videoHeight;
         const baseScale = f.mode === 'contain'
           ? Math.min(cw / vw, ch / vh)
           : Math.max(cw / vw, ch / vh);
@@ -4287,31 +4298,47 @@
         const drawH = vh * finalScale;
         const dx = (cw - drawW) / 2 + (f.panX / 100) * cw;
         const dy = (ch - drawH) / 2 + (f.panY / 100) * ch;
-        ctx.drawImage(drawVid, dx, dy, drawW, drawH);
+        try {
+          ctx.drawImage(drawVid, dx, dy, drawW, drawH);
+        } catch (e) {}
 
-        // Cache hold-frame ONLY when paused/seeking or near a clip boundary (cuts preview GPU/CPU draw load in half!)
+        // Safe hold-frame capture DIRECTLY from drawVid (never readback ctx.canvas on GPU!) only near cuts or when paused
         if (isPreviewDraw) {
           const clipEndT = active.clip.timelineStart + Math.max(0, active.clip.srcEnd - active.clip.srcStart);
-          const nearCut = (clipEndT - time) < 0.30;
-          const nowMs = performance.now();
-          const shouldSnapshot = !VEREN.ui.isPlaying || nearCut || !VEREN.runtime._hasLastFrame || (VEREN.state.videoClips.length > 1 && (nowMs - (VEREN.runtime._lastHoldMs || 0)) > 220);
-          if (shouldSnapshot) {
-            VEREN.runtime._lastHoldMs = nowMs;
+          const nearCut = (clipEndT - time) < 0.28;
+          if (!VEREN.ui.isPlaying || nearCut || !VEREN.runtime._hasLastFrame) {
             if (!VEREN.runtime._lastFrameCanvas) VEREN.runtime._lastFrameCanvas = document.createElement('canvas');
             const hc = VEREN.runtime._lastFrameCanvas;
             if (hc.width !== cw || hc.height !== ch) { hc.width = cw; hc.height = ch; }
             const hctx = hc.getContext('2d');
-            hctx.drawImage(ctx.canvas, 0, 0, cw, ch);
+            hctx.save();
+            hctx.filter = hasBasicColorFilter ? ctx.filter : 'none';
+            hctx.fillStyle = '#120E14';
+            hctx.fillRect(0, 0, cw, ch);
+            try { hctx.drawImage(drawVid, dx, dy, drawW, drawH); } catch (e) {}
+            hctx.restore();
             VEREN.runtime._hasLastFrame = true;
           }
         }
-      } else if (!isTrulyMissing && isPreviewDraw && VEREN.runtime._hasLastFrame && VEREN.runtime._lastFrameCanvas) {
-        // Hold last valid frame seamlessly for 1-2 frames while decoder settles across jump-cut (NO black/offline blink!)
+      } else if (!isTrulyMissing && drawVid && drawVid.readyState >= 2 && !hasDecodedDims) {
+        // Audio loaded, but video codec (e.g. iPhone HEVC 10-bit .MOV) cannot be decoded by WebView2
         ctx.filter = 'none';
-        ctx.drawImage(VEREN.runtime._lastFrameCanvas, 0, 0, cw, ch);
-      } else if (!isTrulyMissing && drawVid && drawVid.readyState >= 1) {
-        const vw = drawVid.videoWidth || cw;
-        const vh = drawVid.videoHeight || ch;
+        ctx.fillStyle = '#1C1620';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.fillStyle = '#F9A8D4';
+        ctx.font = `700 ${Math.max(12, Math.round(cw * 0.034))}px Poppins, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('Codec Video Tidak Didukung (HEVC .MOV)', cw / 2, ch * 0.47);
+        ctx.fillStyle = '#CBD5E1';
+        ctx.font = `500 ${Math.max(10, Math.round(cw * 0.025))}px "Work Sans", sans-serif`;
+        ctx.fillText('Konversi video ke MP4 (H.264) agar preview tampil', cw / 2, ch * 0.53);
+      } else if (!isTrulyMissing && isPreviewDraw && VEREN.runtime._hasLastFrame && VEREN.runtime._lastFrameCanvas) {
+        // Hold last valid frame seamlessly for 1-2 frames while decoder settles across jump-cut
+        ctx.filter = 'none';
+        try { ctx.drawImage(VEREN.runtime._lastFrameCanvas, 0, 0, cw, ch); } catch (e) {}
+      } else if (!isTrulyMissing && drawVid && drawVid.readyState >= 1 && hasDecodedDims) {
+        const vw = drawVid.videoWidth;
+        const vh = drawVid.videoHeight;
         const baseScale = f.mode === 'contain' ? Math.min(cw / vw, ch / vh) : Math.max(cw / vw, ch / vh);
         const clipZoomMul = Number(active.clip.punchScale) || 1.0;
         const finalScale = baseScale * (f.scale / 100) * clipZoomMul;
@@ -4495,14 +4522,25 @@
             try { vid.playbackRate = rate; } catch (e) {}
           }
           const drift = Math.abs((vid.currentTime || 0) - active.srcTime);
-          const maxDrift = switchedClip ? 0.06 * rate : 0.16 * rate;
-          if (!playing || drift > maxDrift) {
-            try { vid.currentTime = active.srcTime; } catch (e) {}
-          }
-          if (playing && vid.paused) {
-            vid.play().catch(() => {});
-          } else if (!playing && !vid.paused) {
-            vid.pause();
+          const nowMs = performance.now();
+          if (!playing) {
+            if (drift > 0.015) {
+              try { vid.currentTime = active.srcTime; } catch (e) {}
+            }
+            if (!vid.paused) {
+              try { vid.pause(); } catch (e) {}
+            }
+          } else {
+            // Never interrupt an in-flight seek during live playback (prevents infinite blank/re-seek loop on large .MOV files!)
+            const maxDrift = switchedClip ? (0.08 * rate) : (0.42 * rate);
+            const seekCooldownOk = switchedClip || ((nowMs - (vid._lastPlaySeekMs || 0)) > 450);
+            if (!vid.seeking && drift > maxDrift && seekCooldownOk) {
+              vid._lastPlaySeekMs = nowMs;
+              try { vid.currentTime = active.srcTime; } catch (e) {}
+            }
+            if (vid.paused) {
+              vid.play().catch(() => {});
+            }
           }
         }
         if (playing) precueNextClipDeck(active, t);
@@ -4550,70 +4588,79 @@
 
     function playbackTick(ts) {
       if (!VEREN.ui.isPlaying) return;
-      const rate = VEREN.ui.playbackRate || 1.0;
-      const dt = lastFrameTs ? Math.min(0.1, (ts - lastFrameTs) / 1000) * rate : 0;
-      lastFrameTs = ts;
+      try {
+        const rate = VEREN.ui.playbackRate || 1.0;
+        const dt = lastFrameTs ? Math.min(0.08, (ts - lastFrameTs) / 1000) * rate : 0;
+        lastFrameTs = ts;
 
-      const totalDur = VEREN.core.getTotalDuration();
-      let nextT = VEREN.ui.playhead + dt;
+        const totalDur = VEREN.core.getTotalDuration();
+        let nextT = VEREN.ui.playhead + dt;
 
-      // Audio-Master Clock Sync: lock playhead directly to active video's real audio clock (~0ms drift!)
-      const curActive = getActiveClipAt(VEREN.ui.playhead);
-      if (curActive && lastSyncedClipId === curActive.clip.id) {
-        const vid = VEREN.runtime.mediaElements.get(curActive.clip.mediaId);
-        if (vid && !vid.paused && !vid.seeking && vid.readyState >= 2) {
-          const clipDur = Math.max(0, curActive.clip.srcEnd - curActive.clip.srcStart);
-          const clipEnd = curActive.clip.timelineStart + clipDur;
-          const audioT = curActive.clip.timelineStart + (vid.currentTime - curActive.clip.srcStart);
-          if (audioT >= curActive.clip.timelineStart - 0.03 && audioT <= clipEnd + 0.08 && Math.abs(audioT - nextT) < 0.45) {
-            if (vid.currentTime >= curActive.clip.srcEnd - 0.008) {
-              nextT = clipEnd + 0.002;
-            } else {
-              nextT = Math.max(curActive.clip.timelineStart, audioT);
+        // Audio-Master Clock Sync: lock playhead directly to active video's real playback clock & hold while seeking!
+        const curActive = getActiveClipAt(VEREN.ui.playhead);
+        if (curActive) {
+          const vid = VEREN.runtime.mediaElements.get(curActive.clip.mediaId);
+          if (vid && vid.seeking && lastSyncedClipId === curActive.clip.id) {
+            // Wait for large .MOV keyframe seek to finish so timeline stays 100% in sync with video!
+            nextT = VEREN.ui.playhead;
+          } else if (vid && lastSyncedClipId === curActive.clip.id && !vid.paused && !vid.seeking && vid.readyState >= 2) {
+            const clipDur = Math.max(0, curActive.clip.srcEnd - curActive.clip.srcStart);
+            const clipEnd = curActive.clip.timelineStart + clipDur;
+            const audioT = curActive.clip.timelineStart + (vid.currentTime - curActive.clip.srcStart);
+            if (audioT >= curActive.clip.timelineStart - 0.04 && audioT <= clipEnd + 0.12 && Math.abs(audioT - nextT) < 0.60) {
+              if (vid.currentTime >= curActive.clip.srcEnd - 0.008) {
+                nextT = clipEnd + 0.002;
+              } else {
+                nextT = Math.max(curActive.clip.timelineStart, audioT);
+              }
             }
           }
         }
-      }
 
-      // Live Auto-Skip Silence
-      if (VEREN.state.autoCut?.liveSkip && VEREN.state.silences?.length) {
-        const hit = VEREN.state.silences.find(s => s.cut && nextT >= s.start && nextT < s.end - 0.01);
-        if (hit) {
-          nextT = hit.end + 0.005;
-        }
-      }
-
-      if (totalDur > 0 && nextT >= totalDur) {
-        VEREN.ui.playhead = 0;
-        pause();
-        syncMediaToPlayhead(false);
-        updatePlayheadPosition();
-        renderPreview();
-        return;
-      }
-
-      VEREN.ui.playhead = nextT;
-      syncMediaToPlayhead(true);
-      updatePlayheadPosition();
-      renderPreview();
-
-      // Auto-follow playhead horizontally (throttled ~10Hz using cached PPS to avoid forced reflow 60x/sec)
-      if (!playbackTick._lastScrollCheck || (ts - playbackTick._lastScrollCheck) >= 100) {
-        playbackTick._lastScrollCheck = ts;
-        const scroller = document.getElementById('timelineScrollContainer');
-        if (scroller) {
-          const px = VEREN.ui.playhead * (cachedTimelinePps || getPixelsPerSecond());
-          const sLeft = scroller.scrollLeft;
-          const sWidth = scroller.clientWidth;
-          if (px > sLeft + sWidth - 40) {
-            scroller.scrollLeft = px - 80;
-          } else if (px < sLeft) {
-            scroller.scrollLeft = Math.max(0, px - 40);
+        // Live Auto-Skip Silence
+        if (VEREN.state.autoCut?.liveSkip && VEREN.state.silences?.length) {
+          const hit = VEREN.state.silences.find(s => s.cut && nextT >= s.start && nextT < s.end - 0.01);
+          if (hit) {
+            nextT = hit.end + 0.005;
           }
         }
+
+        if (totalDur > 0 && nextT >= totalDur) {
+          VEREN.ui.playhead = 0;
+          pause();
+          syncMediaToPlayhead(false);
+          updatePlayheadPosition(true);
+          renderPreview();
+          return;
+        }
+
+        VEREN.ui.playhead = nextT;
+        syncMediaToPlayhead(true);
+        updatePlayheadPosition();
+        renderPreview();
+
+        // Auto-follow playhead horizontally (throttled ~10Hz using active PPS)
+        if (!playbackTick._lastScrollCheck || (ts - playbackTick._lastScrollCheck) >= 100) {
+          playbackTick._lastScrollCheck = ts;
+          const scroller = document.getElementById('timelineScrollContainer');
+          if (scroller) {
+            const px = VEREN.ui.playhead * getActivePps();
+            const sLeft = scroller.scrollLeft;
+            const sWidth = scroller.clientWidth;
+            if (px > sLeft + sWidth - 40) {
+              scroller.scrollLeft = px - 80;
+            } else if (px < sLeft) {
+              scroller.scrollLeft = Math.max(0, px - 40);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('[VEREN playbackTick]', err);
       }
 
-      rafId = requestAnimationFrame(playbackTick);
+      if (VEREN.ui.isPlaying) {
+        rafId = requestAnimationFrame(playbackTick);
+      }
     }
 
     function play() {
@@ -4879,7 +4926,7 @@
         const scrub = (ev) => {
           const rect = scroller.getBoundingClientRect();
           const x = Math.max(0, (ev.clientX - rect.left) + scroller.scrollLeft);
-          seekTo(x / getPixelsPerSecond());
+          seekTo(x / getActivePps());
         };
         scrub(e);
         const onMove = (ev) => scrub(ev);
@@ -4959,7 +5006,17 @@
       rebuildCompositeWaveform,
       getCompositeAudioPCM,
       getActiveClipAt,
-      getPixelsPerSecond,
+      getPixelsPerSecond: getActivePps,
+      computePixelsPerSecond: getPixelsPerSecond,
+      resetRuntimePointers: () => {
+        activeVideoEl = null;
+        lastSyncedClipId = null;
+        lastPrecuedKey = '';
+        cachedTimelinePps = 40;
+        const scroller = document.getElementById('timelineScrollContainer');
+        if (scroller) scroller.scrollLeft = 0;
+        if (_cachedPhEl) _cachedPhEl.style.transform = 'translate3d(0px, 0, 0)';
+      },
       getTimelineFps,
       insertClipsAtTime,
       splitSelectedAtPlayhead,
@@ -7638,7 +7695,7 @@
      * Builds layout geometry for any of the 4 core templates at a given baseSize,
      * returning { items, decorations, minX, minY, maxX, maxY } in local coordinates (origin ~ 0,0).
      */
-    function buildTemplateLayout(ctx, templateId, phrase, activeWords, baseSize, maxWrapW, style, time) {
+    function buildTemplateLayout(ctx, templateId, phrase, activeWords, baseSize, maxWrapW, style, time, isAllInOnce = false) {
       const lh = clamp(Number(style.lineHeight) || 0.80, 0.65, 1.50);
       const tracking = Number(style.tracking) || -0.045;
       const wordSpEm = clamp(style.wordSpacing !== undefined ? Number(style.wordSpacing) : 0.18, 0.04, 0.65);
@@ -8463,7 +8520,7 @@
       else if (templateId === 'crisp-punch-pop') {
         // In Word-for-Word mode, show the active single punch word (plus paired serif contrast word if adjacent)
         let displayWords = activeWords;
-        if (!options.revealAll && (style.revealMode || 'word') !== 'all' && activeWords.length > 0) {
+        if (!isAllInOnce && (style.revealMode || 'word') !== 'all' && activeWords.length > 0) {
           const lastIdx = activeWords.length - 1;
           const curW = activeWords[lastIdx];
           const prevW = lastIdx > 0 ? activeWords[lastIdx - 1] : null;
@@ -8701,10 +8758,16 @@
       const glideMode = isAllInOnce ? 'instant' : (style.layoutGlide || 'smooth');
       const transDur = clamp(Number(style.transitionDuration) || 0.38, 0.08, 1.0);
 
-      function cloneFitResult(res) {
+      function cloneFitResult(res, liveWordSubset = null) {
         return {
           layout: {
-            items: res.layout.items.map(it => ({ ...it })),
+            items: res.layout.items.map((it) => {
+              const copy = { ...it };
+              if (liveWordSubset && it._wIdx >= 0 && it._wIdx < liveWordSubset.length) {
+                copy.word = liveWordSubset[it._wIdx];
+              }
+              return copy;
+            }),
             decorations: res.layout.decorations,
             minX: res.layout.minX,
             minY: res.layout.minY,
@@ -8726,13 +8789,11 @@
         const canCache = effectiveTpl !== 'dynamic-glow' || !lastW || ((time - (lastW.start || 0)) >= 0.35);
         let cacheKey = '';
         if (canCache) {
-          const wordsSig = wordSubset.map(w => `${w.text}:${w.tag || ''}`).join('');
-          cacheKey = `${geomSig}|${styleSig}|${phrase.callout || ''}|${phrase.note || ''}|${wordsSig}`;
+          const wordsSig = wordSubset.map(w => `${w.text}:${w.tag || ''}`).join('||');
+          cacheKey = `${phrase.id || ''}|${phraseStartT.toFixed(2)}|${geomSig}|${styleSig}|${phrase.callout || ''}|${phrase.note || ''}|${wordsSig}`;
           const hit = layoutMemoCache.get(cacheKey);
           if (hit) {
-            // Rebind live word references (same index order) and return shallow-cloned items safe for glide mutation
-            const cloned = cloneFitResult(hit);
-            return cloned;
+            return cloneFitResult(hit, wordSubset);
           }
         }
 
@@ -8740,7 +8801,7 @@
         baseSize = clamp(baseSize, 12, Math.max(18, Math.min(cw, ch) * 0.24));
         let lo = null;
         for (let iter = 0; iter < 4; iter++) {
-          lo = buildTemplateLayout(ctx, effectiveTpl, phrase, wordSubset, baseSize, availW, style, time);
+          lo = buildTemplateLayout(ctx, effectiveTpl, phrase, wordSubset, baseSize, availW, style, time, isAllInOnce);
           const measW = Math.max(1, lo.maxX - lo.minX);
           const measH = Math.max(1, lo.maxY - lo.minY);
           const ratio = Math.min(availW / measW, availH / measH);
@@ -8763,6 +8824,7 @@
         };
 
         if (canCache && cacheKey) {
+          result.layout.items.forEach(it => { it._wIdx = wordSubset.indexOf(it.word); });
           if (layoutMemoCache.size >= LAYOUT_MEMO_MAX) {
             const firstKey = layoutMemoCache.keys().next().value;
             layoutMemoCache.delete(firstKey);
@@ -8841,7 +8903,7 @@
 
       // Draw Words (in 'fixed' mode, only draw words whose start time has arrived)
       for (const item of layout.items) {
-        if (!options.revealAll && glideMode === 'fixed' && !activeSet.has(item.word)) continue;
+        if (!isAllInOnce && glideMode === 'fixed' && !activeSet.has(item.word)) continue;
         drawAnimatedWord(ctx, item, time, style);
       }
 
@@ -8890,24 +8952,38 @@
 
     /* ==================== 5. MAIN COMPOSITE RENDER ENTRY (PREVIEW + EXPORT) ==================== */
     function renderToContext(ctx, cw, ch, time) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.filter = 'none';
       ctx.clearRect(0, 0, cw, ch);
       const hasContent = VEREN.state.videoClips.length > 0
         || (VEREN.state.overlayClips?.length || 0) > 0
         || (VEREN.state.textLayers?.length || 0) > 0
         || VEREN.state.phrases.length > 0;
-      if (!hasContent) return;
+      if (!hasContent) {
+        ctx.restore();
+        return;
+      }
 
-      if (VEREN.timeline?.drawVideoFrame) {
-        VEREN.timeline.drawVideoFrame(ctx, cw, ch, time);
-      } else {
+      try {
+        if (VEREN.timeline?.drawVideoFrame) {
+          VEREN.timeline.drawVideoFrame(ctx, cw, ch, time);
+        } else {
+          ctx.fillStyle = '#120E14';
+          ctx.fillRect(0, 0, cw, ch);
+        }
+      } catch (err) {
+        console.error('[VEREN drawVideoFrame]', err);
         ctx.fillStyle = '#120E14';
         ctx.fillRect(0, 0, cw, ch);
       }
 
-      VEREN.v2?.drawTextGradient?.(ctx, cw, ch);
-      drawSubtitlePhrase(ctx, cw, ch, time);
-      VEREN.v2?.drawManualTextLayers?.(ctx, cw, ch, time);
-      VEREN.booster?.drawOverlays?.(ctx, cw, ch, time);
+      try { VEREN.v2?.drawTextGradient?.(ctx, cw, ch); } catch (e) { console.error('[VEREN gradient]', e); }
+      try { drawSubtitlePhrase(ctx, cw, ch, time); } catch (e) { console.error('[VEREN subtitle]', e); }
+      try { VEREN.v2?.drawManualTextLayers?.(ctx, cw, ch, time); } catch (e) { console.error('[VEREN textLayer]', e); }
+      try { VEREN.booster?.drawOverlays?.(ctx, cw, ch, time); } catch (e) { console.error('[VEREN overlay]', e); }
+      ctx.restore();
     }
 
     function renderFrame() {
@@ -9187,6 +9263,7 @@
       renderFrame,
       renderToContext,
       renderStyledPhraseInBox,
+      clearLayoutCache: () => layoutMemoCache.clear(),
       syncBoxOverlay
     };
 
@@ -13590,45 +13667,51 @@
     const p = VEREN.adjust.computeCombinedParams(clip.adjust);
     const lutObj = resolveCurveLutObj(p.curves);
 
-    if (initWebGLGrader()) {
-      if (glCanvas.width !== cw || glCanvas.height !== ch) {
-        glCanvas.width = cw;
-        glCanvas.height = ch;
+    if (initWebGLGrader() && gl && !gl.isContextLost()) {
+      try {
+        if (glCanvas.width !== cw || glCanvas.height !== ch) {
+          glCanvas.width = cw;
+          glCanvas.height = ch;
+        }
+        gl.viewport(0, 0, cw, ch);
+        gl.useProgram(glProgram);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, glTexImage);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ctx.canvas);
+        gl.uniform1i(glUniforms.u_image, 0);
+
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, glTexLut);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, lutObj.rgba);
+        gl.uniform1i(glUniforms.u_lut, 1);
+
+        gl.uniform1f(glUniforms.u_exposure, p.exposure);
+        gl.uniform1f(glUniforms.u_contrast, p.contrast);
+        gl.uniform1f(glUniforms.u_highlights, p.highlights);
+        gl.uniform1f(glUniforms.u_shadows, p.shadows);
+        gl.uniform1f(glUniforms.u_fade, p.fade);
+        gl.uniform1f(glUniforms.u_vignette, p.vignette);
+        gl.uniform1f(glUniforms.u_temp, p.temp);
+        gl.uniform1f(glUniforms.u_tint, p.tint);
+        gl.uniform1f(glUniforms.u_sat, p.sat);
+        gl.uniform1f(glUniforms.u_vib, p.vib);
+        gl.uniform3fv(glUniforms.u_shadowTint, p.shadowTint);
+        gl.uniform3fv(glUniforms.u_highlightTint, p.highlightTint);
+
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        if (!gl.isContextLost()) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.drawImage(glCanvas, 0, 0, cw, ch);
+          ctx.restore();
+          return;
+        }
+      } catch (glErr) {
+        console.warn('[VEREN WebGL draw fallback]', glErr);
       }
-      gl.viewport(0, 0, cw, ch);
-      gl.useProgram(glProgram);
-
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, glTexImage);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ctx.canvas);
-      gl.uniform1i(glUniforms.u_image, 0);
-
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, glTexLut);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, lutObj.rgba);
-      gl.uniform1i(glUniforms.u_lut, 1);
-
-      gl.uniform1f(glUniforms.u_exposure, p.exposure);
-      gl.uniform1f(glUniforms.u_contrast, p.contrast);
-      gl.uniform1f(glUniforms.u_highlights, p.highlights);
-      gl.uniform1f(glUniforms.u_shadows, p.shadows);
-      gl.uniform1f(glUniforms.u_fade, p.fade);
-      gl.uniform1f(glUniforms.u_vignette, p.vignette);
-      gl.uniform1f(glUniforms.u_temp, p.temp);
-      gl.uniform1f(glUniforms.u_tint, p.tint);
-      gl.uniform1f(glUniforms.u_sat, p.sat);
-      gl.uniform1f(glUniforms.u_vib, p.vib);
-      gl.uniform3fv(glUniforms.u_shadowTint, p.shadowTint);
-      gl.uniform3fv(glUniforms.u_highlightTint, p.highlightTint);
-
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-      ctx.save();
-      ctx.globalCompositeOperation = 'copy';
-      ctx.drawImage(glCanvas, 0, 0, cw, ch);
-      ctx.restore();
-    } else {
-      applyGrade2DFallback(ctx, cw, ch, p, lutObj);
     }
+    applyGrade2DFallback(ctx, cw, ch, p, lutObj);
   }
 
   /* ==================== 3. INJECT 10 SLIDER CAHAYA & WARNA DETAIL KE SLOT v1.9.4 ==================== */
@@ -16927,7 +17010,7 @@
 
     return {
       format: 'veren_project_v1',
-      version: VEREN.version || '2.3.1',
+      version: VEREN.version || '2.3.2',
       savedAt: new Date().toISOString(),
       projectName: s.projectName || 'Untitled Project',
       aspectRatio: s.aspectRatio || '9:16',
@@ -18039,7 +18122,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.3.1';
+  const CURRENT_VER = '2.3.2';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -18081,6 +18164,10 @@
 
   async function saveMediaBlob(id, fileOrBlob, pcmObj = null, kind = 'video') {
     if (!id || !fileOrBlob) return;
+    // Skip dumping giant raw video files (>80MB, e.g. 7-min iPhone .MOV) into IndexedDB so DB never locks or lags
+    if (kind === 'video' && (fileOrBlob.size || 0) > 80 * 1024 * 1024) {
+      return;
+    }
     try {
       const db = await openSessionDB();
       const record = {
@@ -18131,16 +18218,39 @@
     } catch (err) {}
   }
 
+  let suppressSaveUntilMs = 0;
+  function suppressAutoSave(ms = 1500) {
+    suppressSaveUntilMs = Math.max(suppressSaveUntilMs, Date.now() + ms);
+    sessionDirtyFlag = false;
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+  }
+
   async function clearSession() {
+    suppressAutoSave(1800);
     try { localStorage.removeItem(SESSION_LS_KEY); } catch (e) {}
     try {
-      const db = await openSessionDB();
+      const db = await Promise.race([
+        openSessionDB(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('idb-open-timeout')), 900))
+      ]);
       await new Promise((resolve) => {
-        const tx = db.transaction([STORE_MEDIA, STORE_SNAP], 'readwrite');
-        tx.objectStore(STORE_MEDIA).clear();
-        tx.objectStore(STORE_SNAP).clear();
-        tx.oncomplete = resolve;
-        tx.onerror = resolve;
+        let settled = false;
+        const done = () => { if (!settled) { settled = true; resolve(); } };
+        const timer = setTimeout(done, 1200);
+        try {
+          const tx = db.transaction([STORE_MEDIA, STORE_SNAP], 'readwrite');
+          tx.objectStore(STORE_MEDIA).clear();
+          tx.objectStore(STORE_SNAP).clear();
+          tx.oncomplete = () => { clearTimeout(timer); done(); };
+          tx.onerror = () => { clearTimeout(timer); done(); };
+          tx.onabort = () => { clearTimeout(timer); done(); };
+        } catch (e) {
+          clearTimeout(timer);
+          done();
+        }
       });
     } catch (err) {}
   }
@@ -18282,7 +18392,7 @@
   }
 
   function scheduleSessionSave() {
-    if (isRestoring) return;
+    if (isRestoring || Date.now() < suppressSaveUntilMs) return;
     sessionDirtyFlag = true;
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -18964,7 +19074,9 @@
       getMediaBlob,
       deleteMediaBlob,
       saveSnapshotNow,
+      saveNow: saveSnapshotNow,
       saveSnapshotSync: saveSnapshotSyncToLocalStorage,
+      suppressAutoSave,
       clearSession,
       restore: restoreActiveSessionIfPresent
     };
@@ -22623,7 +22735,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.3.1';
+    VEREN.version = '2.3.2';
   }
 
   if (document.readyState === 'loading') {
@@ -24246,7 +24358,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.3.1',
+      version: VEREN.version || '2.3.2',
       score,
       grade,
       auditDurationMs,
@@ -24495,17 +24607,27 @@
       || (s.projectName && s.projectName !== 'Untitled Project');
   }
 
+  function releaseMediaElSafe(v) {
+    if (!v) return;
+    try { v.pause(); } catch (e) {}
+    try {
+      const src = v.src || '';
+      v.removeAttribute('src');
+      v.load?.();
+      if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+    } catch (e) {}
+  }
+
   async function executeCleanNewProject(projectTitle = 'Untitled Project', aspectRatio = null) {
     VEREN.timeline?.pause?.();
+    VEREN.session?.suppressAutoSave?.(2200);
     const s = VEREN.state;
 
-    // Stop and release all playing/cached media & audio
-    VEREN.runtime.mediaElements.forEach((v) => { try { v.pause(); } catch (e) {} });
-    VEREN.runtime.standbyMediaElements?.forEach((v) => { try { v.pause(); } catch (e) {} });
-    VEREN.runtime.overlayVideoElements?.forEach((v) => { try { v.pause(); } catch (e) {} });
-    if (VEREN.runtime.bgmElement) {
-      try { VEREN.runtime.bgmElement.pause(); } catch (e) {}
-    }
+    // 1. Stop, detach & release ALL media/audio elements & blob URLs so WebView2 frees GPU decoders immediately
+    VEREN.runtime.mediaElements.forEach(releaseMediaElSafe);
+    VEREN.runtime.standbyMediaElements?.forEach(releaseMediaElSafe);
+    VEREN.runtime.overlayVideoElements?.forEach(releaseMediaElSafe);
+    releaseMediaElSafe(VEREN.runtime.bgmElement);
 
     VEREN.runtime.mediaElements.clear();
     VEREN.runtime.standbyMediaElements?.clear();
@@ -24516,8 +24638,14 @@
     VEREN.runtime.bgmBuffer = null;
     VEREN.runtime.sampleMode = false;
     VEREN.runtime._hasLastFrame = false;
+    VEREN.runtime._lastFrameCanvas = null;
+    VEREN.runtime.lastOverlayBounds = [];
+    VEREN.runtime.lastTextBounds = [];
 
-    // Reset full project state cleanly
+    VEREN.timeline?.resetRuntimePointers?.();
+    VEREN.renderer?.clearLayoutCache?.();
+
+    // 2. Reset FULL project state cleanly
     s.projectName = (projectTitle || '').trim() || 'Untitled Project';
     if (aspectRatio) s.aspectRatio = aspectRatio;
     s.mediaBin = [];
@@ -24532,7 +24660,7 @@
     s.muteVoice = false;
     s.muteBgm = false;
     s.muteSfx = false;
-    s.autoCut.armed = false;
+    s.autoCut = { armed: false, liveSkip: true, thresholdDb: -32, minSilence: 0.35, padding: 0.08 };
     s.framing = { mode: 'cover', scale: 100, panX: 0, panY: 0 };
     s.color = { brightness: 100, contrast: 100, saturation: 100, vignette: 0 };
     s.textGradient = {
@@ -24546,7 +24674,7 @@
     };
     if (s.visualHook) s.visualHook.enabled = false;
 
-    // Reset UI selection, playhead, and Undo/Redo history for a fresh project
+    // 3. Reset UI selection, playhead, and Undo/Redo history for a fresh project
     VEREN.ui.playhead = 0;
     VEREN.ui.selectedClipId = null;
     VEREN.ui.selectedOverlayId = null;
@@ -24558,10 +24686,19 @@
     VEREN.ui.undoStack = [];
     VEREN.ui.redoStack = [];
     VEREN.core.updateUndoButtons();
-
-    // Clear previous file handle & persisted auto-save session so Ctrl+S treats this as a fresh project
     VEREN.v2?.clearFileHandle?.();
-    await VEREN.session?.clearSession?.();
+    VEREN.ux?.clearSelection?.();
+
+    // 4. Synchronously wipe DOM layers & preview canvas FIRST (never blocked by async IndexedDB!)
+    const lblCol = document.getElementById('trackLabelsCol');
+    const lanesWrap = document.getElementById('trackLanesWrap');
+    if (lblCol) lblCol.innerHTML = '';
+    if (lanesWrap) lanesWrap.innerHTML = '';
+    const prevCanvas = document.getElementById('previewCanvas');
+    if (prevCanvas) {
+      const pctx = prevCanvas.getContext('2d');
+      pctx?.clearRect(0, 0, prevCanvas.width, prevCanvas.height);
+    }
 
     const statusEl = document.getElementById('projectSaveStatus');
     if (statusEl) {
@@ -24573,6 +24710,13 @@
     VEREN.media?.renderMediaBin?.();
     VEREN.subtitles?.renderList?.();
     VEREN.autocut?.updateStats?.();
+    VEREN.v2?.syncOverlayInspectorUI?.();
+    VEREN.v2?.syncManualTextEditorUI?.();
+    VEREN.v2?.syncTextGradientUI?.();
+    VEREN.manualSub?.syncUI?.();
+    VEREN.hooks?.syncUI?.();
+    VEREN.adjust?.syncUI?.();
+    VEREN.booster?.syncSelectedClipZoomUI?.();
     VEREN.core.updateEmptyStates();
     VEREN.timeline?.renderTimeline?.();
     VEREN.v2?.syncPreviewHandles?.();
@@ -24580,6 +24724,9 @@
     closeHomePage();
     VEREN.core.switchTab('media');
     VEREN.core.showToast(`✨ Proyek baru "${s.projectName}" siap digunakan!`, 'success');
+
+    // 5. Clear persisted localStorage + IndexedDB session in background (timeout-safe, cannot block UI)
+    VEREN.session?.clearSession?.();
   }
 
   function openNewProjectConfirmModal(forceDirect = false) {
@@ -24677,6 +24824,24 @@
     VEREN.ui.selectedSfxId = null;
     VEREN.ui.selectedPhraseId = null;
 
+    VEREN.runtime._lastFrameCanvas = null;
+    VEREN.runtime.lastOverlayBounds = [];
+    VEREN.runtime.lastTextBounds = [];
+    VEREN.timeline?.resetRuntimePointers?.();
+    VEREN.renderer?.clearLayoutCache?.();
+    VEREN.ux?.clearSelection?.();
+    const lblCol = document.getElementById('trackLabelsCol');
+    const lanesWrap = document.getElementById('trackLanesWrap');
+    if (lblCol) lblCol.innerHTML = '';
+    if (lanesWrap) lanesWrap.innerHTML = '';
+    const prevCanvas = document.getElementById('previewCanvas');
+    if (prevCanvas) prevCanvas.getContext('2d')?.clearRect(0, 0, prevCanvas.width, prevCanvas.height);
+
+    VEREN.v2?.syncOverlayInspectorUI?.();
+    VEREN.v2?.syncManualTextEditorUI?.();
+    VEREN.manualSub?.syncUI?.();
+    VEREN.hooks?.syncUI?.();
+    VEREN.adjust?.syncUI?.();
     VEREN.core.updateEmptyStates();
     VEREN.subtitles?.renderList?.();
     VEREN.autocut?.updateStats?.();

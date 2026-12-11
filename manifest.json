@@ -1,5 +1,5 @@
 {
-  "version": "2.3.1",
+  "version": "2.3.2",
   "entry": "index.html",
-  "notes": "Optimasi performa menyeluruh anti-lag: hentikan idle RAF sfxLoop, hapus badai innerHTML timecode 60x/dtk & layout thrashing playhead (GPU translate3d), hapus double-draw video & filter no-op, batasi DPR preview (Export tetap 1080p), tambah LRU cache layout subtitle + fast preview blur, CSS-only trim klip tanpa rebuild DOM, idle auto-save 2.5s, batch font & paginasi Asset Pack, serta proxy 2D color grading."
+  "notes": "Hotfix kritis v2.3.2: perbaiki preview putih saat playback (hapus GPU self-readback _lastFrameCanvas, fix ReferenceError options di template Crisp Punch Pop, lindungi WebGL context-lost & isolasi try/catch per layer), sinkronkan total timeline & playhead (hentikan re-seek loop video besar .MOV & satukan PPS), serta New Project 100% bersih langsung tanpa sisa layer atau hang IndexedDB."
 }
