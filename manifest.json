@@ -1,5 +1,5 @@
 {
-  "version": "2.6.8",
+  "version": "2.6.9",
   "entry": "index.html",
-  "notes": "Tahap 8/8 Final Pembaruan UI/UX (v2.6.8): penyelarasan hirarki warna tombol (Primary solid accent, Secondary netral studio, Danger merah konsisten), penyempurnaan Mode Gelap untuk Home Page & seluruh modal (Update, Settings, Shortcuts, About, New Project, Font Picker), Toast sanitizer anti-emoji runtime, serta audit final 0 emoji di seluruh aplikasi."
+  "notes": "Revisi v2.6.9: perbaiki bug kartu konfigurasi sidebar yang terpotong secara vertikal akibat flex-shrink/overflow hidden (kini seluruh isi kartu tampil penuh dan panel dapat di-scroll lancar di semua tab) serta kurangi radius sudut (rounded edge) agar tampilan lebih tajam dan rapi bergaya studio."
 }

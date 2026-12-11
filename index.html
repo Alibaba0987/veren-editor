@@ -775,7 +775,10 @@
 
     .v-acc-card {
       padding: 0 !important;
-      overflow: hidden;
+      overflow: visible !important;
+      flex-shrink: 0 !important;
+      height: auto !important;
+      min-height: 0;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .v-acc-card > .v-acc-head {
@@ -787,7 +790,11 @@
       cursor: pointer;
       user-select: none;
       background: transparent;
+      border-radius: 7px 7px 0 0;
       transition: background 0.14s ease;
+    }
+    .v-acc-card.v-acc-collapsed > .v-acc-head {
+      border-radius: 7px;
     }
     .v-acc-card > .v-acc-head:hover {
       background: var(--v-blush-soft);
@@ -1044,6 +1051,47 @@
     html.veren-dark .text-rose-600,
     html.veren-dark .text-rose-700 {
       color: #FDA4AF !important;
+    }
+    /* ==================== v2.6.9: ANTI-CLIP SIDEBAR SCROLL & SHARPER STUDIO RADIUS ==================== */
+    /* 1. Prevent Flexbox from compressing/clipping ANY card or control inside scrollable Sidebar tabs */
+    #sidebarPanel .tab-pane {
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      min-height: 0 !important;
+      padding-bottom: 28px !important;
+    }
+    #sidebarPanel .tab-pane > * {
+      flex-shrink: 0 !important;
+    }
+    #sidebarPanel .v-acc-body {
+      overflow: visible !important;
+      height: auto !important;
+    }
+
+    /* 2. Tighter, sharper Pro Studio border radius (less bubbly) */
+    .rounded-3xl { border-radius: 11px !important; }
+    .rounded-2xl { border-radius: 8px !important; }
+    .rounded-xl  { border-radius: 6px !important; }
+    .rounded-lg  { border-radius: 5px !important; }
+    .rounded-md  { border-radius: 4px !important; }
+
+    .v-dropdown,
+    .v-app-menu,
+    .v-submenu,
+    #v203FloatingPopup,
+    #v203ContextMenu {
+      border-radius: 8px !important;
+    }
+    .v-menu-btn,
+    .v203-ctx-item,
+    .v-acc-bar-btn {
+      border-radius: 5px !important;
+    }
+    #modalVerenUpdate .v-pink-modal-card {
+      border-radius: 12px !important;
+    }
+    #previewCanvasWrap {
+      border-radius: 8px !important;
     }
   </style>
 </head>
@@ -17999,7 +18047,7 @@
 
     return {
       format: 'veren_project_v1',
-      version: VEREN.version || '2.6.8',
+      version: VEREN.version || '2.6.9',
       savedAt: new Date().toISOString(),
       projectName: s.projectName || 'Untitled Project',
       aspectRatio: s.aspectRatio || '9:16',
@@ -19111,7 +19159,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.6.8';
+  const CURRENT_VER = '2.6.9';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -23827,7 +23875,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.6.8';
+    VEREN.version = '2.6.9';
   }
 
   if (document.readyState === 'loading') {
@@ -25450,7 +25498,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.6.8',
+      version: VEREN.version || '2.6.9',
       score,
       grade,
       auditDurationMs,
