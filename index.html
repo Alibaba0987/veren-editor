@@ -968,9 +968,9 @@
                 <input id="chkCleanFillers" type="checkbox" checked class="accent-pink-500 w-3 h-3" />
                 <span>Hapus Filler (eee/hmm)</span>
               </label>
-              <label class="flex items-center gap-1.5 text-[10px] font-semibold text-vaccenthover cursor-pointer" title="Kunci timestamp tepat ke gelombang suara 10ms PCM">
+              <label class="flex items-center gap-1.5 text-[10px] font-semibold text-vaccenthover cursor-pointer" title="Kunci timestamp presisi memakai analisis Spektrum Suara FFT 5ms + Viterbi Alignment">
                 <input id="chkAcousticSnap" type="checkbox" checked class="accent-pink-500 w-3 h-3" />
-                <span>PCM Acoustic Snap</span>
+                <span>Spektrum FFT 5ms</span>
               </label>
             </div>
             <div class="flex gap-1.5">
@@ -978,9 +978,9 @@
                 class="flex-1 py-2 px-2.5 rounded-xl bg-vaccent hover:bg-vaccenthover text-white text-xs font-semibold shadow-sm transition">
                 ✨ Generate AI Subtitle
               </button>
-              <button id="btnSnapTimingPcm" type="button" title="Kunci ulang seluruh timestamp subtitle ke gelombang suara PCM (tanpa API)"
+              <button id="btnSnapTimingPcm" type="button" title="Kunci ulang seluruh timestamp subtitle memakai mesin Spektrum Suara FFT 5ms (tanpa API)"
                 class="px-2.5 py-2 rounded-xl border border-pink-200 bg-vblushsoft hover:bg-vblush text-vaccenthover text-[11px] font-bold transition whitespace-nowrap">
-                🎯 Snap PCM
+                🎯 Snap Spektrum
               </button>
             </div>
             <div id="aiSubProgressText" class="hidden text-[10px] font-data text-vaccenthover bg-vblushsoft/80 border border-pink-200 rounded-lg px-2.5 py-1.5"></div>
@@ -2614,10 +2614,52 @@
         else VEREN.core.showToast('Pasang modul Fase 2 terlebih dahulu untuk memuat proyek contoh', 'warn');
       });
 
+      function isRealTextInput(el) {
+        if (!el || el === document.body || el === document.documentElement) return false;
+        if (el.isContentEditable) return true;
+        const tag = (el.tagName || '').toLowerCase();
+        if (tag === 'textarea') return true;
+        if (tag === 'input') {
+          const t = (el.type || 'text').toLowerCase();
+          return ['text', 'search', 'password', 'email', 'url', 'tel', 'number', 'date', 'time', 'datetime-local'].includes(t);
+        }
+        return false;
+      }
+
+      // Dedicated Capture-Phase Spacebar Play/Pause (works reliably even after clicking buttons, sliders, or dropdowns!)
+      window.addEventListener('keydown', (e) => {
+        const isSpace = e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32;
+        if (!isSpace || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (isRealTextInput(e.target) || isRealTextInput(document.activeElement)) return;
+        // Ignore if a modal dialog is open
+        const openModal = document.querySelector('#modalScript.flex, #modalExport.flex, #modalList.flex, #modalConfirmNewProj, #modalLocalFontPicker');
+        if (openModal) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+
+        // Blur focused button/slider/select so Chromium/WebView2 never fires a stray click on Space release
+        const ae = document.activeElement;
+        if (ae && ae !== document.body && !isRealTextInput(ae) && typeof ae.blur === 'function') {
+          try { ae.blur(); } catch (err) {}
+        }
+        VEREN.timeline?.togglePlay?.();
+      }, true);
+
+      window.addEventListener('keyup', (e) => {
+        const isSpace = e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32;
+        if (!isSpace || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (isRealTextInput(e.target) || isRealTextInput(document.activeElement)) return;
+        const openModal = document.querySelector('#modalScript.flex, #modalExport.flex, #modalList.flex, #modalConfirmNewProj, #modalLocalFontPicker');
+        if (openModal) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
+
       // Global Keyboard Shortcuts
       window.addEventListener('keydown', (e) => {
-        const tag = (e.target.tagName || '').toLowerCase();
-        const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
+        const isTyping = isRealTextInput(e.target) || isRealTextInput(document.activeElement);
         const mod = e.ctrlKey || e.metaKey;
 
         // Ctrl+S / Ctrl+Shift+S (with clean chord handoff for hidden Ctrl+Shift+S+T)
@@ -2674,9 +2716,9 @@
 
         if (isTyping) return;
 
-        if (e.code === 'Space') {
-          e.preventDefault();
-          VEREN.timeline?.togglePlay?.();
+        if (e.code === 'Space' || e.key === ' ') {
+          // Already handled cleanly in capture-phase Spacebar listener above
+          return;
         } else if (e.key.toLowerCase() === 'b' && !mod && !e.altKey) {
           e.preventDefault();
           VEREN.timeline?.splitSelectedAtPlayhead?.();
@@ -7306,10 +7348,16 @@
       return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
     }
 
-    function getWordAnimState(word, time, style) {
+    function getWordAnimState(word, time, style, startOverride = null, isPausedPreview = false) {
       const userDur = clamp(Number(style.transitionDuration) || 0.38, 0.08, 1.0);
       const animDur = userDur;
-      const rawP = clamp((time - word.start) / animDur, 0, 1);
+      const wStart = (startOverride !== null && startOverride !== undefined)
+        ? Number(startOverride)
+        : Number(word.start || 0);
+      const elapsedSec = Math.max(0, time - wStart);
+      // When paused on the very start of a phrase/word in Preview, show settled crisp text so it never appears invisible!
+      const forceSettled = isPausedPreview && elapsedSec < 0.075;
+      const rawP = forceSettled ? 1 : clamp(elapsedSec / animDur, 0, 1);
       const eased = easeOutQuart(rawP);
       const tr = style.transition || 'popup';
 
@@ -7322,8 +7370,11 @@
       let dirY = 0;
 
       const snappy = style.snappyAttack !== false;
-      const elapsedSec = Math.max(0, time - word.start);
-      const snappyAlpha = snappy ? easeOutCubic(clamp(elapsedSec / 0.055, 0, 1)) : easeOutCubic(rawP);
+      const snappyAlpha = forceSettled
+        ? 1
+        : (snappy
+            ? (0.24 + 0.76 * easeOutCubic(clamp(elapsedSec / 0.055, 0, 1)))
+            : (0.18 + 0.82 * easeOutCubic(rawP)));
 
       if (tr === 'popup') {
         scale = (snappy ? 0.78 : 0.62) + (snappy ? 0.22 : 0.38) * easeOutBackSoft(rawP);
@@ -7639,8 +7690,9 @@
     }
 
     /* ==================== 3. WORD RENDERER WITH 6 TRANSITIONS × 4 BLUR FX ==================== */
-    function drawAnimatedWord(ctx, item, time, style) {
-      const anim = getWordAnimState(item.word, time, style);
+    function drawAnimatedWord(ctx, item, time, style, startOverride = null) {
+      const isPausedPreview = !!(ctx.canvas && ctx.canvas.id === 'previewCanvas' && !VEREN.ui.isPlaying);
+      const anim = getWordAnimState(item.word, time, style, startOverride, isPausedPreview);
       const displayText = item.uppercase ? anim.visibleText.toUpperCase() : anim.visibleText;
       if (!displayText) return;
 
@@ -8946,11 +8998,11 @@
         ? !!options.revealAll
         : ((style.revealMode || 'word') === 'all');
 
-      // In All-in-Once mode, synchronize every word's entrance start to phrase.start so the entire sentence appears simultaneously
+      // Keep original word object references intact (prevents identity mismatch with phrase.words in Templates #1,#3,#6,#7,#9!)
+      // Entrance start synchronization in All-in-Once mode is passed via animStartOverride to drawAnimatedWord.
       const phraseStartT = Number(phrase.start ?? rawAllWords[0].start ?? 0);
-      const allWords = isAllInOnce
-        ? rawAllWords.map(w => ({ ...w, start: phraseStartT }))
-        : rawAllWords;
+      const allWords = rawAllWords;
+      const animStartOverride = isAllInOnce ? phraseStartT : null;
 
       let activeWords;
       if (isAllInOnce) {
@@ -9124,7 +9176,7 @@
       // Draw Words (in 'fixed' mode, only draw words whose start time has arrived)
       for (const item of layout.items) {
         if (!isAllInOnce && glideMode === 'fixed' && !activeSet.has(item.word)) continue;
-        drawAnimatedWord(ctx, item, time, style);
+        drawAnimatedWord(ctx, item, time, style, animStartOverride);
       }
 
       // Draw Template Decorations
@@ -17231,7 +17283,7 @@
 
     return {
       format: 'veren_project_v1',
-      version: VEREN.version || '2.4.0',
+      version: VEREN.version || '2.5.0',
       savedAt: new Date().toISOString(),
       projectName: s.projectName || 'Untitled Project',
       aspectRatio: s.aspectRatio || '9:16',
@@ -18343,7 +18395,7 @@
 (function () {
   'use strict';
 
-  const CURRENT_VER = '2.4.0';
+  const CURRENT_VER = '2.5.0';
   const DEFAULT_REPO = 'Alibaba0987/veren-editor';
   const SESSION_LS_KEY = 'veren_live_session_snapshot_v1';
   const UPDATE_META_KEY = 'veren_update_pending_meta_v1';
@@ -21888,7 +21940,12 @@
             ? normalizeContextualPhrases(job.rawPhrases, job.env5, job.opts.acousticSnap)
             : regroupPhrasesBySentence(job.rawPhrases);
           if (!isContextual && job.opts.acousticSnap) {
-            snapWordsWith5msOnset(groupedLive, job.env5, 0.15);
+            if (VEREN.spectralSync?.alignPhrases) {
+              if (!job.spectralProfile) job.spectralProfile = VEREN.spectralSync.analyze(job.composite.data, job.composite.sampleRate);
+              VEREN.spectralSync.alignPhrases(groupedLive, job.spectralProfile, { globalCalibration: false });
+            } else {
+              snapWordsWith5msOnset(groupedLive, job.env5, 0.15);
+            }
           }
           const tail = groupedLive.flatMap(x => x.words.map(w => w.text)).slice(-8);
           job.prevTail = tail.join(' ');
@@ -21913,7 +21970,14 @@
       const finalSentences = isFinalContextual
         ? normalizeContextualPhrases(job.rawPhrases, job.env5, job.opts.acousticSnap)
         : regroupPhrasesBySentence(job.rawPhrases);
-      if (!isFinalContextual && job.opts.acousticSnap) {
+      if (job.opts.acousticSnap && VEREN.spectralSync?.alignPhrases) {
+        if (!job.spectralProfile) job.spectralProfile = VEREN.spectralSync.analyze(job.composite.data, job.composite.sampleRate);
+        if (isFinalContextual) {
+          VEREN.spectralSync.alignContextualPhrases?.(finalSentences, job.spectralProfile);
+        } else {
+          VEREN.spectralSync.alignPhrases(finalSentences, job.spectralProfile, { globalCalibration: true });
+        }
+      } else if (!isFinalContextual && job.opts.acousticSnap) {
         snapWordsWith5msOnset(finalSentences, job.env5, 0.15);
       }
       commitLivePhrases(finalSentences, !committedOnce);
@@ -21977,9 +22041,27 @@
     }
     const composite = VEREN.timeline.getCompositeAudioPCM(16000);
     if (!composite || composite.duration <= 0.1) return;
-    VEREN.core.pushUndo('PCM 5ms Onset Snap');
+
+    VEREN.core.pushUndo('Spektrum Suara FFT 5ms Sync');
+    if (VEREN.spectralSync?.runOnCurrentSubtitles) {
+      const stats = VEREN.spectralSync.runOnCurrentSubtitles(composite);
+      VEREN.renderer?.clearLayoutCache?.();
+      VEREN.subtitles?.renderList?.();
+      VEREN.timeline?.renderTimeline?.();
+      VEREN.renderer?.renderFrame?.();
+      const lagTxt = stats && Math.abs(stats.globalLagMs) >= 10
+        ? ` · koreksi drift ${stats.globalLagMs > 0 ? '+' : ''}${stats.globalLagMs}ms`
+        : '';
+      VEREN.core.showToast(
+        `🎯 Spektrum FFT 5ms: ${stats?.alignedWords || 0} kata disinkronkan${lagTxt}!`,
+        'success'
+      );
+      return;
+    }
+
     const env5 = build5msOnsetEnvelope(composite.data, composite.sampleRate);
     snapWordsWith5msOnset(VEREN.state.phrases, env5, 0.15);
+    VEREN.renderer?.clearLayoutCache?.();
     VEREN.subtitles?.renderList?.();
     VEREN.timeline?.renderTimeline?.();
     VEREN.renderer?.renderFrame?.();
@@ -23023,7 +23105,7 @@
     };
 
     syncManualSubtitleUI();
-    VEREN.version = '2.4.0';
+    VEREN.version = '2.5.0';
   }
 
   if (document.readyState === 'loading') {
@@ -24646,7 +24728,7 @@
 
     return {
       timestamp: new Date().toISOString(),
-      version: VEREN.version || '2.4.0',
+      version: VEREN.version || '2.5.0',
       score,
       grade,
       auditDurationMs,
@@ -25731,6 +25813,7 @@
       VEREN.state.style.revealMode = clean;
     }
     syncRevealModeUI(clean);
+    VEREN.renderer?.clearLayoutCache?.();
     VEREN.renderer?.renderFrame?.();
     if (!opts.silent) {
       VEREN.core?.showToast?.(
@@ -26689,6 +26772,674 @@
     document.addEventListener('DOMContentLoaded', initV240TimeLimiter);
   } else {
     initV240TimeLimiter();
+  }
+})();
+</script>
+
+
+<!-- ==================== VEREN v2.5.0: SPECTRAL SPEECH SYNC PRO (256-PT FFT + MULTI-BAND VAD + VITERBI WORD ALIGNER) ==================== -->
+<script data-module="v2.5.0-spectral-speech-sync">
+(function () {
+  'use strict';
+
+  const FFT_SIZE = 256; // 16kHz -> 62.5 Hz per bin, 16ms window
+  const HALF_FFT = FFT_SIZE >> 1;
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  /* ==================== 1. PRECOMPUTED RADIX-2 COOLEY-TUKEY FFT & HANN WINDOW ==================== */
+  const hannWin = new Float32Array(FFT_SIZE);
+  for (let i = 0; i < FFT_SIZE; i++) {
+    hannWin[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (FFT_SIZE - 1)));
+  }
+
+  const bitRev = new Uint16Array(FFT_SIZE);
+  for (let i = 0; i < FFT_SIZE; i++) {
+    let x = i;
+    let r = 0;
+    for (let b = 0; b < 8; b++) {
+      r = (r << 1) | (x & 1);
+      x >>= 1;
+    }
+    bitRev[i] = r;
+  }
+
+  const cosTbl = new Float32Array(HALF_FFT);
+  const sinTbl = new Float32Array(HALF_FFT);
+  for (let i = 0; i < HALF_FFT; i++) {
+    const ang = (-2 * Math.PI * i) / FFT_SIZE;
+    cosTbl[i] = Math.cos(ang);
+    sinTbl[i] = Math.sin(ang);
+  }
+
+  const fftRe = new Float32Array(FFT_SIZE);
+  const fftIm = new Float32Array(FFT_SIZE);
+
+  function computeFft256(pcm, offset, len) {
+    for (let i = 0; i < FFT_SIZE; i++) {
+      const idx = offset + i;
+      const sample = (idx >= 0 && idx < len) ? pcm[idx] : 0;
+      const rev = bitRev[i];
+      fftRe[rev] = sample * hannWin[i];
+      fftIm[rev] = 0;
+    }
+
+    for (let size = 2; size <= FFT_SIZE; size <<= 1) {
+      const half = size >> 1;
+      const step = FFT_SIZE / size;
+      for (let i = 0; i < FFT_SIZE; i += size) {
+        let twIdx = 0;
+        for (let j = i; j < i + half; j++) {
+          const k = j + half;
+          const wr = cosTbl[twIdx];
+          const wi = sinTbl[twIdx];
+          const tr = wr * fftRe[k] - wi * fftIm[k];
+          const ti = wr * fftIm[k] + wi * fftRe[k];
+          fftRe[k] = fftRe[j] - tr;
+          fftIm[k] = fftIm[j] - ti;
+          fftRe[j] += tr;
+          fftIm[j] += ti;
+          twIdx += step;
+        }
+      }
+    }
+  }
+
+  /* ==================== 2. MULTI-BAND VOCAL SPECTRUM & LOG-SPECTRAL FLUX ANALYZER ==================== */
+  function analyzeSpeechSpectrum(pcmData, sampleRate = 16000) {
+    const sr = sampleRate || 16000;
+    const stepSec = 0.005; // 5ms spectral hop (200 frames/sec)
+    const hopN = Math.max(1, Math.round(sr * stepSec));
+    const len = pcmData.length;
+    const numF = Math.max(1, Math.ceil(len / hopN));
+    const binHz = sr / FFT_SIZE;
+
+    // Frequency band boundaries (Hz -> FFT bin indices)
+    const bRumbleHi = Math.max(1, Math.min(HALF_FFT - 1, Math.round(180 / binHz)));
+    const bVocalLo  = Math.max(bRumbleHi + 1, Math.round(250 / binHz));
+    const bVocalHi  = Math.min(HALF_FFT - 2, Math.round(3000 / binHz));
+    const bConsLo   = Math.min(HALF_FFT - 2, bVocalHi + 1);
+    const bConsHi   = Math.min(HALF_FFT - 1, Math.round(7200 / binHz));
+
+    const rumbleE = new Float32Array(numF);
+    const vocalE  = new Float32Array(numF);
+    const consE   = new Float32Array(numF);
+    const flux    = new Float32Array(numF);
+    const prevLogMag = new Float32Array(HALF_FFT);
+
+    const halfWin = FFT_SIZE >> 1;
+    const gamma = 35.0; // log compression sensitivity for quiet consonants & vowels
+
+    for (let f = 0; f < numF; f++) {
+      const center = f * hopN;
+      computeFft256(pcmData, center - halfWin, len);
+
+      let sumR = 0;
+      let sumV = 0;
+      let sumC = 0;
+      let sumFlux = 0;
+
+      for (let b = 1; b <= bConsHi; b++) {
+        const re = fftRe[b];
+        const im = fftIm[b];
+        const mag = Math.sqrt(re * re + im * im) / FFT_SIZE;
+        const lm = Math.log1p(mag * gamma);
+
+        if (b <= bRumbleHi) {
+          sumR += mag * mag;
+        } else if (b <= bVocalHi) {
+          sumV += mag * mag;
+          const diff = lm - prevLogMag[b];
+          if (diff > 0) sumFlux += diff * 1.15;
+        } else {
+          sumC += mag * mag;
+          const diff = lm - prevLogMag[b];
+          if (diff > 0) sumFlux += diff * 0.90;
+        }
+        prevLogMag[b] = lm;
+      }
+
+      rumbleE[f] = Math.sqrt(sumR);
+      vocalE[f]  = Math.sqrt(sumV);
+      consE[f]   = Math.sqrt(sumC);
+      flux[f]    = sumFlux;
+    }
+
+    // Light 3-frame smoothing on vocal & consonant bands while keeping flux crisp
+    const vocalS = new Float32Array(numF);
+    const consS  = new Float32Array(numF);
+    const fluxS  = new Float32Array(numF);
+    for (let f = 0; f < numF; f++) {
+      const a = Math.max(0, f - 1);
+      const c = Math.min(numF - 1, f + 1);
+      vocalS[f] = vocalE[a] * 0.25 + vocalE[f] * 0.50 + vocalE[c] * 0.25;
+      consS[f]  = consE[a] * 0.25 + consE[f] * 0.50 + consE[c] * 0.25;
+      fluxS[f]  = flux[a] * 0.15 + flux[f] * 0.70 + flux[c] * 0.15;
+    }
+
+    // Adaptive noise-floor estimation (18th percentile = background AC/room noise)
+    const sampleStep = Math.max(1, Math.floor(numF / 4000));
+    const vSamples = [];
+    const cSamples = [];
+    const fSamples = [];
+    for (let f = 0; f < numF; f += sampleStep) {
+      if (vocalS[f] > 1e-6) vSamples.push(vocalS[f]);
+      if (consS[f] > 1e-6) cSamples.push(consS[f]);
+      if (fluxS[f] > 1e-6) fSamples.push(fluxS[f]);
+    }
+    vSamples.sort((a, b) => a - b);
+    cSamples.sort((a, b) => a - b);
+    fSamples.sort((a, b) => a - b);
+
+    const pct = (arr, q, fallback) => arr.length ? arr[Math.min(arr.length - 1, Math.floor(arr.length * q))] : fallback;
+    const vocalNoise = Math.max(0.0005, pct(vSamples, 0.18, 0.001));
+    const vocalPeak  = Math.max(vocalNoise * 4, pct(vSamples, 0.93, 0.05));
+    const consNoise  = Math.max(0.0002, pct(cSamples, 0.18, 0.0005));
+    const fluxP90    = Math.max(0.08, pct(fSamples, 0.90, 0.5));
+
+    // Normalized clean Speech Activity (0..1), Spectral Onset Strength (0..1), and Binary Speech VAD
+    const speechAct = new Float32Array(numF);
+    const onsetNorm = new Float32Array(numF);
+    const isVoice   = new Uint8Array(numF);
+
+    const vocalThresh = Math.max(vocalNoise * 2.25, vocalPeak * 0.075);
+    const consThresh  = Math.max(consNoise * 2.6, vocalThresh * 0.35);
+
+    for (let f = 0; f < numF; f++) {
+      const cleanV = Math.max(0, vocalS[f] - vocalNoise * 1.15);
+      const cleanC = Math.max(0, consS[f] - consNoise * 1.25);
+
+      // Penalize frames dominated purely by sub-180Hz rumble (mic bumps / desk thumps)
+      const rumblePenalty = rumbleE[f] > (vocalS[f] * 3.2 + 0.003) ? 0.25 : 1.0;
+      const combined = (cleanV + cleanC * 0.65) * rumblePenalty;
+      const normAct = clamp(Math.pow(combined / Math.max(1e-5, vocalPeak - vocalNoise), 0.65), 0, 1);
+      speechAct[f] = normAct;
+      onsetNorm[f] = clamp((fluxS[f] / fluxP90) * rumblePenalty, 0, 1.8);
+
+      if ((vocalS[f] >= vocalThresh || consS[f] >= consThresh) && rumblePenalty > 0.5) {
+        isVoice[f] = 1;
+      }
+    }
+
+    // Bridge tiny consonant/plosive micro-gaps <= 95ms (19 frames) inside continuous speech
+    let gapStart = -1;
+    for (let f = 0; f < numF; f++) {
+      if (isVoice[f] === 0) {
+        if (gapStart === -1) gapStart = f;
+      } else {
+        if (gapStart > 0 && (f - gapStart) <= 19) {
+          for (let k = gapStart; k < f; k++) isVoice[k] = 1;
+        }
+        gapStart = -1;
+      }
+    }
+
+    // Remove isolated micro-clicks < 35ms (7 frames)
+    let runStart = -1;
+    for (let f = 0; f <= numF; f++) {
+      const v = f < numF && isVoice[f] === 1;
+      if (v && runStart === -1) {
+        runStart = f;
+      } else if (!v && runStart !== -1) {
+        if (f - runStart < 7) {
+          for (let k = runStart; k < f; k++) isVoice[k] = 0;
+        }
+        runStart = -1;
+      }
+    }
+
+    // Boundary Score: strong onset spike right after a vocal dip (word-to-word transitions)
+    const boundaryScore = new Float32Array(numF);
+    for (let f = 2; f < numF - 2; f++) {
+      const preAvg = (speechAct[f - 2] + speechAct[f - 1]) * 0.5;
+      const postAvg = (speechAct[f + 1] + speechAct[f + 2]) * 0.5;
+      const dip = Math.max(0, postAvg - preAvg) + Math.max(0, 0.35 - speechAct[f]);
+      boundaryScore[f] = onsetNorm[f] * 0.65 + dip * 0.65;
+    }
+
+    return {
+      stepSec,
+      numF,
+      duration: len / sr,
+      speechAct,
+      onsetNorm,
+      boundaryScore,
+      isVoice
+    };
+  }
+
+  /* ==================== 3. STAGE A: GLOBAL DRIFT AUTO-CALIBRATION (CROSS-CORRELATION) ==================== */
+  function estimateGlobalDriftSec(phrases, spec) {
+    if (!phrases.length || !spec || spec.numF < 40) return 0;
+
+    // Build 10ms binary speech mask from LLM predicted phrases
+    const step = 0.01;
+    const nBins = Math.max(1, Math.ceil(spec.duration / step));
+    const llmMask = new Float32Array(nBins);
+    const vadMask = new Float32Array(nBins);
+
+    for (const p of phrases) {
+      for (const w of (p.words || [])) {
+        const i0 = clamp(Math.floor((Number(w.start) || 0) / step), 0, nBins - 1);
+        const i1 = clamp(Math.ceil((Number(w.end) || 0) / step), i0 + 1, nBins);
+        for (let i = i0; i < i1; i++) llmMask[i] = 1;
+      }
+    }
+
+    for (let i = 0; i < nBins; i++) {
+      const f = clamp(Math.round((i * step) / spec.stepSec), 0, spec.numF - 1);
+      vadMask[i] = spec.isVoice[f] ? 1.0 : -0.45;
+    }
+
+    const maxLagBins = 65; // ±0.65s search range
+    let bestLag = 0;
+    let bestScore = -Infinity;
+    let zeroScore = 0;
+
+    for (let lag = -maxLagBins; lag <= maxLagBins; lag++) {
+      let score = 0;
+      for (let i = 0; i < nBins; i++) {
+        if (llmMask[i] === 0) continue;
+        const j = i + lag;
+        if (j >= 0 && j < nBins) {
+          score += vadMask[j];
+        }
+      }
+      // Subtle zero-lag prior so tiny noise doesn't shift already-accurate timestamps
+      const reg = score * (1 - Math.abs(lag) * 0.0012);
+      if (lag === 0) zeroScore = reg;
+      if (reg > bestScore) {
+        bestScore = reg;
+        bestLag = lag;
+      }
+    }
+
+    // Apply only if the correlation improvement is genuinely significant (> 4.5%)
+    if (bestLag !== 0 && bestScore > zeroScore * 1.045 + 3) {
+      return Number((bestLag * step).toFixed(3));
+    }
+    return 0;
+  }
+
+  /* ==================== 4. SYLLABLE / PHONEME WEIGHT MODEL (INDONESIAN + ENGLISH) ==================== */
+  function estimateWordAcousticWeight(wordText) {
+    const raw = String(wordText || '').trim();
+    const clean = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!clean) return 1.0;
+    if (/^\d+$/.test(clean)) return Math.max(1.2, clean.length * 1.35);
+    const vowels = clean.match(/[aiueoy]+/g);
+    const syllables = vowels ? vowels.length : 1;
+    const consClusters = (clean.match(/[bcdfghjklmnpqrstvwxz]{2,}/g) || []).length;
+    const punctPause = /[.!?]["'”’)\]]*$/.test(raw) ? 0.35 : (/[,;:]$/.test(raw) ? 0.22 : 0);
+    return Math.max(0.85, syllables + consClusters * 0.22 + (clean.length >= 8 ? 0.35 : 0) + punctPause);
+  }
+
+  /* ==================== 5. STAGE B & C: 5MS SPECTRAL PHRASE LOCK + VITERBI DP WORD ALIGNER ==================== */
+  function alignPhrasesWithSpectrum(phrases, spec, opts = {}) {
+    if (!Array.isArray(phrases) || !phrases.length || !spec || !spec.numF) {
+      return { alignedWords: 0, globalLagMs: 0 };
+    }
+
+    const step = spec.stepSec;
+    const nF = spec.numF;
+    const maxT = spec.duration;
+    const t2f = (t) => clamp(Math.round(t / step), 0, nF - 1);
+    const LEAD_IN_SEC = 0.018; // -18ms perceptual lead-in (eye perceives text in perfect sync with ear)
+
+    // Stage A: Global cross-correlation drift correction
+    let globalLagSec = 0;
+    if (opts.globalCalibration !== false && phrases.length >= 2) {
+      globalLagSec = estimateGlobalDriftSec(phrases, spec);
+      if (Math.abs(globalLagSec) >= 0.02) {
+        for (const p of phrases) {
+          for (const w of (p.words || [])) {
+            w.start = Number(clamp((Number(w.start) || 0) + globalLagSec, 0, Math.max(0, maxT - 0.05)).toFixed(3));
+            w.end = Number(clamp((Number(w.end) || 0) + globalLagSec, w.start + 0.045, maxT).toFixed(3));
+          }
+          if (p.words?.length) {
+            p.start = p.words[0].start;
+            p.end = p.words[p.words.length - 1].end;
+          }
+        }
+      }
+    }
+
+    let alignedWords = 0;
+
+    for (let pIdx = 0; pIdx < phrases.length; pIdx++) {
+      const p = phrases[pIdx];
+      const words = p.words || [];
+      if (!words.length) continue;
+
+      const prevLimit = pIdx > 0 ? Math.max(0, Number(phrases[pIdx - 1].end) || 0) : 0;
+      const nextLimit = pIdx + 1 < phrases.length
+        ? Math.min(maxT, (Number(phrases[pIdx + 1].start) || maxT) + 0.20)
+        : maxT;
+
+      const origPStart = clamp(Number(p.start ?? words[0].start) || 0, prevLimit, Math.max(prevLimit, maxT - 0.08));
+      const origPEnd = clamp(Number(p.end ?? words[words.length - 1].end) || (origPStart + 0.5), origPStart + 0.12, maxT);
+
+      // ----- Stage B1: Lock Phrase Start to exact 5ms Spectral Voice Onset (±0.52s) -----
+      let pStart = origPStart;
+      const sLo = t2f(Math.max(prevLimit, origPStart - 0.52));
+      const sHi = t2f(Math.min(origPEnd - 0.06, origPStart + 0.52));
+      const curSf = t2f(origPStart);
+
+      if (!spec.isVoice[curSf]) {
+        // Predicted start is inside silence: find nearest true voice onset
+        let fwd = -1;
+        for (let f = curSf; f <= sHi; f++) {
+          if (spec.isVoice[f]) { fwd = f; break; }
+        }
+        let bwd = -1;
+        for (let f = curSf; f >= sLo; f--) {
+          if (spec.isVoice[f]) {
+            let k = f;
+            while (k > sLo && spec.isVoice[k - 1]) k--;
+            bwd = k;
+            break;
+          }
+        }
+        let chosen = -1;
+        if (fwd !== -1 && bwd !== -1) {
+          chosen = (fwd - curSf) <= (curSf - bwd) * 1.15 ? fwd : bwd;
+        } else {
+          chosen = fwd !== -1 ? fwd : bwd;
+        }
+        if (chosen !== -1) {
+          // Fine-refine ±40ms around voice onset to sharpest Spectral Flux peak
+          const rLo = Math.max(sLo, chosen - 8);
+          const rHi = Math.min(sHi, chosen + 6);
+          let sharpF = chosen;
+          let bestOn = -1;
+          for (let f = rLo; f <= rHi; f++) {
+            const sc = spec.onsetNorm[f] + spec.speechAct[Math.min(nF - 1, f + 2)] * 0.4;
+            if (sc > bestOn) { bestOn = sc; sharpF = f; }
+          }
+          pStart = Math.max(prevLimit, sharpF * step - LEAD_IN_SEC);
+        }
+      } else {
+        // Already inside voice: walk back to start of this spoken island if within 0.36s
+        const backLim = t2f(Math.max(prevLimit, origPStart - 0.36));
+        let k = curSf;
+        while (k > backLim && spec.isVoice[k - 1]) k--;
+        if (k > backLim || !spec.isVoice[backLim]) {
+          pStart = Math.max(prevLimit, k * step - LEAD_IN_SEC);
+        }
+      }
+
+      // ----- Stage B2: Lock Phrase End to exact 5ms Spectral Voice Offset (±0.48s) -----
+      let pEnd = Math.max(pStart + 0.14, origPEnd);
+      const eLo = t2f(Math.max(pStart + 0.10, origPEnd - 0.48));
+      const eHi = t2f(Math.min(nextLimit, origPEnd + 0.48));
+      const curEf = t2f(origPEnd);
+
+      if (spec.isVoice[curEf]) {
+        // Voice is still speaking at predicted end -> extend cleanly to vocal offset
+        let k = curEf;
+        while (k < eHi && spec.isVoice[k + 1]) k++;
+        pEnd = Math.min(nextLimit, k * step + 0.045);
+      } else {
+        // Predicted end trails into silence -> trim back to last active voice frame
+        let lastV = -1;
+        for (let f = curEf; f >= eLo; f--) {
+          if (spec.isVoice[f]) { lastV = f; break; }
+        }
+        if (lastV !== -1) {
+          pEnd = Math.max(pStart + 0.14, Math.min(nextLimit, lastV * step + 0.05));
+        }
+      }
+
+      const pDur = Math.max(0.14, pEnd - pStart);
+      const M = words.length;
+
+      if (M === 1) {
+        words[0].start = Number(pStart.toFixed(3));
+        words[0].end = Number(pEnd.toFixed(3));
+        p.start = words[0].start;
+        p.end = words[0].end;
+        alignedWords += 1;
+        continue;
+      }
+
+      // ----- Stage C: Monotonic Viterbi / DP Word-Boundary Alignment inside [pStart, pEnd] -----
+      const fStart = t2f(pStart);
+      const fEnd = Math.max(fStart + M * 2, t2f(pEnd));
+      const spanF = Math.max(1, fEnd - fStart);
+
+      // Cumulative Vocal Spectral Activity curve (automatically skips internal breath pauses!)
+      const cumAct = new Float32Array(spanF + 1);
+      for (let i = 0; i < spanF; i++) {
+        const fi = clamp(fStart + i, 0, nF - 1);
+        const v = spec.isVoice[fi] ? (0.12 + spec.speechAct[fi]) : 0.008;
+        cumAct[i + 1] = cumAct[i] + v;
+      }
+      const totalAct = Math.max(1e-5, cumAct[spanF]);
+
+      const weights = words.map(w => estimateWordAcousticWeight(w.text));
+      const sumW = Math.max(1, weights.reduce((a, b) => a + b, 0));
+      const origPDur = Math.max(0.1, origPEnd - origPStart);
+
+      const actFracToFrame = (frac) => {
+        const target = clamp(frac, 0, 1) * totalAct;
+        let lo = 0;
+        let hi = spanF;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (cumAct[mid] < target) lo = mid + 1;
+          else hi = mid;
+        }
+        return fStart + lo;
+      };
+
+      // Anchor frame for each internal word boundary k = 1 .. M-1
+      const numBounds = M - 1;
+      const anchors = new Int32Array(numBounds);
+      let accW = 0;
+      for (let k = 0; k < numBounds; k++) {
+        accW += weights[k];
+        const energyF = actFracToFrame(accW / sumW);
+        const relLlm = clamp(((Number(words[k + 1].start) || origPStart) - origPStart) / origPDur, 0.02, 0.98);
+        const llmF = fStart + Math.round(relLlm * spanF);
+        // 68% Vocal-Spectrum Energy Curve + 32% Gemini relative proportion
+        anchors[k] = clamp(Math.round(energyF * 0.68 + llmF * 0.32), fStart + 2, fEnd - 2);
+      }
+
+      // Viterbi DP over ±34 frames (±170ms) per boundary at 2-frame (10ms) stride for ultra-fast global optimum
+      const RAD_F = 34;
+      const STRIDE = 2;
+      const MIN_WORD_F = 9; // 45ms min word duration
+
+      const candFrames = [];
+      const dpScore = [];
+      const dpBack = [];
+
+      for (let k = 0; k < numBounds; k++) {
+        const lo = Math.max(fStart + MIN_WORD_F * (k + 1), anchors[k] - RAD_F);
+        const hi = Math.min(fEnd - MIN_WORD_F * (numBounds - k), anchors[k] + RAD_F);
+        const list = [];
+        if (hi < lo) {
+          list.push(clamp(anchors[k], fStart + 1, fEnd - 1));
+        } else {
+          for (let f = lo; f <= hi; f += STRIDE) list.push(f);
+          if (list[list.length - 1] !== hi) list.push(hi);
+        }
+        candFrames.push(list);
+        dpScore.push(new Float32Array(list.length).fill(-1e9));
+        dpBack.push(new Int32Array(list.length).fill(-1));
+      }
+
+      const emitScore = (f, anchorF) => {
+        const fi = clamp(f, 0, nF - 1);
+        const distSec = Math.abs(fi - anchorF) * step;
+        const prox = Math.exp(-Math.pow(distSec / 0.11, 2));
+        const specPeak = spec.boundaryScore[fi] * 0.72 + spec.onsetNorm[fi] * 0.38;
+        const postVoice = spec.speechAct[Math.min(nF - 1, fi + 2)] > 0.08 ? 0.25 : -0.25;
+        return specPeak * 0.95 + prox * 0.85 + postVoice;
+      };
+
+      // Base step k = 0
+      for (let j = 0; j < candFrames[0].length; j++) {
+        dpScore[0][j] = emitScore(candFrames[0][j], anchors[0]);
+      }
+
+      // DP transitions k = 1 .. numBounds - 1
+      for (let k = 1; k < numBounds; k++) {
+        const expectedGapF = Math.max(MIN_WORD_F, (weights[k] / sumW) * spanF);
+        const prevCands = candFrames[k - 1];
+        const curCands = candFrames[k];
+        for (let j = 0; j < curCands.length; j++) {
+          const cf = curCands[j];
+          const em = emitScore(cf, anchors[k]);
+          let bestVal = -1e9;
+          let bestPrev = -1;
+          for (let i = 0; i < prevCands.length; i++) {
+            const pf = prevCands[i];
+            const gap = cf - pf;
+            if (gap < MIN_WORD_F) continue;
+            const durRatioErr = Math.abs(gap - expectedGapF) / Math.max(12, expectedGapF);
+            const transPenalty = -0.32 * Math.min(2.5, durRatioErr);
+            const candVal = dpScore[k - 1][i] + transPenalty + em;
+            if (candVal > bestVal) {
+              bestVal = candVal;
+              bestPrev = i;
+            }
+          }
+          // Fallback if tight phrase caused all gaps < MIN_WORD_F
+          if (bestPrev === -1 && prevCands.length) {
+            bestPrev = 0;
+            bestVal = dpScore[k - 1][0] - 2.0 + em;
+          }
+          dpScore[k][j] = bestVal;
+          dpBack[k][j] = bestPrev;
+        }
+      }
+
+      // Backtrack optimal monotonic boundary frames
+      const optFrames = new Int32Array(numBounds);
+      let lastIdx = 0;
+      let lastBest = -1e9;
+      for (let j = 0; j < dpScore[numBounds - 1].length; j++) {
+        if (dpScore[numBounds - 1][j] > lastBest) {
+          lastBest = dpScore[numBounds - 1][j];
+          lastIdx = j;
+        }
+      }
+      for (let k = numBounds - 1; k >= 0; k--) {
+        optFrames[k] = candFrames[k][lastIdx];
+        lastIdx = Math.max(0, dpBack[k][lastIdx]);
+      }
+
+      // Convert boundary frames -> clean timestamps with -12ms perceptual lead-in
+      const boundsSec = [pStart];
+      for (let k = 0; k < numBounds; k++) {
+        const rawT = optFrames[k] * step - 0.012;
+        const clampedT = clamp(
+          rawT,
+          boundsSec[k] + 0.042,
+          pEnd - 0.042 * (numBounds - k)
+        );
+        boundsSec.push(clampedT);
+      }
+      boundsSec.push(pEnd);
+
+      for (let wIdx = 0; wIdx < M; wIdx++) {
+        const ws = boundsSec[wIdx];
+        const we = Math.max(ws + 0.042, boundsSec[wIdx + 1]);
+        words[wIdx].start = Number(ws.toFixed(3));
+        words[wIdx].end = Number(we.toFixed(3));
+        alignedWords += 1;
+      }
+      p.start = words[0].start;
+      p.end = words[M - 1].end;
+    }
+
+    // Final non-overlap guarantee across adjacent phrases
+    for (let i = 1; i < phrases.length; i++) {
+      if (phrases[i].start < phrases[i - 1].end) {
+        const mid = Number(((phrases[i - 1].end + phrases[i].start) / 2).toFixed(3));
+        phrases[i - 1].end = Math.max(phrases[i - 1].start + 0.08, mid);
+        if (phrases[i - 1].words?.length) {
+          phrases[i - 1].words[phrases[i - 1].words.length - 1].end = phrases[i - 1].end;
+        }
+        phrases[i].start = phrases[i - 1].end;
+        if (phrases[i].words?.length) {
+          phrases[i].words[0].start = Math.min(phrases[i].words[0].end - 0.04, phrases[i].start);
+        }
+      }
+    }
+
+    return { alignedWords, globalLagMs: Math.round(globalLagSec * 1000) };
+  }
+
+  function alignContextualPhrasesWithSpectrum(phrases, spec) {
+    if (!Array.isArray(phrases) || !phrases.length || !spec || !spec.numF) return { alignedWords: 0, globalLagMs: 0 };
+    const step = spec.stepSec;
+    const nF = spec.numF;
+    const maxT = spec.duration;
+    const t2f = (t) => clamp(Math.round(t / step), 0, nF - 1);
+
+    for (let i = 0; i < phrases.length; i++) {
+      const cur = phrases[i];
+      const prevEnd = i > 0 ? phrases[i - 1].end : 0;
+      const origS = Number(cur.start) || 0;
+      const fLo = t2f(Math.max(prevEnd, origS - 0.35));
+      const fHi = t2f(Math.min((Number(cur.end) || origS + 0.5) - 0.12, origS + 0.35));
+      if (fHi > fLo + 1) {
+        let bestF = t2f(origS);
+        let bestSc = -1;
+        for (let f = fLo; f <= fHi; f++) {
+          if (!spec.isVoice[Math.min(nF - 1, f + 2)]) continue;
+          const dist = Math.abs(f * step - origS);
+          const prox = Math.exp(-Math.pow(dist / 0.16, 2));
+          const sc = (spec.onsetNorm[f] * 0.7 + spec.boundaryScore[f] * 0.3) * (0.4 + 0.6 * prox);
+          if (sc > bestSc) { bestSc = sc; bestF = f; }
+        }
+        if (bestSc > 0.08) {
+          const nextS = clamp(bestF * step - 0.018, prevEnd, Math.max(prevEnd, (Number(cur.end) || origS + 0.4) - 0.20));
+          const shift = nextS - origS;
+          cur.start = Number(nextS.toFixed(3));
+          (cur.words || []).forEach(w => {
+            w.start = Number(clamp((Number(w.start) || 0) + shift, cur.start, maxT - 0.05).toFixed(3));
+            w.end = Number(clamp((Number(w.end) || 0) + shift, w.start + 0.05, maxT).toFixed(3));
+          });
+          if (cur.words?.length) cur.end = cur.words[cur.words.length - 1].end;
+        }
+      }
+    }
+    return { alignedWords: phrases.reduce((a, p) => a + (p.words?.length || 0), 0), globalLagMs: 0 };
+  }
+
+  function runOnCurrentSubtitles(compositeOverride = null) {
+    const composite = compositeOverride || VEREN.timeline?.getCompositeAudioPCM?.(16000);
+    if (!composite || !composite.data || composite.duration <= 0.1) {
+      return { alignedWords: 0, globalLagMs: 0 };
+    }
+    const spec = analyzeSpeechSpectrum(composite.data, composite.sampleRate || 16000);
+    const isCtx = VEREN.subtitles?.getCaptionMode?.() === 'contextual';
+    return isCtx
+      ? alignContextualPhrasesWithSpectrum(VEREN.state.phrases, spec)
+      : alignPhrasesWithSpectrum(VEREN.state.phrases, spec, { globalCalibration: true });
+  }
+
+  function initV250SpectralSync() {
+    if (!window.VEREN || window.VEREN._v250SpectralLoaded) return;
+    window.VEREN._v250SpectralLoaded = true;
+
+    VEREN.spectralSync = {
+      analyze: analyzeSpeechSpectrum,
+      alignPhrases: alignPhrasesWithSpectrum,
+      alignContextualPhrases: alignContextualPhrasesWithSpectrum,
+      runOnCurrentSubtitles
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initV250SpectralSync);
+  } else {
+    initV250SpectralSync();
   }
 })();
 </script>

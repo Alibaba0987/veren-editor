@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
+  "version": "2.5.0",
   "entry": "index.html",
-  "notes": "Fitur baru v2.4.0: Mode AI Time Limiter di tab Auto-Cut (otomatis transkrip dulu lalu AI memahami konteks keseluruhan dialog/monolog untuk memangkas footage panjang ke target durasi misal 8 menit → 2 menit secara presisi + review KEEP/CUT per kalimat), serta rapikan pengaturan Word for Word & All in Once khusus di tab Style dengan default selalu Word for Word tiap generate subtitle."
+  "notes": "Update v2.5.0: perbaiki mode All in Once agar tampil penuh & akurat di seluruh 9 template (fix object identity & anti-invisible saat pause), perbaiki tombol Spasi Play/Pause di capture-phase agar selalu responsif meski habis klik tombol/slider, serta hadirkan mesin Spectral Speech Sync Pro (256-pt FFT 5ms + Multi-Band Vocal VAD + Cross-Correlation Drift + Viterbi DP Word Alignment) untuk presisi waktu caption berbasis spektrum suara."
 }
